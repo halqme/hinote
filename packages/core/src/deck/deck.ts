@@ -229,14 +229,15 @@ export function parseDeckOptions(
 
 // A deck is a Hono app with a route for each slide: `/1`, `/2`, `/3`, and, with
 // the presenter, `/presenter/1`, `/presenter/2`. The root answers with the
-// first slide. Each answers with that slide
-// alone, so middleware in front of the deck sees every slide that is opened,
-// and the page fetches the next slide from its route. `hinote dev` serves it,
-// `hinote build` writes every route out as a file, and a server of your own on
-// any runtime that runs Hono can mount it with `app.route("/talk", deck)`.
-export class Deck extends Hono {
+// first slide. It starts with no slides; each slide registered adds its
+// routes, in the order slides are registered. Each route answers with that
+// slide alone, so middleware in front of the deck sees every slide that is
+// opened, and the page fetches the next slide from its route. `hinote dev`
+// serves it, `hinote build` writes every route out as a file, and a server of
+// your own on any runtime that runs Hono can mount it with
+// `app.route("/talk", deck)`.
+export class Hinote extends Hono {
   readonly kind = "deck";
-  readonly slides: readonly Slide[];
   readonly config: ParsedDeckOptions;
   // Whether /presenter, sync, and the pointer are served. `hinote dev` turns it
   // on when it serves localhost.
@@ -245,43 +246,24 @@ export class Deck extends Hono {
   live = false;
   // Set by the hinote CLI to bundle <Script> files into each page it serves.
   transform?: (html: string) => Promise<string>;
+  readonly #slides: Slide[] = [];
   readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
 
-  constructor(slides: readonly Slide[], options: ParsedDeckOptions = {}) {
+  constructor(options: DeckOptions = {}) {
     super();
-    this.slides = slides;
-    this.config = options;
-    this.presenter = options.document?.presenter === true;
+    if (!isPlainObject(options))
+      throw new HinoteError("new Hinote() takes an options object.", {
+        code: "deck-option",
+      });
+    this.config = parseDeckOptions(options);
+    this.presenter = this.config.document?.presenter === true;
     // A deck built while pages are open is an edited deck (`bun --hot`, `hinote dev`).
     syncHub().reloadAll();
 
-    const page =
-      (role: Role, index: number, route: string) => async (c: Context) => {
-        if (role === "presenter" && !this.presenter) return c.notFound();
-        const sync: Sync | undefined = this.presenter
-          ? // Written out for a static host, pages have no server to sync
-            // through, so windows of one browser talk directly.
-            isSSGContext(c)
-            ? "broadcast"
-            : "server"
-          : this.live
-            ? "reload"
-            : undefined;
-        const base = baseHref(c.req.path, route);
-        return c.html(await this.#page(role, index, base, sync), 200, {
-          "cache-control": "no-store",
-        });
-      };
-    for (const role of ["view", "presenter"] as const) {
-      // A deck with no slides still answers at its root, with an empty stage.
-      this.get(rootRoute(role), page(role, 0, rootRoute(role)));
-      for (let index = 0; index < slides.length; index++)
-        this.get(
-          slideRoute(role, index),
-          page(role, index, slideRoute(role, index)),
-        );
-    }
+    // A deck with no slides still answers at its root, with an empty stage.
+    for (const role of ["view", "presenter"] as const)
+      this.get(rootRoute(role), this.#page(role, 0, rootRoute(role)));
 
     this.get(`/${RUNTIME}`, (c) =>
       c.body(CLIENT_SCRIPT, 200, {
@@ -338,6 +320,48 @@ export class Deck extends Hono {
     );
   }
 
+  // The slides in the order they were registered, which is the order of the
+  // talk and of the routes.
+  get slides(): readonly Slide[] {
+    return this.#slides;
+  }
+
+  /** @internal Adds slides after those registered, with a route for each. */
+  register(slides: readonly Slide[]): void {
+    for (const slide of slides) {
+      const index = this.#slides.length;
+      for (const role of ["view", "presenter"] as const)
+        this.get(
+          slideRoute(role, index),
+          this.#page(role, index, slideRoute(role, index)),
+        );
+      this.#slides.push(slide);
+    }
+    // Pages drawn before hold the deck as it was.
+    this.#drawn.clear();
+    this.#pages.clear();
+  }
+
+  // The handler of a slide's route.
+  #page(role: Role, index: number, route: string) {
+    return async (c: Context) => {
+      if (role === "presenter" && !this.presenter) return c.notFound();
+      const sync: Sync | undefined = this.presenter
+        ? // Written out for a static host, pages have no server to sync
+          // through, so windows of one browser talk directly.
+          isSSGContext(c)
+          ? "broadcast"
+          : "server"
+        : this.live
+          ? "reload"
+          : undefined;
+      const base = baseHref(c.req.path, route);
+      return c.html(await this.#html(role, index, base, sync), 200, {
+        "cache-control": "no-store",
+      });
+    };
+  }
+
   get canvas(): Canvas {
     return parseAspect(this.config.document?.aspect ?? "16:9");
   }
@@ -377,7 +401,7 @@ export class Deck extends Hono {
     return drawn;
   }
 
-  #page(role: Role, index: number, base: string, sync: Sync | undefined) {
+  #html(role: Role, index: number, base: string, sync: Sync | undefined) {
     const key = `${role} ${index} ${base} ${sync}`;
     let html = this.#pages.get(key);
     if (!html) {

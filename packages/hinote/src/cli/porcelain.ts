@@ -5,7 +5,7 @@ import { watch } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
 import { copyAssets, embedAssets } from "../build/assets.ts";
-import type { Deck } from "@hinote/core/internal";
+import type { Hinote } from "@hinote/core/internal";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
@@ -190,7 +190,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // machine. On localhost dev turns them on; on the network only a deck that
     // says document: { presenter: true } gets them, since anyone who can reach the server
     // could read the notes and drive the slides.
-    const prepare = (loaded: Deck) => {
+    const prepare = (loaded: Hinote) => {
       loaded.live = true;
       loaded.transform = inlineScripts;
       if (isLoopback(host)) loaded.presenter = true;

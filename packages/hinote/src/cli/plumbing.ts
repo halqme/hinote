@@ -12,7 +12,7 @@ import {
   type ContrastWarning,
 } from "./contrast.ts";
 import {
-  type Deck,
+  type Hinote,
   defaultTheme,
   mergeTheme,
   stepsIn,
@@ -166,7 +166,7 @@ function renderHint(message: string): string | undefined {
 }
 
 // Renders each slide by itself and reads back what a person would see.
-export async function describeSlides(deck: Deck): Promise<SlideInfo[]> {
+export async function describeSlides(deck: Hinote): Promise<SlideInfo[]> {
   const rendered = await deck.renderEach();
   return deck.slides.map((slide, index) => {
     const result = rendered[index] ?? { error: "not rendered" };
@@ -377,7 +377,7 @@ type Problem = {
 
 // Effective colors after default → deck → slide (nested decks already merged
 // into each slide's theme). Group identical failures across slides.
-function themeContrastWarnings(deck: Deck): ContrastWarning[] {
+function themeContrastWarnings(deck: Hinote): ContrastWarning[] {
   const base = mergeTheme(defaultTheme, deck.config.theme);
   const groups = new Map<string, ContrastWarning>();
   for (let i = 0; i < deck.slides.length; i++) {

@@ -1,6 +1,6 @@
 // createSlide builds both slides and decks, so it depends on deck.ts, which
 // depends on slide.ts; neither of those depends back on this module.
-import { Deck, parseDeckOptions, type DeckOptions } from "./deck.ts";
+import { Hinote, type DeckOptions } from "./deck.ts";
 import type { StyleLayer } from "./css.ts";
 import { HinoteError } from "../errors.ts";
 import { isPlainObject } from "../guards.ts";
@@ -14,10 +14,10 @@ import {
 } from "./slide.ts";
 import { mergeTheme } from "./theme.ts";
 
-export type SlideInput = Slide | Deck;
+export type SlideInput = Slide | Hinote;
 
 // Duck-typed because `hinote dev` loads the deck with its own bundled copy of hinote.
-export function isDeck(value: unknown): value is Deck {
+export function isDeck(value: unknown): value is Hinote {
   return (
     isPlainObject(value) &&
     value.kind === "deck" &&
@@ -27,7 +27,7 @@ export function isDeck(value: unknown): value is Deck {
 }
 
 // A nested deck lends its theme, transition, and CSS to its slides; a slide's own still wins.
-function nestedSlides(deck: Deck): Slide[] {
+function nestedSlides(deck: Hinote): Slide[] {
   if (deck.config.document)
     throw new HinoteError(
       'A nested deck sets "document", which only the top-level deck can set.',
@@ -72,18 +72,20 @@ function flatten(nodes: readonly unknown[]): Slide[] {
 export function createSlide(render: SlideRender): Slide;
 export function createSlide(options: SlideOptions, render: SlideRender): Slide;
 /** A deck. Nested decks in `nodes` are flattened in order. Pass a deck as it is; do not map or flatMap it into slides yourself. */
-export function createSlide(nodes: readonly SlideInput[]): Deck;
+export function createSlide(nodes: readonly SlideInput[]): Hinote;
 /** A deck with options. Nested decks in `nodes` are flattened in order. Pass a deck as it is; do not map or flatMap it into slides yourself. */
 export function createSlide(
   options: DeckOptions,
   nodes: readonly SlideInput[],
-): Deck;
-export function createSlide(first?: unknown, second?: unknown): Slide | Deck {
+): Hinote;
+export function createSlide(first?: unknown, second?: unknown): Slide | Hinote {
   if (isRender(first) && second === undefined) {
     return { kind: "slide", options: {}, render: first };
   }
   if (Array.isArray(first) && second === undefined) {
-    return new Deck(flatten(first));
+    const deck = new Hinote();
+    deck.register(flatten(first));
+    return deck;
   }
   if (
     isPlainObject(first) &&
@@ -91,8 +93,9 @@ export function createSlide(first?: unknown, second?: unknown): Slide | Deck {
     !isDeck(first) &&
     Array.isArray(second)
   ) {
-    const options = parseDeckOptions(first);
-    return new Deck(inSection(flatten(second), options.section), options);
+    const deck = new Hinote(first);
+    deck.register(inSection(flatten(second), deck.config.section));
+    return deck;
   }
   if (
     isPlainObject(first) &&

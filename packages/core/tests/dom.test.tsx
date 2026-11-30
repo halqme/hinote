@@ -7,7 +7,7 @@ import { boot } from "../src/client/boot.ts";
 import type { HinoteClient } from "../src/client/api.ts";
 import { baseHref } from "../src/client/location.ts";
 import { Link, Morph, Play, States, Step, createSlide } from "../src/index.ts";
-import type { Deck } from "../src/deck/deck.ts";
+import type { Hinote } from "../src/deck/deck.ts";
 import type { Sync } from "../src/deck/render.ts";
 
 // The page defines this. Importing @hinote/core/client would type it for every file
@@ -45,7 +45,7 @@ const deck = createSlide({ document: { presenter: true } }, [
 
 // The page a deck answers at `path`, under `mount`, syncing as `sync` says.
 async function pageAt(
-  from: Deck,
+  from: Hinote,
   path: string,
   sync: Sync | undefined,
   mount: string,
@@ -73,7 +73,7 @@ const fetched: { path: string; purpose: string | null }[] = [];
 // the deck answers at that path. The page fetches other slides from the deck.
 async function open(
   url: string,
-  from: Deck = deck,
+  from: Hinote = deck,
   sync?: Sync,
   mount = "",
   answer?: (path: string) => Response | undefined,

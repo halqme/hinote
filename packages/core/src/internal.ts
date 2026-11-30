@@ -3,7 +3,7 @@
 // for hinote, which requires this exact version of @hinote/core; nothing here
 // is promised to stay between versions.
 export { isDeck } from "./deck/create.ts";
-export type { Canvas, Deck } from "./deck/deck.ts";
+export type { Canvas, Hinote } from "./deck/deck.ts";
 export { defaultTheme, mergeTheme } from "./deck/theme.ts";
 export { transitionName } from "./deck/transition.ts";
 export { stepsIn } from "./components/step.tsx";
