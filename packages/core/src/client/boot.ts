@@ -91,12 +91,14 @@ function serverPort(channel: string): Port {
   };
 }
 
-// The steps an element reserved, as `data-hinote-steps="from-to"`.
+// The steps an element reserved, as `data-hinote-play="from-to"`.
 function reservedSteps(
   el: Element | null,
 ): { from: number; to: number } | undefined {
   const match = /^(\d+)-(\d+)$/.exec(
-    el?.getAttribute("data-hinote-steps") ?? "",
+    el?.getAttribute("data-hinote-scenes") ??
+      el?.getAttribute("data-hinote-play") ??
+      "",
   );
   return match ? { from: Number(match[1]), to: Number(match[2]) } : undefined;
 }
@@ -106,7 +108,9 @@ function stepCount(slide: Element): number {
   for (const el of slide.querySelectorAll<HTMLElement>("[data-hinote-step]")) {
     count = Math.max(count, Number(el.dataset.hinoteStep));
   }
-  for (const el of slide.querySelectorAll("[data-hinote-steps]")) {
+  for (const el of slide.querySelectorAll(
+    "[data-hinote-play], [data-hinote-scenes]",
+  )) {
     count = Math.max(count, reservedSteps(el)?.to ?? 0);
   }
   return count;
@@ -119,28 +123,248 @@ function revealSteps(slide: ParentNode, revealed: number): void {
   }
 }
 
-// The <Morph> elements of a slide by name that are shown once `revealed`
-// steps are out, so a twin inside a later step stays out of a pair.
-function morphs(
-  slide: HTMLElement | undefined,
+function childScenes(group: HTMLElement): HTMLElement[] {
+  return [...group.children].filter(
+    (el): el is HTMLElement =>
+      el instanceof HTMLElement && el.hasAttribute("data-hinote-state"),
+  );
+}
+
+// Which scene a <States> group shows once `revealed` steps are out.
+// The group reserves one step per scene after the first.
+function sceneIndex(group: HTMLElement, revealed: number): number {
+  const scenes = childScenes(group);
+  const range = reservedSteps(group);
+  if (!range || scenes.length === 0) return 0;
+  if (revealed < range.from) return 0;
+  return Math.min(scenes.length - 1, revealed - range.from + 1);
+}
+
+function showStates(slide: ParentNode, revealed: number): void {
+  for (const group of slide.querySelectorAll<HTMLElement>(
+    "[data-hinote-states]",
+  )) {
+    const scenes = childScenes(group);
+    const index = sceneIndex(group, revealed);
+    for (const [i, scene] of scenes.entries())
+      scene.classList.toggle("is-hidden", i !== index);
+  }
+}
+
+function sceneChanges(
+  slide: HTMLElement,
+  fromStep: number,
+  toStep: number,
+): boolean {
+  for (const group of slide.querySelectorAll<HTMLElement>(
+    "[data-hinote-states]",
+  ))
+    if (sceneIndex(group, fromStep) !== sceneIndex(group, toStep)) return true;
+  return false;
+}
+
+// A step that keeps its box does not start this. Its neighbors did not move,
+// and a view-transition name would replace the fade.
+function layoutChanges(
+  slide: HTMLElement,
+  fromStep: number,
+  toStep: number,
+): boolean {
+  for (const el of slide.querySelectorAll(
+    "[data-hinote-step][data-hinote-space='drop']",
+  )) {
+    const at = Number(el.getAttribute("data-hinote-step"));
+    const wasHidden = at > fromStep;
+    const nowHidden = at > toStep;
+    if (wasHidden !== nowHidden) return true;
+  }
+  return false;
+}
+
+function inHiddenStep(
+  el: Element,
+  root: HTMLElement,
   revealed: number,
-): Map<string, HTMLElement> {
-  const found = new Map<string, HTMLElement>();
-  for (const el of slide?.querySelectorAll<HTMLElement>(
-    "[data-hinote-morph]",
-  ) ?? []) {
+): boolean {
+  let step = el.closest<HTMLElement>("[data-hinote-step]");
+  while (step && root.contains(step)) {
+    if (Number(step.dataset.hinoteStep) > revealed) return true;
+    step =
+      step.parentElement?.closest<HTMLElement>("[data-hinote-step]") ?? null;
+  }
+  return false;
+}
+
+function inHiddenScene(el: Element, revealed: number): boolean {
+  const scene = el.closest<HTMLElement>("[data-hinote-state]");
+  if (!scene) return false;
+  const group = scene.parentElement;
+  if (
+    !(group instanceof HTMLElement) ||
+    !group.hasAttribute("data-hinote-states")
+  )
+    return false;
+  return childScenes(group)[sceneIndex(group, revealed)] !== scene;
+}
+
+// An <svg> root clones as an SVGElement, which is not an HTMLElement.
+type Styled = HTMLElement | SVGElement;
+
+function isStyled(node: Node | null | undefined): node is Styled {
+  return node instanceof HTMLElement || node instanceof SVGElement;
+}
+
+// The <Morph> elements showing once `revealed` steps are out. A twin inside
+// a later step, or in another scene, stays out of a pair.
+function morphsAt(
+  root: HTMLElement | undefined,
+  revealed: number,
+): Map<string, Styled> {
+  const found = new Map<string, Styled>();
+  if (!root) return found;
+  for (const el of root.querySelectorAll("[data-hinote-morph]")) {
+    if (!isStyled(el)) continue;
     const key = el.dataset.hinoteMorph ?? "";
     if (!/^[\w-]+$/.test(key) || found.has(key)) continue;
-    let step = el.closest<HTMLElement>("[data-hinote-step]");
-    while (step && slide?.contains(step)) {
-      if (Number(step.dataset.hinoteStep) > revealed) break;
-      step =
-        step.parentElement?.closest<HTMLElement>("[data-hinote-step]") ?? null;
-    }
-    if (step && slide?.contains(step)) continue;
+    if (inHiddenScene(el, revealed) || inHiddenStep(el, root, revealed))
+      continue;
     found.set(key, el);
   }
   return found;
+}
+
+let ghostSerial = 0;
+
+// The element being copied keeps its ids. A marker or gradient addressed as
+// url(#id) or href="#id" has to live in the copy: a scene with display:none
+// does not paint one for anybody else.
+function isolateIds(root: Element): void {
+  const nodes = [
+    ...(root.hasAttribute("id") ? [root] : []),
+    ...root.querySelectorAll("[id]"),
+  ];
+  if (nodes.length === 0) return;
+  const ids = new Map<string, string>();
+  for (const node of nodes) {
+    const id = node.getAttribute("id");
+    if (!id) continue;
+    let next = "";
+    do {
+      next = `hinote-ghost-${ghostSerial++}`;
+    } while (document.getElementById(next) !== null);
+    // References name the first element that had this id. A repeated id
+    // still has to change, or it matches the element being copied.
+    if (!ids.has(id)) ids.set(id, next);
+    node.setAttribute("id", next);
+  }
+  if (ids.size === 0) return;
+  const ordered = [...ids.entries()].sort((a, b) => b[0].length - a[0].length);
+  // Not a character an id or a style rule uses. It keeps a rewritten id from
+  // being read again as one that still has to change.
+  const hold = "\uE000";
+  const release = (value: string) => value.replaceAll(hold, "");
+  const urls = (value: string) =>
+    value.replace(
+      /url\(\s*(['"]?)#([^"')\s]+)\1\s*\)/g,
+      (full, _quote: string, id: string) => {
+        const to = ids.get(id);
+        return to === undefined ? full : `url(#${hold}${to}${hold})`;
+      },
+    );
+  const hash = (value: string) => {
+    if (!value.startsWith("#")) return value;
+    const to = ids.get(value.slice(1));
+    return to === undefined ? value : `#${to}`;
+  };
+  const selectors = (css: string) => {
+    let next = urls(css);
+    for (const [id, to] of ordered) {
+      next = next.replace(
+        new RegExp(
+          `#${id.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w-])`,
+          "g",
+        ),
+        () => `#${hold}${to}${hold}`,
+      );
+    }
+    return release(next);
+  };
+  const visit = (node: Element) => {
+    for (const name of node.getAttributeNames()) {
+      if (name === "id") continue;
+      const value = node.getAttribute(name);
+      if (value === null) continue;
+      const next =
+        name === "style" ? selectors(value) : release(hash(urls(value)));
+      if (next !== value) node.setAttribute(name, next);
+    }
+    if (node.localName === "style" && node.textContent !== null) {
+      const next = selectors(node.textContent);
+      if (next !== node.textContent) node.textContent = next;
+    }
+    for (const child of node.children) visit(child);
+  };
+  visit(root);
+}
+
+// cloneNode copies the canvas element and not the bitmap it shows.
+// Inherited type and color. The clone's own rules still win, because an
+// inline style on a child beats one on the clone.
+function carryPaint(source: Element, ghost: Styled): void {
+  const from = getComputedStyle(source);
+  const to = ghost.style;
+  to.color = from.color;
+  to.fontStyle = from.fontStyle;
+  to.fontWeight = from.fontWeight;
+  to.fontSize = from.fontSize;
+  to.lineHeight = from.lineHeight;
+  to.fontFamily = from.fontFamily;
+  to.letterSpacing = from.letterSpacing;
+  to.textTransform = from.textTransform;
+}
+
+function copyCanvases(source: Element, clone: Element): void {
+  const from = canvasesIn(source);
+  const to = canvasesIn(clone);
+  for (let index = 0; index < from.length; index++) {
+    const src = from[index];
+    const dst = to[index];
+    if (src === undefined || dst === undefined) continue;
+    if (src.width === 0 || src.height === 0) continue;
+    dst.width = src.width;
+    dst.height = src.height;
+    const context = dst.getContext("2d");
+    if (context === null) continue;
+    try {
+      context.drawImage(src, 0, 0);
+    } catch {
+      // A tainted canvas cannot be read, and the transition still runs.
+    }
+  }
+}
+
+function canvasesIn(root: Element): HTMLCanvasElement[] {
+  const found: HTMLCanvasElement[] = [];
+  if (root instanceof HTMLCanvasElement) found.push(root);
+  for (const node of root.querySelectorAll("canvas"))
+    if (node instanceof HTMLCanvasElement) found.push(node);
+  return found;
+}
+
+// A border box in a slide's own coordinates, before `.slide`'s scale. A viewport
+// rect goes stale when the window is resized; this one does not.
+type SlideBox = { x: number; y: number; width: number; height: number };
+
+function boxInSlide(slide: HTMLElement, rect: DOMRect): SlideBox {
+  const origin = slide.getBoundingClientRect();
+  const width = slide.offsetWidth;
+  const scale = width > 0 && origin.width > 0 ? origin.width / width : 1;
+  return {
+    x: (rect.left - origin.left) / scale,
+    y: (rect.top - origin.top) / scale,
+    width: rect.width / scale,
+    height: rect.height / scale,
+  };
 }
 
 // A copy of a slide scaled into `box`, which keeps the canvas ratio in CSS.
@@ -148,6 +372,7 @@ function fillThumb(box: HTMLElement, slide: HTMLElement, revealed: number) {
   const copy = slide.cloneNode(true);
   if (!(copy instanceof HTMLElement)) return;
   revealSteps(copy, revealed);
+  showStates(copy, revealed);
   box.replaceChildren(copy);
 }
 
@@ -597,7 +822,7 @@ export function boot(): void {
   };
   const observe = (element: Element, handler: (state: Observed) => void) => {
     const slide = element.closest<HTMLElement>(".slide");
-    const own = reservedSteps(element.closest("[data-hinote-steps]"));
+    const own = reservedSteps(element.closest("[data-hinote-play]"));
     const total = own ? own.to - own.from + 1 : slide ? stepCount(slide) : 0;
     let last: string | undefined;
     const check = () => {
@@ -753,73 +978,280 @@ export function boot(): void {
   };
 
   // A slide change animates with the transition of the slide it enters.
-  // Elements that share a <Morph> name on the two slides move into each other
-  // as their own pairs, whatever the transition, so a "none" slide still runs
-  // a view transition when it has pairs.
+  // Elements that share a <Morph> name move as their own pairs on a slide
+  // change, a <States> scene change, or a step that gives its box back,
+  // whatever the transition, so "none" still runs a view transition when it
+  // has pairs.
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let shown: Position | undefined;
-  let named: HTMLElement[] = [];
+  let named: Styled[] = [];
   let running: ViewTransition | undefined;
+  // The DOM update of the view transition that has not run yet. A second key
+  // can arrive before the browser calls it, and measuring then would read the
+  // scene that is still hidden.
+  let pending: (() => void) | undefined;
+  const skipRunning = () => {
+    const current = running;
+    if (!current) return;
+    running = undefined;
+    const finish = Reflect.get(current, "skip");
+    if (typeof finish !== "function") return;
+    try {
+      Reflect.apply(finish, current, []);
+    } catch {
+      // The DOM update still has to land.
+    }
+  };
+  const flushPending = () => {
+    const apply = pending;
+    if (!apply) return;
+    pending = undefined;
+    skipRunning();
+    apply();
+  };
+  // The last box of each morph name on this slide element, in the slide's own
+  // coordinates, and the element that had it. A fresh copy of the slide has
+  // none. <Morph resume> uses it when the previous scene did not.
+  const remembered = new WeakMap<
+    HTMLElement,
+    Map<string, { box: SlideBox; el: Styled }>
+  >();
   const unname = () => {
     for (const el of named) el.style.removeProperty("view-transition-name");
     named = [];
   };
-  const nameMorph = (el: HTMLElement | undefined, key: string) => {
+  const nameMorph = (el: Styled | undefined, key: string) => {
     if (!el) return;
     el.style.setProperty("view-transition-name", `hinote-morph-${key}`);
     named.push(el);
   };
-  const display = (position: Position, drawn: Drawn | undefined) => {
-    const from = shown;
-    shown = position;
-    current = position;
-    if (!drawn || !slideEl || position.slide === slideAt) {
-      if (drawn && !slideEl) swap(drawn, activeCopy(drawn), position.slide);
-      if (slideEl) revealSteps(slideEl, position.step);
-      track(position);
-      afterMove(position);
-      return;
+  const remember = (slide: HTMLElement, revealed: number) => {
+    const memory =
+      remembered.get(slide) ?? new Map<string, { box: SlideBox; el: Styled }>();
+    remembered.set(slide, memory);
+    for (const [name, el] of morphsAt(slide, revealed))
+      memory.set(name, {
+        box: boxInSlide(slide, el.getBoundingClientRect()),
+        el,
+      });
+  };
+  // One element can carry only one view-transition-name. A new element that
+  // leaves another element's box, and several that leave one box, each need
+  // their own old snapshot, so the old state gets a copy sitting at that box.
+  // The copy stays inside the slide for the scale. It is not inside the
+  // element that set the type and the color, and a class on the copy does
+  // not bring those with it.
+  const placeGhost = (
+    host: HTMLElement,
+    box: SlideBox,
+    key: string,
+    source: Styled | undefined,
+  ) => {
+    const copy = source?.cloneNode(true);
+    const ghost = isStyled(copy) ? copy : document.createElement("div");
+    if (source !== undefined) {
+      isolateIds(ghost);
+      copyCanvases(source, ghost);
+      carryPaint(source, ghost);
     }
-    const entering = activeCopy(drawn);
-    revealSteps(entering, position.step);
-    const transition = entering.dataset.transition ?? "none";
-    const before = morphs(slideEl, from?.step ?? 0);
-    const after = morphs(entering, position.step);
-    const pairs = [...after.keys()].filter((key) => before.has(key));
-    const change = () => {
-      swap(drawn, entering, position.slide);
-      track(position);
-      afterMove(position);
-    };
+    ghost.setAttribute("data-hinote-ghost", "");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.style.position = "absolute";
+    ghost.style.boxSizing = "border-box";
+    ghost.style.left = `${box.x}px`;
+    ghost.style.top = `${box.y}px`;
+    ghost.style.right = "auto";
+    ghost.style.bottom = "auto";
+    ghost.style.width = `${box.width}px`;
+    ghost.style.height = `${box.height}px`;
+    ghost.style.minWidth = "0";
+    ghost.style.maxWidth = "none";
+    ghost.style.minHeight = "0";
+    ghost.style.maxHeight = "none";
+    ghost.style.margin = "0";
+    ghost.style.transform = "none";
+    ghost.style.translate = "none";
+    ghost.style.scale = "none";
+    ghost.style.rotate = "none";
+    ghost.style.pointerEvents = "none";
+    ghost.style.removeProperty("view-transition-name");
+    for (const node of ghost.querySelectorAll("*"))
+      if (isStyled(node)) node.style.removeProperty("view-transition-name");
+    host.append(ghost);
+    nameMorph(ghost, key);
+    return ghost;
+  };
+  const moveBetween = (
+    before: Map<string, Styled>,
+    after: Map<string, Styled>,
+    memory: Map<string, { box: SlideBox; el: Styled }> | undefined,
+    transition: string,
+    direction: "forward" | "back",
+    timing: HTMLElement,
+    change: () => void,
+    skip: boolean,
+  ) => {
+    const pairs: string[] = [];
+    const arrived: {
+      name: string;
+      box: SlideBox;
+      source?: Styled;
+      host: HTMLElement;
+    }[] = [];
+    for (const [name, el] of after) {
+      const previous = before.get(name);
+      // The same node still moves when something stops taking space, a hidden
+      // scene or a step that gives its box back. A box that did not move is
+      // a no-op snapshot.
+      if (previous) {
+        pairs.push(name);
+        continue;
+      }
+      const sourceName = el.dataset.hinoteFrom;
+      const source =
+        sourceName !== undefined ? before.get(sourceName) : undefined;
+      const sourceSlide = source?.closest(".slide");
+      if (source && sourceSlide instanceof HTMLElement) {
+        arrived.push({
+          name,
+          box: boxInSlide(sourceSlide, source.getBoundingClientRect()),
+          source,
+          host: sourceSlide,
+        });
+        continue;
+      }
+      const resumed = el.hasAttribute("data-hinote-resume")
+        ? memory?.get(name)
+        : undefined;
+      const host = el.closest(".slide");
+      if (!resumed || !(host instanceof HTMLElement)) continue;
+      arrived.push({ name, box: resumed.box, source: resumed.el, host });
+    }
+    const linked = pairs.length + arrived.length > 0;
     if (
-      from === undefined ||
-      (transition === "none" && pairs.length === 0) ||
+      skip ||
       reduceMotion.matches ||
-      !document.startViewTransition
+      !document.startViewTransition ||
+      (!linked && transition === "none")
     ) {
       change();
       return;
     }
     root.dataset.transition = transition;
-    root.dataset.direction = position.slide > slideAt ? "forward" : "back";
+    root.dataset.direction = direction;
     for (const [property, value] of [
-      ["--hinote-transition-duration", entering.dataset.transitionDuration],
-      ["--hinote-transition-easing", entering.dataset.transitionEasing],
+      ["--hinote-transition-duration", timing.dataset.transitionDuration],
+      ["--hinote-transition-easing", timing.dataset.transitionEasing],
     ] as const) {
       if (value) root.style.setProperty(property, value);
       else root.style.removeProperty(property);
     }
     unname();
     for (const key of pairs) nameMorph(before.get(key), key);
-    const transitionRun = document.startViewTransition(() => {
+    const ghosts = arrived.map(({ name, box, source, host }) =>
+      placeGhost(host, box, name, source),
+    );
+    const dropGhosts = () => {
+      for (const ghost of ghosts) ghost.remove();
+    };
+    // `skip` releases a transition whose update already ran, so the next one
+    // can start. An update that has not run is applied by `flushPending`
+    // before this measures, not here.
+    skipRunning();
+    let applied = false;
+    const apply = () => {
+      if (applied) return;
+      applied = true;
+      if (pending === apply) pending = undefined;
       unname();
+      dropGhosts();
       change();
-      for (const key of pairs) nameMorph(after.get(key), key);
-    });
+      for (const key of [...pairs, ...arrived.map(({ name }) => name)])
+        nameMorph(after.get(key), key);
+    };
+    pending = apply;
+    let transitionRun: ViewTransition;
+    try {
+      transitionRun = document.startViewTransition(apply);
+    } catch {
+      if (!applied) {
+        pending = undefined;
+        dropGhosts();
+        unname();
+        change();
+        applied = true;
+      }
+      return;
+    }
     running = transitionRun;
     void transitionRun.finished.finally(() => {
+      dropGhosts();
       if (running === transitionRun) unname();
     });
+  };
+  const display = (position: Position, drawn: Drawn | undefined) => {
+    flushPending();
+    const from = shown;
+    shown = position;
+    current = position;
+    if (!drawn || !slideEl || position.slide === slideAt) {
+      if (drawn && !slideEl) swap(drawn, activeCopy(drawn), position.slide);
+      if (
+        slideEl &&
+        from &&
+        position.slide === slideAt &&
+        (sceneChanges(slideEl, from.step, position.step) ||
+          layoutChanges(slideEl, from.step, position.step))
+      ) {
+        remember(slideEl, from.step);
+        const before = morphsAt(slideEl, from.step);
+        const after = morphsAt(slideEl, position.step);
+        moveBetween(
+          before,
+          after,
+          remembered.get(slideEl),
+          "none",
+          position.step >= from.step ? "forward" : "back",
+          slideEl,
+          () => {
+            if (!slideEl) return;
+            showStates(slideEl, position.step);
+            revealSteps(slideEl, position.step);
+            track(position);
+            afterMove(position);
+          },
+          false,
+        );
+        return;
+      }
+      if (slideEl) {
+        showStates(slideEl, position.step);
+        revealSteps(slideEl, position.step);
+        remember(slideEl, position.step);
+      }
+      track(position);
+      afterMove(position);
+      return;
+    }
+    const entering = activeCopy(drawn);
+    revealSteps(entering, position.step);
+    showStates(entering, position.step);
+    if (slideEl) remember(slideEl, from?.step ?? 0);
+    const change = () => {
+      swap(drawn, entering, position.slide);
+      track(position);
+      afterMove(position);
+    };
+    moveBetween(
+      morphsAt(slideEl, from?.step ?? 0),
+      morphsAt(entering, position.step),
+      undefined,
+      entering.dataset.transition ?? "none",
+      position.slide > slideAt ? "forward" : "back",
+      entering,
+      change,
+      from === undefined,
+    );
   };
 
   // Fetches the slides either side of this one while the page is idle, and

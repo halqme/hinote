@@ -118,6 +118,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--hinote-color-bg)
 .slide:not(.is-active){display:none}
 [data-hinote-step]{transition:opacity .2s ease,translate .3s ease,scale .3s ease}
 [data-hinote-step].is-hidden{opacity:0;visibility:hidden}
+[data-hinote-step][data-hinote-space="drop"].is-hidden{display:none;opacity:1;visibility:visible;translate:none;scale:none}
+[data-hinote-states],[data-hinote-state]{display:contents}
+[data-hinote-state].is-hidden{display:none}
 [data-hinote-effect="up"].is-hidden{translate:0 .6em}
 [data-hinote-effect="down"].is-hidden{translate:0 -.6em}
 [data-hinote-effect="left"].is-hidden{translate:.6em 0}
@@ -218,6 +221,10 @@ html[data-page] body{display:block}
 .hinote-stage{width:auto;height:auto;overflow:visible;box-shadow:none}
 .hinote-stage>.slide{display:revert-layer;position:relative;transform:none;break-after:page}
 [data-hinote-step].is-hidden{opacity:1;visibility:visible;translate:none;scale:none}
+/* revert-layer, not a display of our own: print shows the step, and a display the deck set on it still wins. */
+[data-hinote-step][data-hinote-space="drop"].is-hidden{display:revert-layer}
+[data-hinote-states]>[data-hinote-state]:not(:last-child){display:none}
+[data-hinote-states]>[data-hinote-state]:last-child{display:contents}
 #hinote-panel,#hinote-notes,#hinote-toolbar,#hinote-nav,#hinote-fullscreen,#hinote-overview,#hinote-pointer{display:none}
 }
 `.trim();

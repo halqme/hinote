@@ -131,10 +131,10 @@ export function Chart(props: ChartProps) {
       })
     : "";
   const className = props.class ? ` ${escapeAttribute(props.class)}` : "";
-  // Each chart after the first is a step the element reserves, numbered with
-  // the slide's <Step>s.
+  // The same reservation as <Play>. Each chart after the first takes the next
+  // step, and hinote.observe counts those for this element.
   const steps =
-    scenes.length > 1 ? ` data-hinote-steps="auto:${scenes.length - 1}"` : "";
+    scenes.length > 1 ? ` data-hinote-play="auto:${scenes.length - 1}"` : "";
   const data =
     props.animate === false
       ? ""

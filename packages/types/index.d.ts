@@ -76,7 +76,7 @@ export type Observed = {
   // Its slide is the one shown.
   active: boolean;
   // How many of its steps are shown: of the ones it reserved with
-  // `data-hinote-steps` (or <Steps>), else of its slide's. 0 while inactive.
+  // `data-hinote-play` (or <Play>), else of its slide's. 0 while inactive.
   step: number;
   // How many steps it has: the ones it reserved, else its slide's.
   steps: number;
@@ -132,10 +132,14 @@ export type HinoteClient = {
 //   of <body> after window.hinote exists, in any server.
 // - `data-hinote-step="auto"` is a step, numbered in document order (<Step>).
 // - `data-hinote-effect` on a step moves it into place as it fades in.
-// - `data-hinote-steps="auto:N"` reserves the next N steps for the element
-//   (<Steps>); hinote.observe reports them.
+// - `data-hinote-space="drop"` on a step gives its box back while hidden (<Step space={false}>).
+// - `data-hinote-play="auto:N"` reserves the next N steps for the element
+//   (<Play>, and <Chart> when it has more than one scene); hinote.observe
+//   reports them.
 // - `data-hinote-morph="name"` moves the element into the one with the same
-//   name on the slide shown next (<Morph>).
+//   name on the slide shown next (<Morph>). `data-hinote-from` names the box
+//   a new element leaves, and `data-hinote-resume` leaves the box this name
+//   last had on this slide.
 // - `data-hinote-contrast` holds a ContrastCheck as JSON: colors the deck
 //   chose for a drawing that must stay apart, which hinote check compares.
 export type SlideMarkup = {
@@ -143,8 +147,11 @@ export type SlideMarkup = {
   "data-hinote-script": string;
   "data-hinote-step": "auto" | `${number}`;
   "data-hinote-effect": "up" | "down" | "left" | "right" | "zoom";
-  "data-hinote-steps": `auto:${number}`;
+  "data-hinote-space": "drop";
+  "data-hinote-play": `auto:${number}`;
   "data-hinote-morph": string;
+  "data-hinote-from": string;
+  "data-hinote-resume": "";
   "data-hinote-contrast": string;
 };
 

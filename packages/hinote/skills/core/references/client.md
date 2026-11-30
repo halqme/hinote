@@ -41,11 +41,11 @@ hinote.mount(".poll", (slot) => {
 
 ## Code that plays with its slide
 
-`hinote.observe(element, handler)` tells a script when the element's slide is shown and left, so an animation can start when its slide opens. Wrap the element in `<Steps count={n}>` and the slide gives it n steps, numbered with its `<Step>`s; `step` then counts only those, from 0 to n:
+`hinote.observe(element, handler)` tells a script when the element's slide is shown and left, so an animation can start when its slide opens. Wrap the element in `<Play count={n}>` and the slide gives it n steps, numbered with its `<Step>`s; `step` then counts only those, from 0 to n:
 
 ```tsx
 // slides/growth.tsx
-<Steps count={2} class="counter">0</Steps>
+<Play count={2} class="counter">0</Play>
 <Script src={new URL("../components/counter.client.ts", import.meta.url)} />
 ```
 
@@ -58,7 +58,7 @@ hinote.mount(".counter", (el) => {
 });
 ```
 
-- The handler runs at once, then when `active` or `step` changes. Without `<Steps>`, `step` is the slide's. It reports `active: false` one last time as its slide leaves the page, and then stops.
+- The handler runs at once, then when `active` or `step` changes. Without `<Play>`, `step` is the slide's. It reports `active: false` one last time as its slide leaves the page, and then stops.
 - An element outside the deck, such as a copy in the presenter's previews, is never active, so `observe` needs no `#deck`.
 
 ## The hinote global

@@ -43,7 +43,7 @@ test("layout values, step tags, and gaps that would render wrong are type errors
     );
     await writeFile(
       join(dir, "deck.tsx"),
-      `import { Column, Grid, Row, Step, Steps, createSlide } from "@hinote/core";
+      `import { Column, Grid, Row, Play, Step, createSlide } from "@hinote/core";
 export default createSlide(() => (
   <Column gap={2} align="center" justify="space-between">
     <Row gap="1.5rem" align="start" />
@@ -52,7 +52,7 @@ export default createSlide(() => (
     <ul>
       <Step as="li">a</Step>
     </ul>
-    <Steps as="section" count={2} />
+    <Play as="section" count={2} />
     {/* @ts-expect-error not an alignment */}
     <Row align="centre" />
     {/* @ts-expect-error not a justification */}

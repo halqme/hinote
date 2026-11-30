@@ -5,8 +5,15 @@ import { elementHtml } from "./html.ts";
 
 export type MorphProps = {
   // Letters, digits, "_", or "-". The element with the same name on the next
-  // slide is where this one moves to.
+  // slide or scene is where this one moves to.
   name: string;
+  // An element on the previous slide or scene whose box this one leaves, when
+  // `name` is not already there. Several may name one source, and the source
+  // may move under its own name too.
+  from?: string;
+  // Leave the box this name last had on this slide, when the previous scene
+  // did not have it.
+  resume?: boolean;
   // One element: an HTML element or a component that renders one, such as
   // <h2>, <Card>, or <Code>.
   children?: Child;
@@ -69,29 +76,119 @@ function outerElements(html: string): number {
   return count;
 }
 
+const ATTR = (attributes: string, name: string) =>
+  new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes)?.[1];
+
 // Names the element it wraps so it moves and resizes into its twin when the
-// slide changes: the page pairs elements by `data-hinote-morph` across the two
-// slides and runs one view transition for each pair. It adds no element of its
-// own, so the wrapped element keeps its place in the layout, and a Grid still
-// counts the Card inside it.
+// slide or scene changes: the page pairs elements by `data-hinote-morph`.
+// It adds no element of its own, so the wrapped element keeps its place in
+// the layout, and a Grid still counts the Card inside it.
 export async function Morph(props: MorphProps) {
   if (typeof props.name !== "string" || !NAME.test(props.name))
     throw new HinoteError(
       '<Morph name> must be letters, digits, "_", or "-", such as "title".',
     );
+  const { from } = props;
+  if (from !== undefined && !NAME.test(from))
+    throw new HinoteError(
+      '<Morph from> must be letters, digits, "_", or "-", such as "title".',
+    );
+  if (from === props.name)
+    throw new HinoteError(
+      `<Morph from="${props.name}"> is the same name, which already follows the element.`,
+      {
+        hint: "Drop from, or set resume when the name returns after a scene that did not have it.",
+      },
+    );
+  if (props.resume !== undefined && typeof props.resume !== "boolean")
+    throw new HinoteError("<Morph resume> must be true or false.");
   const needsOne = `<Morph name="${props.name}"> needs one element inside, such as <h2> or <Card>.`;
   const html = await elementHtml(jsx(Fragment, {}, props.children), needsOne);
   if (outerElements(html) !== 1) throw new HinoteError(needsOne);
-  return raw(html.replace(FIRST_TAG, `$1 data-hinote-morph="${props.name}"`));
+  const extra = [
+    `data-hinote-morph="${props.name}"`,
+    from !== undefined ? `data-hinote-from="${from}"` : "",
+    props.resume ? "data-hinote-resume" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return raw(html.replace(FIRST_TAG, `$1 ${extra}`));
 }
 
-// The first name a finished slide uses twice, which the page could not pair.
-export function repeatedMorph(html: string): string | undefined {
-  const seen = new Set<string>();
-  for (const [, name] of html.matchAll(/ data-hinote-morph="([^"]*)"/g)) {
-    if (name === undefined) continue;
-    if (seen.has(name)) return name;
-    seen.add(name);
+// True when rendered HTML contains a step, a `<Play>` count, or a nested
+// `<States>`. Text that only mentions the attribute is not one. The walk is
+// the same one as below.
+export function containsProgression(html: string): boolean {
+  let rawText: string | undefined;
+  for (const [token, close, open, attributes = ""] of html.matchAll(TOKEN)) {
+    if (rawText !== undefined) {
+      if (close?.toLowerCase() === rawText) rawText = undefined;
+      else continue;
+    }
+    if (token.startsWith("<!--") || open === undefined) continue;
+    if (
+      /(?:^|\s)data-hinote-step(?:\s|=|$)/.test(attributes) ||
+      /(?:^|\s)data-hinote-play(?:\s|=|$)/.test(attributes) ||
+      /(?:^|\s)data-hinote-states(?:=""|="|\s|$)/.test(attributes)
+    )
+      return true;
+    const tag = open.toLowerCase();
+    if (VOID.has(tag) || attributes.trimEnd().endsWith("/")) continue;
+    if (RAW_TEXT.has(tag)) rawText = tag;
   }
+  return false;
+}
+
+// The first name that can be on screen twice, which the page could not pair.
+// Scenes of one <States> may share a name, because only one scene is showing.
+export function repeatedMorph(html: string): string | undefined {
+  let depth = 0;
+  let rawText: string | undefined;
+  let nextGroup = 0;
+  const stack: { depth: number; group?: number; scene?: Set<string> }[] = [];
+  const outside = new Set<string>();
+  const scenes: { group: number; names: Set<string> }[] = [];
+  for (const [token, close, open, attributes = ""] of html.matchAll(TOKEN)) {
+    if (rawText !== undefined) {
+      if (close?.toLowerCase() === rawText) rawText = undefined;
+      else continue;
+    }
+    if (token.startsWith("<!--")) continue;
+    if (close !== undefined) {
+      depth = Math.max(0, depth - 1);
+      while (stack.length > 0 && (stack.at(-1)?.depth ?? 0) > depth)
+        stack.pop();
+      continue;
+    }
+    if (open === undefined) continue;
+    const morph = ATTR(attributes, "data-hinote-morph");
+    const top = stack.at(-1);
+    if (morph !== undefined) {
+      const seen = top?.scene ?? outside;
+      if (seen.has(morph)) return morph;
+      seen.add(morph);
+    }
+    const tag = open.toLowerCase();
+    if (VOID.has(tag) || attributes.trimEnd().endsWith("/")) continue;
+    if (RAW_TEXT.has(tag)) rawText = tag;
+    depth++;
+    if (ATTR(attributes, "data-hinote-states") !== undefined)
+      stack.push({ depth, group: nextGroup++ });
+    else if (ATTR(attributes, "data-hinote-state") !== undefined) {
+      const group = top?.group ?? nextGroup++;
+      const names = new Set<string>();
+      scenes.push({ group, names });
+      stack.push({ depth, group, scene: names });
+    }
+  }
+  for (const scene of scenes)
+    for (const name of scene.names)
+      if (
+        outside.has(name) ||
+        scenes.some(
+          (other) => other.group !== scene.group && other.names.has(name),
+        )
+      )
+        return name;
   return undefined;
 }

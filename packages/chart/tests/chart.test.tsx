@@ -100,7 +100,7 @@ test("reserves a step for each chart after the first, numbered with the slide's 
     </section>
   ));
   expect(html).toContain('<div data-hinote-step="1">Before</div>');
-  expect(html).toContain('data-hinote-steps="2-2"');
+  expect(html).toContain('data-hinote-play="2-2"');
   expect(html).toContain('<div data-hinote-step="3">After</div>');
   expect(html).toContain(">Mar<");
 });

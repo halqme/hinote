@@ -36,6 +36,13 @@ export function revealAllExpression(index: number): string {
       el.style.transition = "none";
       el.classList.remove("is-hidden");
     }
+    for (const group of slide.querySelectorAll("[data-hinote-states]")) {
+      const scenes = [...group.children].filter((el) =>
+        el.hasAttribute("data-hinote-state"),
+      );
+      for (const [i, scene] of scenes.entries())
+        scene.classList.toggle("is-hidden", i !== scenes.length - 1);
+    }
     void slide.offsetHeight;
     for (const el of steps) {
       const style = getComputedStyle(el);

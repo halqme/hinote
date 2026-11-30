@@ -11,13 +11,14 @@ import {
   Link,
   Morph,
   Progress,
+  States,
   References,
   Row,
   SectionBar,
   SectionDots,
   Script,
+  Play,
   Step,
-  Steps,
   Table,
   createSlide,
   themes,
@@ -660,6 +661,57 @@ describe("Morph", () => {
     );
   });
 
+  test("a Grid spans the most rows any Card takes in a States scene", async () => {
+    const html = await deckOf(
+      createSlide(() => (
+        <>
+          <Grid>
+            <States>
+              <>
+                <Card>
+                  <h3>a</h3>
+                </Card>
+                <Card>
+                  <h3>b</h3>
+                  <p>c</p>
+                  <p>d</p>
+                  <p>e</p>
+                </Card>
+              </>
+              <Morph name="short">
+                <Card footer={<small>src</small>}>
+                  <h3>f</h3>
+                </Card>
+              </Morph>
+            </States>
+          </Grid>
+          <Grid>
+            <States>
+              <>
+                <Card>
+                  <h3>a</h3>
+                  <p>b</p>
+                </Card>
+              </>
+              <Morph name="tall">
+                <Card footer={<small>src</small>}>
+                  <h3>c</h3>
+                  <p>d</p>
+                  <p>e</p>
+                  <p>f</p>
+                </Card>
+              </Morph>
+            </States>
+          </Grid>
+        </>
+      )),
+    ).render();
+    // The first grid's tallest card is the 4-row card in the fragment. The
+    // second's is the 5-row card inside Morph. A sum of either scene is larger.
+    expect(html).toContain("--hinote-grid-rows:4");
+    expect(html).toContain("--hinote-grid-rows:5");
+  });
+
   // Only one element can move into one twin; naming the first of several
   // would leave the rest behind and hide the Cards from their Grid.
   test("refuses several elements in one Morph, also when a component renders them", async () => {
@@ -727,6 +779,34 @@ describe("Morph", () => {
     );
   });
 
+  test("from names another element, and resume is a flag on the element", async () => {
+    const html = await deckOf(
+      createSlide(() => (
+        <Morph name="out" from="rule" resume>
+          <span>x</span>
+        </Morph>
+      )),
+    ).render();
+    expect(html).toContain(
+      '<span data-hinote-morph="out" data-hinote-from="rule" data-hinote-resume>',
+    );
+  });
+
+  test("rejects a from that is missing, malformed, or the same name", async () => {
+    const same = createSlide(() => (
+      <Morph name="rule" from="rule">
+        <span>x</span>
+      </Morph>
+    ));
+    await expect(deckOf(same).render()).rejects.toThrow(/same name/);
+    const bad = createSlide(() => (
+      <Morph name="out" from="not a name">
+        <span>x</span>
+      </Morph>
+    ));
+    await expect(deckOf(bad).render()).rejects.toThrow(HinoteError);
+  });
+
   test("rejects a name that is not letters, digits, _, or -, and contents that are not an element", async () => {
     const bad = createSlide(() => (
       <Morph name="a b">
@@ -740,6 +820,123 @@ describe("Morph", () => {
         /needs one element inside/,
       );
     }
+  });
+});
+
+describe("States", () => {
+  test("the first scene is showing, later scenes take no space, and each later scene is one key", async () => {
+    const html = await deckOf(
+      createSlide(() => (
+        <>
+          <Step>before</Step>
+          <States>
+            <p>one</p>
+            <p>two</p>
+            <p>three</p>
+          </States>
+          <Step>after</Step>
+        </>
+      )),
+    ).render();
+    expect(html).toContain('data-hinote-step="1"');
+    expect(html).toContain('data-hinote-scenes="2-3"');
+    expect(html).toContain('data-hinote-step="4"');
+    expect(html).toContain('<div data-hinote-state="0"><p>one</p></div>');
+    expect(html).toContain(
+      '<div data-hinote-state="1" class="is-hidden"><p>two</p></div>',
+    );
+    expect(html).toContain(
+      '<div data-hinote-state="2" class="is-hidden"><p>three</p></div>',
+    );
+  });
+
+  test("two scenes may share a morph name, and a name on screen twice may not", async () => {
+    const shared = createSlide(() => (
+      <States>
+        <Morph name="title">
+          <h1>big</h1>
+        </Morph>
+        <Morph name="title">
+          <h2>small</h2>
+        </Morph>
+      </States>
+    ));
+    expect(await deckOf(shared).render()).toContain(
+      'data-hinote-morph="title"',
+    );
+    const twice = createSlide(() => (
+      <States>
+        <>
+          <Morph name="title">
+            <h1>a</h1>
+          </Morph>
+          <Morph name="title">
+            <h1>b</h1>
+          </Morph>
+        </>
+        <p>next</p>
+      </States>
+    ));
+    await expect(deckOf(twice).render()).rejects.toThrow(
+      /two <Morph name="title">/,
+    );
+    const outside = createSlide(() => (
+      <>
+        <Morph name="title">
+          <h1>stay</h1>
+        </Morph>
+        <States>
+          <Morph name="title">
+            <h1>scene</h1>
+          </Morph>
+          <p>next</p>
+        </States>
+      </>
+    ));
+    await expect(deckOf(outside).render()).rejects.toThrow(
+      /two <Morph name="title">/,
+    );
+  });
+
+  test("a step or another States inside a scene is refused, and one scene is not a progression", async () => {
+    const stepped = createSlide(() => (
+      <States>
+        <Step>inside</Step>
+        <p>next</p>
+      </States>
+    ));
+    await expect(deckOf(stepped).render()).rejects.toThrow(
+      /cannot contain <Step>, <Play>, or <States>/,
+    );
+    const counted = createSlide(() => (
+      <States>
+        <Play count={2}>
+          <p>inside</p>
+        </Play>
+        <p>next</p>
+      </States>
+    ));
+    await expect(deckOf(counted).render()).rejects.toThrow(
+      /cannot contain <Step>, <Play>, or <States>/,
+    );
+    const nested = createSlide(() => (
+      <States>
+        <States>
+          <p>a</p>
+          <p>b</p>
+        </States>
+        <p>next</p>
+      </States>
+    ));
+    await expect(deckOf(nested).render()).rejects.toThrow(
+      /cannot contain <Step>, <Play>, or <States>/,
+    );
+    const one = createSlide(() => (
+      <States>
+        <p>only</p>
+      </States>
+    ));
+    await expect(deckOf(one).render()).rejects.toThrow(/at least two scenes/);
   });
 });
 
@@ -775,6 +972,23 @@ describe("Step", () => {
     expect(html).toContain('data-hinote-effect="up"');
   });
 
+  test("a step that gives its space back is marked, and an effect on it is refused", async () => {
+    const dropped = await deckOf(
+      createSlide(() => <Step space={false}>x</Step>),
+    ).render();
+    expect(dropped).toContain(
+      '<div data-hinote-step="1" data-hinote-space="drop">x</div>',
+    );
+    const kept = await deckOf(createSlide(() => <Step space>x</Step>)).render();
+    expect(kept).toContain('<div data-hinote-step="1">x</div>');
+    const both = createSlide(() => (
+      <Step space={false} effect="up">
+        x
+      </Step>
+    ));
+    await expect(deckOf(both).render()).rejects.toThrow(/keep its space/);
+  });
+
   test("rejects bad props", async () => {
     const effect = createSlide(() => <Step effect={"spin" as never}>x</Step>);
     await expect(deckOf(effect).render()).rejects.toThrow(HinoteError);
@@ -782,6 +996,8 @@ describe("Step", () => {
     await expect(deckOf(bad).render()).rejects.toThrow(HinoteError);
     const tag = createSlide(() => <Step as={"li onclick" as never}>x</Step>);
     await expect(deckOf(tag).render()).rejects.toThrow(HinoteError);
+    const space = createSlide(() => <Step space={"no" as never}>x</Step>);
+    await expect(deckOf(space).render()).rejects.toThrow(HinoteError);
   });
 
   test("numbers steps in document order across async components", async () => {
@@ -801,28 +1017,28 @@ describe("Step", () => {
   });
 });
 
-describe("Steps", () => {
+describe("Play", () => {
   test("reserves steps for the element, numbered with the slide's <Step>s", async () => {
     const slide = createSlide(() => (
       <div>
         <Step>before</Step>
-        <Steps count={2} class="chart">
+        <Play count={2} class="chart">
           drawn
-        </Steps>
+        </Play>
         <Step>after</Step>
       </div>
     ));
     const html = await deckOf(slide).render();
     expect(html).toContain('<div data-hinote-step="1">before</div>');
     expect(html).toContain(
-      '<div data-hinote-steps="2-3" class="chart">drawn</div>',
+      '<div data-hinote-play="2-3" class="chart">drawn</div>',
     );
     expect(html).toContain('<div data-hinote-step="4">after</div>');
   });
 
   test("rejects a count that is not a positive integer", async () => {
     for (const count of [0, 1.5, -1]) {
-      const slide = createSlide(() => <Steps count={count}>x</Steps>);
+      const slide = createSlide(() => <Play count={count}>x</Play>);
       await expect(deckOf(slide).render()).rejects.toThrow(HinoteError);
     }
   });

@@ -1,4 +1,4 @@
-import { Script, Step, Steps, createSlide } from "hinote";
+import { Play, Script, Step, createSlide } from "hinote";
 import { createRun, marks, plotSize } from "../components/kmeans.ts";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -61,9 +61,9 @@ const counter = createSlide(
           <p class="standfirst">Two presses take it from 0 to 200.</p>
         }
       >
-        <Steps count={2} class="counter">
+        <Play count={2} class="counter">
           0
-        </Steps>
+        </Play>
       </Page>
       <Script
         src={new URL("../components/counter.client.ts", import.meta.url)}

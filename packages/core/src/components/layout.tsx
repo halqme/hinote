@@ -1,6 +1,7 @@
-import type { Child } from "hono/jsx";
+import { Fragment, type Child } from "hono/jsx";
 import { HinoteError } from "../errors.ts";
 import { Morph, type MorphProps } from "./morph.tsx";
+import { States, type StatesProps } from "./states.tsx";
 
 // Where items sit across the row or column (align-items).
 export type Align =
@@ -191,10 +192,11 @@ export function Grid(props: GridProps) {
   );
 }
 
-// The rows a Card child of Grid takes: one per child, plus its footer. A
-// <Morph> around a Card adds no element, so the Card inside it counts.
-// Anything else, including a component that wraps a Card, counts as none; that
-// Card still spans its own rows.
+// The rows one grid item takes: one per Card child, plus its footer. A
+// <Morph> adds no element. A fragment adds none, and <States> adds none
+// (a scene is display:contents, and only one scene is showing), so the
+// count is the most rows any Card inside takes, not the sum. A component
+// that wraps a Card counts as none; that Card still spans its own rows.
 function cardRows(child: Child): number {
   if (typeof child !== "object" || child === null || !("tag" in child))
     return 0;
@@ -205,12 +207,26 @@ function cardRows(child: Child): number {
       ? cardRows(inner[0])
       : 0;
   }
+  if (child.tag === States) {
+    const { children }: Pick<StatesProps, "children"> = child.props;
+    return mostRows(childList(children));
+  }
+  if (child.tag === Fragment) {
+    const { children }: { children?: Child } = child.props;
+    return mostRows(childList(children));
+  }
   if (child.tag !== Card) return 0;
   const props = child.props as CardProps;
   return (
     Math.max(childList(props.children).length, 1) +
     (childList(props.footer).length > 0 ? 1 : 0)
   );
+}
+
+function mostRows(children: Child[]): number {
+  let most = 0;
+  for (const child of children) most = Math.max(most, cardRows(child));
+  return most;
 }
 
 // One cell of a Grid. Direct children are the card's rows (heading, body, …);

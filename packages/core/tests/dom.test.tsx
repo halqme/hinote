@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { boot } from "../src/client/boot.ts";
 import type { HinoteClient } from "../src/client/api.ts";
 import { baseHref } from "../src/client/location.ts";
-import { Link, Morph, Step, Steps, createSlide } from "../src/index.ts";
+import { Link, Morph, Play, States, Step, createSlide } from "../src/index.ts";
 import type { Deck } from "../src/deck/deck.ts";
 import type { Sync } from "../src/deck/render.ts";
 
@@ -377,6 +377,646 @@ describe("morphing between slides", () => {
   });
 });
 
+describe("scenes in one slide", () => {
+  type Run = { before: string[]; after: string[] };
+  const runs: Run[] = [];
+  const namesOf = () =>
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .flatMap((el) => {
+        const name = el.style.getPropertyValue("view-transition-name");
+        return name ? [name] : [];
+      })
+      .sort();
+  const stubTransitions = () => {
+    runs.length = 0;
+    (document as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void,
+    ) => {
+      const run: Run = { before: namesOf(), after: [] };
+      update();
+      run.after = namesOf();
+      runs.push(run);
+      return { finished: Promise.resolve() };
+    };
+  };
+  const shownScene = () =>
+    [
+      ...document.querySelectorAll(
+        "#deck .slide.is-active [data-hinote-state]:not(.is-hidden)",
+      ),
+    ].map((el) => el.textContent);
+
+  test("a key replaces the scene and stays on the slide; back restores it, and the first scene leaves the slide", async () => {
+    const scenes = createSlide([
+      createSlide(() => <p>intro</p>),
+      createSlide(() => (
+        <>
+          <Step>first</Step>
+          <States>
+            <p>one</p>
+            <p>two</p>
+          </States>
+        </>
+      )),
+      createSlide(() => <p>end</p>),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    await press("ArrowRight");
+    expect(active()).toBe(1);
+    expect(
+      getComputedStyle(document.querySelector("[data-hinote-states]")!).display,
+    ).toBe("contents");
+    expect(
+      getComputedStyle(document.querySelector("[data-hinote-state].is-hidden")!)
+        .display,
+    ).toBe("none");
+    expect(hidden()).toEqual([true]);
+    expect(shownScene()).toEqual(["one"]);
+    await press("ArrowRight");
+    expect(active()).toBe(1);
+    expect(hidden()).toEqual([false]);
+    expect(shownScene()).toEqual(["one"]);
+    expect(location.hash).toBe("#2");
+    await press("ArrowRight");
+    expect(active()).toBe(1);
+    expect(shownScene()).toEqual(["two"]);
+    await press("ArrowLeft");
+    expect(shownScene()).toEqual(["one"]);
+    await press("ArrowLeft");
+    expect(hidden()).toEqual([true]);
+    await press("ArrowLeft");
+    expect(active()).toBe(0);
+  });
+
+  test("the same morph name moves between scenes, and from leaves one box for many while that box also moves", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <States>
+          <p>
+            <Morph name="rule">
+              <span>xxx</span>
+            </Morph>
+          </p>
+          <p>
+            <Morph name="rule">
+              <span>xxx</span>
+            </Morph>
+            <Morph name="out0" from="rule">
+              <i>x</i>
+            </Morph>
+            <Morph name="out1" from="rule">
+              <i>x</i>
+            </Morph>
+          </p>
+        </States>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    const slide = document.querySelector<HTMLElement>(".slide");
+    const inSlide: boolean[] = [];
+    (document as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void,
+    ) => {
+      const run: Run = { before: namesOf(), after: [] };
+      inSlide.push(
+        ...[...document.querySelectorAll("[data-hinote-ghost]")].map(
+          (ghost) => ghost.parentElement === slide,
+        ),
+      );
+      update();
+      run.after = namesOf();
+      runs.push(run);
+      return { finished: Promise.resolve() };
+    };
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: ["hinote-morph-out0", "hinote-morph-out1", "hinote-morph-rule"],
+        after: ["hinote-morph-out0", "hinote-morph-out1", "hinote-morph-rule"],
+      },
+    ]);
+    expect(inSlide).toEqual([true, true]);
+    expect(shownScene()).toEqual(["xxxxx"]);
+    expect(active()).toBe(0);
+  });
+
+  test("an svg that a new morph leaves is copied with its own gradient and link ids", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <States>
+          <Morph name="mark">
+            <svg width="10" height="10">
+              <defs>
+                <linearGradient id="ink">
+                  <stop offset="0" stop-color="#000" />
+                </linearGradient>
+              </defs>
+              <rect id="box" width="10" height="10" fill="url(#ink)" />
+              <use href="#box" />
+            </svg>
+          </Morph>
+          <Morph name="out" from="mark">
+            <span>x</span>
+          </Morph>
+        </States>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    const live = document.querySelector("svg");
+    // A <style> inside <svg> in the slide's HTML is parsed as an HTML style
+    // and swallows the next scene, so the rule is added on the drawing here.
+    const style = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "style",
+    );
+    style.textContent = "#box { fill: url(#ink) }";
+    live?.append(style);
+    const ghosts: Element[] = [];
+    (document as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void,
+    ) => {
+      const found = document.querySelector("[data-hinote-ghost]");
+      if (found) ghosts.push(found);
+      update();
+      return { finished: Promise.resolve() };
+    };
+    await press("ArrowRight");
+    const ghost = ghosts[0];
+    expect(ghost).toBeInstanceOf(SVGElement);
+    if (!(ghost instanceof SVGElement)) return;
+    const gradient = ghost.querySelector("linearGradient");
+    const rect = ghost.querySelector("rect");
+    const use = ghost.querySelector("use");
+    const css = ghost.querySelector("style")?.textContent ?? "";
+    expect(live?.querySelector("linearGradient")?.id).toBe("ink");
+    expect(live?.querySelector("rect")?.id).toBe("box");
+    expect(gradient?.id).toBeTruthy();
+    expect(gradient?.id).not.toBe("ink");
+    expect(rect?.id).toBeTruthy();
+    expect(rect?.id).not.toBe("box");
+    expect(rect?.getAttribute("fill")).toBe(`url(#${gradient?.id})`);
+    expect(use?.getAttribute("href")).toBe(`#${rect?.id}`);
+    expect(css).toContain(`#${rect?.id}`);
+    expect(css).toContain(`url(#${gradient?.id})`);
+    expect(css).not.toContain("#ink");
+    expect(css).not.toContain("#box");
+  });
+
+  test("a morph outside the scenes keeps its name while the scene changes", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <Morph name="foot">
+            <p>stay</p>
+          </Morph>
+          <States>
+            <p>one</p>
+            <p>two</p>
+          </States>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs.at(-1)?.before).toContain("hinote-morph-foot");
+    expect(runs.at(-1)?.after).toContain("hinote-morph-foot");
+    expect(shownScene()).toEqual(["two"]);
+  });
+
+  test("a name that returns after a scene without it leaves the box it last had", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <States>
+          <Morph name="mark">
+            <i>a</i>
+          </Morph>
+          <p>gap</p>
+          <Morph name="mark" resume>
+            <i>b</i>
+          </Morph>
+        </States>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    stubTransitions();
+    await press("ArrowRight");
+    await press("ArrowRight");
+    expect(runs.at(-1)?.before).toContain("hinote-morph-mark");
+    expect(runs.at(-1)?.after).toContain("hinote-morph-mark");
+    expect(shownScene()).toEqual(["b"]);
+  });
+
+  test("a name that returns without resume fades in, with no view transition", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <States>
+          <Morph name="mark">
+            <i>a</i>
+          </Morph>
+          <p>gap</p>
+          <Morph name="mark">
+            <i>b</i>
+          </Morph>
+        </States>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    stubTransitions();
+    await press("ArrowRight");
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+    expect(shownScene()).toEqual(["b"]);
+  });
+
+  test("a second key during a scene change still lands on the later scene and leaves no copy", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <States>
+          <Morph name="rule">
+            <b>r</b>
+          </Morph>
+          <Morph name="a" from="rule">
+            <b>a</b>
+          </Morph>
+          <Morph name="b" from="a">
+            <b>b</b>
+          </Morph>
+        </States>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    const atStart: string[][] = [];
+    let latest: (() => void) | undefined;
+    (document as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void,
+    ) => {
+      atStart.push(shownScene());
+      latest = update;
+      return {
+        finished: Promise.resolve(),
+        skip() {
+          const apply = latest;
+          latest = undefined;
+          apply?.();
+        },
+      };
+    };
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    // The second transition starts only after the first update has replaced
+    // the scene, so it measures the middle scene rather than a hidden one.
+    expect(atStart).toEqual([["r"], ["a"]]);
+    latest?.();
+    expect(shownScene()).toEqual(["b"]);
+    expect(document.querySelector("[data-hinote-ghost]")).toBeNull();
+  });
+
+  test("observe inside a scene reports the slide's step", async () => {
+    const scenes = createSlide([
+      createSlide(() => (
+        <>
+          <Step>first</Step>
+          <States>
+            <p class="scene">one</p>
+            <p class="scene">two</p>
+            <p class="scene">three</p>
+          </States>
+          <Step>last</Step>
+        </>
+      )),
+      createSlide(() => <p>end</p>),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    const seen: { active: boolean; step: number; steps: number }[] = [];
+    hinote.mount(".scene", (el) => {
+      if (el.textContent !== "one") return;
+      hinote.observe(el, (state) => seen.push(state));
+    });
+    for (let i = 0; i < 5; i++) await press("ArrowRight");
+    expect(seen).toEqual([
+      { active: true, step: 0, steps: 4 },
+      { active: true, step: 1, steps: 4 },
+      { active: true, step: 2, steps: 4 },
+      { active: true, step: 3, steps: 4 },
+      { active: true, step: 4, steps: 4 },
+      { active: false, step: 0, steps: 4 },
+    ]);
+  });
+
+  test("a morph in a scene that is not showing does not pair with the slide a link opens", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <States>
+            <Morph name="early">
+              <p>early</p>
+            </Morph>
+            <Morph name="late">
+              <p>late</p>
+            </Morph>
+          </States>
+          <Link to="next">go</Link>
+        </>
+      )),
+      createSlide({ id: "next" }, () => (
+        <Morph name="late">
+          <p>there</p>
+        </Morph>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    stubTransitions();
+    document
+      .querySelector<HTMLElement>("a[data-hinote-to]")
+      ?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
+    await settle();
+    expect(active()).toBe(1);
+    expect(runs).toEqual([]);
+  });
+
+  test("arriving back on a slide shows the scene its last key had", async () => {
+    const scenes = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <States>
+          <Morph name="early">
+            <p>early</p>
+          </Morph>
+          <Morph name="late">
+            <p>late</p>
+          </Morph>
+        </States>
+      )),
+      createSlide({ id: "next" }, () => (
+        <Morph name="late">
+          <p>there</p>
+        </Morph>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(shownScene()).toEqual(["late"]);
+    await press("ArrowRight");
+    expect(active()).toBe(1);
+    expect(runs.at(-1)?.before).toContain("hinote-morph-late");
+    expect(runs.at(-1)?.after).toContain("hinote-morph-late");
+    await press("ArrowLeft");
+    expect(active()).toBe(0);
+    expect(shownScene()).toEqual(["late"]);
+  });
+
+  test("reduced motion still changes the scene and does not start a view transition", async () => {
+    window.matchMedia = (query: string) => ({
+      matches: query.includes("reduce"),
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent() {
+        return false;
+      },
+      addListener() {},
+      removeListener() {},
+    });
+    const scenes = createSlide([
+      createSlide(() => (
+        <States>
+          <Morph name="title">
+            <h1>big</h1>
+          </Morph>
+          <Morph name="title">
+            <h2>small</h2>
+          </Morph>
+        </States>
+      )),
+    ]);
+    await open("http://localhost/index.html", scenes);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+    expect(shownScene()).toEqual(["small"]);
+  });
+});
+
+describe("a step that gives its space back", () => {
+  type Run = { before: string[]; after: string[] };
+  const runs: Run[] = [];
+  const namesOf = () =>
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .flatMap((el) => {
+        const name = el.style.getPropertyValue("view-transition-name");
+        return name ? [name] : [];
+      })
+      .sort();
+  const stubTransitions = () => {
+    runs.length = 0;
+    (document as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void,
+    ) => {
+      const run: Run = { before: namesOf(), after: [] };
+      update();
+      run.after = namesOf();
+      runs.push(run);
+      return { finished: Promise.resolve() };
+    };
+  };
+  const box = (name: string) =>
+    document.querySelector<HTMLElement>(`[data-hinote-morph="${name}"]`);
+
+  test("a step that keeps its box reveals without a view transition", async () => {
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <Morph name="title">
+            <h1>stay</h1>
+          </Morph>
+          <Step>later</Step>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", slide);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+    expect(hidden()).toEqual([false]);
+  });
+
+  test("showing and hiding one moves the morphs that stay, and leaves no box while hidden", async () => {
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <Morph name="a">
+            <p>a</p>
+          </Morph>
+          <Step space={false}>one</Step>
+          <Step space={false}>two</Step>
+          <Morph name="b">
+            <p>b</p>
+          </Morph>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", slide);
+    const steps = [
+      ...document.querySelectorAll<HTMLElement>("[data-hinote-step]"),
+    ];
+    expect(steps.map((el) => getComputedStyle(el).display)).toEqual([
+      "none",
+      "none",
+    ]);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: ["hinote-morph-a", "hinote-morph-b"],
+        after: ["hinote-morph-a", "hinote-morph-b"],
+      },
+    ]);
+    expect(hidden()).toEqual([false, true]);
+    expect(getComputedStyle(steps[0]!).display).not.toBe("none");
+    await press("ArrowRight");
+    expect(runs).toHaveLength(2);
+    expect(hidden()).toEqual([false, false]);
+    await press("ArrowLeft");
+    expect(runs).toHaveLength(3);
+    expect(runs[2]?.before).toEqual(["hinote-morph-a", "hinote-morph-b"]);
+    expect(runs[2]?.after).toEqual(["hinote-morph-a", "hinote-morph-b"]);
+    expect(getComputedStyle(steps[1]!).display).toBe("none");
+  });
+
+  test("a step with nothing named changes at once", async () => {
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => <Step space={false}>gap</Step>),
+    ]);
+    await open("http://localhost/index.html", slide);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+    expect(hidden()).toEqual([false]);
+  });
+
+  test("a new morph inside the step leaves the named box it names", async () => {
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <Morph name="title">
+            <h1>stay</h1>
+          </Morph>
+          <Step space={false}>
+            <Morph name="note" from="title">
+              <p>new</p>
+            </Morph>
+          </Step>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", slide);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs.at(-1)?.before).toEqual([
+      "hinote-morph-note",
+      "hinote-morph-title",
+    ]);
+    expect(runs.at(-1)?.after).toEqual([
+      "hinote-morph-note",
+      "hinote-morph-title",
+    ]);
+    expect(box("note")?.textContent).toBe("new");
+    expect(document.querySelector("[data-hinote-ghost]")).toBeNull();
+  });
+
+  test("a morph that leaves a box keeps that box's type and color", async () => {
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <h1 style="color: rgb(1, 2, 3); font-size: 40px">
+            <Morph name="title">
+              <span>stay</span>
+            </Morph>
+          </h1>
+          <Step space={false}>
+            <Morph name="note" from="title">
+              <span>new</span>
+            </Morph>
+          </Step>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", slide);
+    const paints: { color: string; fontSize: string }[] = [];
+    (document as { startViewTransition: unknown }).startViewTransition = (
+      update: () => void,
+    ) => {
+      const ghost = document.querySelector<HTMLElement>("[data-hinote-ghost]");
+      paints.push({
+        color: ghost?.style.color ?? "",
+        fontSize: ghost?.style.fontSize ?? "",
+      });
+      update();
+      return { finished: Promise.resolve() };
+    };
+    await press("ArrowRight");
+    const source = document.querySelector("[data-hinote-morph='title']");
+    const computed = source ? getComputedStyle(source) : undefined;
+    expect(paints).toEqual([
+      { color: computed?.color ?? "", fontSize: computed?.fontSize ?? "" },
+    ]);
+  });
+
+  test("a view transition that fails still shows the step and leaves nothing named", async () => {
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <Morph name="a">
+            <p>a</p>
+          </Morph>
+          <Step space={false}>gap</Step>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", slide);
+    (document as { startViewTransition: unknown }).startViewTransition = () => {
+      throw new Error("no transition");
+    };
+    await press("ArrowRight");
+    expect(hidden()).toEqual([false]);
+    expect(namesOf()).toEqual([]);
+  });
+
+  test("reduced motion shows the step and does not start a view transition", async () => {
+    window.matchMedia = (query: string) => ({
+      matches: query.includes("reduce"),
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent() {
+        return false;
+      },
+      addListener() {},
+      removeListener() {},
+    });
+    const slide = createSlide({ transition: "none" }, [
+      createSlide(() => (
+        <>
+          <Morph name="a">
+            <p>a</p>
+          </Morph>
+          <Step space={false}>gap</Step>
+        </>
+      )),
+    ]);
+    await open("http://localhost/index.html", slide);
+    stubTransitions();
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+    expect(hidden()).toEqual([false]);
+  });
+});
+
 describe("window.hinote", () => {
   test("reports the position at once and on every change", async () => {
     await open("http://localhost/index.html");
@@ -418,9 +1058,9 @@ describe("window.hinote", () => {
     createSlide(() => (
       <div>
         <Step>first</Step>
-        <Steps count={2} class="chart">
+        <Play count={2} class="chart">
           chart
-        </Steps>
+        </Play>
         <Step>last</Step>
       </div>
     )),

@@ -37,11 +37,13 @@ export { Script } from "./components/script.tsx";
 export type { ScriptProps } from "./components/script.tsx";
 export { Morph } from "./components/morph.tsx";
 export type { MorphProps } from "./components/morph.tsx";
-export { Step, Steps } from "./components/step.tsx";
+export { States } from "./components/states.tsx";
+export type { StatesProps } from "./components/states.tsx";
+export { Play, Step } from "./components/step.tsx";
 export type {
+  PlayProps,
   StepEffect,
   StepProps,
-  StepsProps,
   Tag,
 } from "./components/step.tsx";
 export { themes } from "./deck/theme.ts";
