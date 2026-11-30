@@ -991,13 +991,13 @@ export function boot(): void {
   // scene that is still hidden.
   let pending: (() => void) | undefined;
   const skipRunning = () => {
-    const current = running;
-    if (!current) return;
+    const transition = running;
+    if (!transition) return;
     running = undefined;
-    const finish = Reflect.get(current, "skip");
+    const finish = Reflect.get(transition, "skip");
     if (typeof finish !== "function") return;
     try {
-      Reflect.apply(finish, current, []);
+      Reflect.apply(finish, transition, []);
     } catch {
       // The DOM update still has to land.
     }
