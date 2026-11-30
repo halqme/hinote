@@ -5,7 +5,7 @@
 // the same page a browser would get by opening it, and swaps its slide in, so
 // whatever the server runs in front of a slide runs for every move. The single
 // file holds every slide in a <template> and takes them from there.
-import { parseHash, slideHash } from "./location.ts";
+import { parseHash, slideHash, slideHref } from "./location.ts";
 import type { HinoteClient, Observed } from "./api.ts";
 import {
   clampPosition,
@@ -426,10 +426,16 @@ function drawnCopy(slide: HTMLElement): HTMLElement {
 // Slides fetched from their routes. Whether a page is fresh is the server's
 // call, through the HTTP cache: the page keeps a fetched slide only while it is
 // near the one shown, or until the next reload.
-function servedSlides(index: number, current: Drawn | undefined): Slides {
-  const hrefs = [
-    ...document.querySelectorAll('head > link[rel="hinote-slide"]'),
-  ].map((link) => link.getAttribute("href") ?? "");
+// The page says how many slides the deck has; their routes follow from that.
+function servedSlides(
+  index: number,
+  current: Drawn | undefined,
+  role: Role,
+): Slides {
+  const count = Number(document.documentElement.dataset.hinoteCount ?? 0);
+  const hrefs = Array.from({ length: count }, (_, slide) =>
+    slideHref(role, slide),
+  );
   const fetched = new Map<number, Promise<Drawn | undefined>>();
   if (current) fetched.set(index, Promise.resolve(current));
   const fetchSlide = async (
@@ -732,7 +738,7 @@ export function boot(): void {
     ? { slide: drawnCopy(first), scripts: [] }
     : undefined;
   const bundled = single ? bundledSlides(initial) : undefined;
-  const slides = bundled ?? servedSlides(firstIndex, initial);
+  const slides = bundled ?? servedSlides(firstIndex, initial, role);
   const count = slides.hrefs.length;
   const steps: (number | undefined)[] = Array.from(
     { length: count },

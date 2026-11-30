@@ -600,9 +600,11 @@ const META = [
 ];
 
 // One slide's page, as the deck serves it at the slide's route. It names the
-// deck root in <base href>, every slide of its kind in <link rel="hinote-slide">
-// for the page to fetch, and links the stylesheet and runtime the pages share,
-// so moving to the next slide fetches only that slide.
+// deck root in <base href> and how many slides the deck has, from which the
+// page works out the route of each slide to fetch, and links the stylesheet
+// and runtime the pages share, so moving to the next slide fetches only that
+// slide. Nothing in it grows with the deck, so opening every slide stays
+// linear in the number of slides.
 export async function slidePage(
   deck: DrawnDeck,
   index: number,
@@ -629,6 +631,7 @@ export async function slidePage(
       "data-page": page,
       "data-sync": options.sync,
       "data-hinote-deck": "",
+      "data-hinote-count": String(count),
     },
     jsx(
       "head",
@@ -647,9 +650,6 @@ export async function slidePage(
       index < count - 1
         ? jsx("link", { rel: "next", href: href(index + 1) })
         : null,
-      Array.from({ length: count }, (_, slide) =>
-        jsx("link", { rel: "hinote-slide", href: href(slide) }),
-      ),
     ),
     jsx(
       "body",

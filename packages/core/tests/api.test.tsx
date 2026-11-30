@@ -1648,15 +1648,12 @@ describe("deck as a Hono app", () => {
       for (const other of ["one", "two", "three"])
         if (other !== text) expect(html).not.toContain(`<p>${other}</p>`);
     }
-    // Each page names its neighbors and every slide of its kind, relative to the root.
+    // Each page names its neighbors, relative to the root, and how many
+    // slides there are, not each of them.
     const second = await page("/2");
     expect(second).toContain('<link rel="prev" href="1"/>');
     expect(second).toContain('<link rel="next" href="3"/>');
-    expect(
-      [...second.matchAll(/<link rel="hinote-slide" href="([^"]*)"/g)].map(
-        (m) => m[1],
-      ),
-    ).toEqual(["1", "2", "3"]);
+    expect(second).toContain('data-hinote-count="3"');
     const presenter = await page("/presenter/2");
     expect(presenter).toContain('<link rel="next" href="presenter/3"/>');
     expect(presenter).toContain('id="hinote-panel"');
