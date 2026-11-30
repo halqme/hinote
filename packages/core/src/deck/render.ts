@@ -461,6 +461,23 @@ export type DrawnDeck = {
   notes: readonly string[];
 };
 
+// What a slide's body receives. `contents` stays a getter, so a slide that
+// does not read it does not build it.
+function context(
+  slide: Slide,
+  place: Pick<SlideContext, "contents" | "number" | "total">,
+): SlideContext {
+  return {
+    title: slide.options.title,
+    sections: slide.sections ?? [],
+    get contents() {
+      return place.contents;
+    },
+    number: place.number,
+    total: place.total,
+  };
+}
+
 export async function drawDeck(
   input: DeckInput,
   drawing: Drawing,
@@ -488,11 +505,7 @@ ${FRAME_CSS}`;
     const html = linkSlides(
       numberSteps(
         await elementHtml(
-          await slide.render({
-            title: slide.options.title,
-            sections: slide.sections ?? [],
-            ...input.place(slide),
-          }),
+          await slide.render(context(slide, input.place(slide))),
         ),
       ),
       (target) => {

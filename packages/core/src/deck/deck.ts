@@ -30,7 +30,7 @@ import {
   type SlideRender,
 } from "./slide.ts";
 import type { StyleLayer } from "./css.ts";
-import type { Theme } from "@hinote/types";
+import type { ContentsEntry, Theme } from "@hinote/types";
 import { mergeTheme, parseTheme } from "./theme.ts";
 import { parseTransition, type Transition } from "./transition.ts";
 
@@ -647,19 +647,30 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   }
 
   #input(slides: readonly Slide[]): DeckInput {
+    // Where each slide is in the whole deck, looked up once per slide. A slide
+    // registered twice is where it first is, as a link to its id would go.
+    const indices = new Map<Slide, number>();
+    for (const [index, slide] of this.slides.entries())
+      if (!indices.has(slide)) indices.set(slide, index);
+    const indexOf = (slide: Slide) => indices.get(slide) ?? -1;
     // Numbers come from the whole deck, so rendering one slide still says "2 / 12".
     const pageNumbers =
       this.config.document?.pageNumber === true
-        ? slides.map((slide) => this.slides.indexOf(slide) + 1)
+        ? slides.map((slide) => indexOf(slide) + 1)
         : undefined;
     const sections = outline(this.slides);
     return {
       slides,
       targets: this.#targets(),
       place: (slide) => {
-        const index = this.slides.indexOf(slide);
+        const index = indexOf(slide);
+        // Built when a slide reads it: every slide's own contents would be
+        // the number of slides times the number of sections.
+        let contents: ContentsEntry[] | undefined;
         return {
-          contents: contentsAt(sections, index),
+          get contents() {
+            return (contents ??= contentsAt(sections, index));
+          },
           number: index + 1,
           total: this.slides.length,
         };
