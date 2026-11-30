@@ -34,7 +34,7 @@ From here, add slides, images, steps, code, and a theme, then present with `hino
 
 The guide ships with the package and matches its version. `hinote skills get core` prints it, and `--ref <name>` prints one reference. The same files are in [`skills/core`](skills/core/SKILL.md):
 
-- [`api`](skills/core/references/api.md): `createSlide` and its options, the components, themes, and CSS.
+- [`api`](skills/core/references/api.md): `Hinote`, `.slide()`, and their options, the components, themes, and CSS.
 - [`client`](skills/core/references/client.md): `<Script>` and the `hinote` browser global.
 - [`serving`](skills/core/references/serving.md): `dev`, `build`, `snapshot`, mounting the deck in Bun, Node, or Cloudflare Workers, middleware in front of each slide, and the one-step commands.
 - [`recipes`](skills/core/references/recipes.md): formulas, images beside text, columns, charts.

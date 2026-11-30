@@ -14,7 +14,7 @@ bun add @hinote/chart
 ```
 
 ```tsx
-import { Step, createSlide } from "hinote";
+import { Step, Hinote } from "hinote";
 import { Chart, bars } from "@hinote/chart";
 
 const q1 = [
@@ -28,15 +28,15 @@ const q2 = [
   { month: "Mar", sales: 300 },
 ];
 
-export const sales = createSlide(() => (
+export const sales = new Hinote().slide(
   <section>
     <h2>Sales</h2>
     <Chart label="Monthly sales" chart={bars(q1, { x: "month", y: "sales" })} />
-  </section>
-));
+  </section>,
+);
 
 // One chart for each step, the first shown before any.
-export const growth = createSlide(() => (
+export const growth = new Hinote().slide(
   <section>
     <h2>Growth</h2>
     <Chart
@@ -44,8 +44,8 @@ export const growth = createSlide(() => (
       steps={[q1, q2].map((rows) => bars(rows, { x: "month", y: "sales" }))}
     />
     <Step>Twice the first quarter</Step>
-  </section>
-));
+  </section>,
+);
 ```
 
 The data, the chart, and its steps are all in the slide. The page gets only what the server computed from them, so nothing in the slide has to run in the browser.

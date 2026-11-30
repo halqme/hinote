@@ -130,7 +130,7 @@ Assign the material to the skeleton and write one key message for each slide. Th
 
 ## In hinote
 
-- Plan the count and the split by writing the deck's outline first, its nested decks as parts and each slide's title as its key message, before filling in any slide. `hinote inspect` reads that outline back.
+- Plan the count and the split by writing the deck's outline first, its nested `Hinote`s as parts and each slide's title as its key message, before filling in any slide. `hinote inspect` reads that outline back.
 - `hinote snapshot` checks text that overflows and the safe area. Treat what it reports as a problem of Information and text or of Layout above: first cut content, then make room. The safe area (the theme's `spacing.safe`) is the margin of one or two characters around the slide.
 - Reminders and what only the speaker needs go in the slide's `notes`, not on the slide.
 - `<Step>` is what Steps and animation above means. Count a slide's steps (`hinote inspect` shows them) and look for ways to use fewer.

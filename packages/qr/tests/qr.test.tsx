@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createSlide } from "@hinote/core";
+import { Hinote } from "@hinote/core";
 import { Resvg } from "@resvg/resvg-js";
 import jsQR from "jsqr";
 import { Qr } from "../src/index.tsx";
 
 async function render(node: () => unknown) {
-  return createSlide([createSlide(node as () => never)]).render();
+  return new Hinote().slide(node as () => never).render();
 }
 
 async function svg(node: () => unknown): Promise<string> {

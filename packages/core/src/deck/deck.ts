@@ -22,9 +22,16 @@ import {
   type DrawnDeck,
   type Sync,
 } from "./render.ts";
-import type { Slide } from "./slide.ts";
+import type { JSX } from "hono/jsx/jsx-runtime";
+import {
+  parseSlideOptions,
+  type Slide,
+  type SlideOptions,
+  type SlideRender,
+} from "./slide.ts";
+import type { StyleLayer } from "./css.ts";
 import type { Theme } from "@hinote/types";
-import { parseTheme } from "./theme.ts";
+import { mergeTheme, parseTheme } from "./theme.ts";
 import { parseTransition, type Transition } from "./transition.ts";
 
 export type Aspect = "16:9" | "4:3" | `${number}:${number}`;
@@ -64,6 +71,10 @@ export type DeckOptions = {
 };
 
 export type Canvas = { width: number; height: number };
+
+// What a slide shows: one JSX element, or a function that returns what to
+// show, for a slide that reads its SlideContext or awaits something.
+export type SlideBody = JSX.Element | SlideRender;
 
 // Slides are laid out on a canvas 1080 pixels tall and scaled to fit the window.
 const CANVAS_HEIGHT = 1080;
@@ -227,6 +238,133 @@ export function parseDeckOptions(
   return options;
 }
 
+// Only the keys of `Shape`: a key beside them is `never`, so a misspelled
+// document option is a type error, not a new property of `Doc`.
+type Exact<Value, Shape> = {
+  [Key in Exclude<keyof Value, keyof Shape>]: never;
+};
+
+// Duck-typed because `hinote dev` loads the deck with its own bundled copy of hinote.
+export function isDeck(value: unknown): value is Hinote<DocumentOptions> {
+  return (
+    isPlainObject(value) &&
+    value.kind === "deck" &&
+    Array.isArray(value.slides) &&
+    typeof value.fetch === "function"
+  );
+}
+
+// A JSX element, as Hono's jsx() makes it. Duck-typed, since a deck and the
+// components it uses may each bring their own copy of Hono.
+function isElement(value: unknown): boolean {
+  return isPlainObject(value) && "tag" in value && "props" in value;
+}
+
+// An object written as options, `{ title: "x" }`: not an element, a Hinote, a
+// promise, or a slide read from a Hinote, which are objects too.
+function isOptions(value: unknown): value is Record<string, unknown> {
+  if (!isPlainObject(value) || value.kind === "slide") return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isBody(value: unknown): value is SlideBody {
+  return typeof value === "function" || isElement(value);
+}
+
+// A body becomes a render function. An element is drawn as it is, each time
+// a kind of page is drawn.
+function renderOf(body: SlideBody): SlideRender {
+  return typeof body === "function" ? body : () => body;
+}
+
+const SHAPE_HINT =
+  "Pass one JSX element or a function: app.slide(<h1>Title</h1>), app.slide({ title }, (slide) => <h1>{slide.title}</h1>).";
+
+// What is wrong with a value given as a slide, said in terms of the fix.
+function shapeError(value: unknown, position: string): HinoteError {
+  const hint = Array.isArray(value)
+    ? value.some(
+        (item) =>
+          isDeck(item) || (isPlainObject(item) && item.kind === "slide"),
+      )
+      ? "Register each nested Hinote itself, app.slide(section), not an array of them or of their slides."
+      : "A slide shows one element. Wrap several in a fragment: app.slide(<>...</>)."
+    : typeof value === "string" || typeof value === "number"
+      ? "Put text in an element: app.slide(<p>text</p>)."
+      : value instanceof Promise
+        ? "Pass an async function instead of its promise: app.slide(async () => <p>{await load()}</p>)."
+        : isPlainObject(value) && value.kind === "slide"
+          ? "Register the nested Hinote itself, app.slide(section), not the slides read from it."
+          : SHAPE_HINT;
+  return new HinoteError(
+    `.slide() expects a JSX element, a function, or a Hinote${position}.`,
+    { code: "slide-shape", hint },
+  );
+}
+
+// The slides one `.slide()` call adds. The count of arguments decides first:
+// an options object is a plain object, and so are an element and a Hinote.
+function slidesOf(args: readonly unknown[]): readonly Slide[] {
+  const [first, second] = args;
+  if (args.length === 1) {
+    if (isBody(first))
+      return [{ kind: "slide", options: {}, render: renderOf(first) }];
+    if (isDeck(first)) return nestedSlides(first);
+    if (isOptions(first))
+      throw new HinoteError(".slide() got options and no body.", {
+        code: "slide-shape",
+        hint: 'Put the body after the options: app.slide({ title: "Results" }, <h1>Results</h1>).',
+      });
+    throw shapeError(first, "");
+  }
+  if (args.length === 2) {
+    if (isBody(first) || isDeck(first))
+      throw new HinoteError(
+        ".slide() takes its options first, then the body.",
+        {
+          code: "slide-shape",
+          hint: isDeck(first)
+            ? "A nested Hinote is registered alone, app.slide(section); give it options with new Hinote({ ... })."
+            : 'Write app.slide({ title: "Results" }, <h1>Results</h1>).',
+        },
+      );
+    if (isOptions(first)) {
+      const options = parseSlideOptions(first);
+      if (isBody(second))
+        return [{ kind: "slide", options, render: renderOf(second) }];
+      throw shapeError(second, " after its options");
+    }
+  }
+  throw new HinoteError(
+    ".slide() takes a body, options and a body, or a nested Hinote.",
+    { code: "slide-shape", hint: SHAPE_HINT },
+  );
+}
+
+// A nested Hinote lends its theme, transition, and CSS to its slides; a
+// slide's own still wins. Its section is on its slides already.
+function nestedSlides(deck: Hinote<DocumentOptions>): Slide[] {
+  if (deck.config.document)
+    throw new HinoteError(
+      'A nested Hinote sets "document", which only the outermost one can set.',
+      {
+        code: "deck-option",
+        hint: 'Move it to the Hinote that deck.tsx exports. A nested Hinote takes "section", "theme", "transition", and "css".',
+      },
+    );
+  const { theme, transition, css } = deck.config;
+  if (!theme && !transition && !css) return [...deck.slides];
+  const layer: StyleLayer | undefined = css && { sources: css };
+  return deck.slides.map((slide) => {
+    const options = { ...slide.options };
+    if (theme) options.theme = mergeTheme(theme, slide.options.theme);
+    options.transition ??= transition;
+    const styles = layer ? [layer, ...(slide.styles ?? [])] : slide.styles;
+    return { ...slide, options, styles };
+  });
+}
+
 // A deck is a Hono app with a route for each slide: `/1`, `/2`, `/3`, and, with
 // the presenter, `/presenter/1`, `/presenter/2`. The root answers with the
 // first slide. It starts with no slides; each slide registered adds its
@@ -236,9 +374,13 @@ export function parseDeckOptions(
 // serves it, `hinote build` writes every route out as a file, and a server of
 // your own on any runtime that runs Hono can mount it with
 // `app.route("/talk", deck)`.
-export class Hinote extends Hono {
+//
+// `Doc` is the `document` it was built with. Only a Hinote without one, the
+// plain `Hinote` type, can be registered in another, since only the outermost
+// one sets the document. `Hinote<DocumentOptions>` is any Hinote.
+export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   readonly kind = "deck";
-  readonly config: ParsedDeckOptions;
+  readonly config: ParsedDeckOptions & { readonly document?: Doc };
   // Whether /presenter, sync, and the pointer are served. `hinote dev` turns it
   // on when it serves localhost.
   presenter: boolean;
@@ -250,13 +392,23 @@ export class Hinote extends Hono {
   readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
 
-  constructor(options: DeckOptions = {}) {
+  constructor(
+    options: Omit<DeckOptions, "document"> & {
+      document?: Doc & Exact<Doc, DocumentOptions>;
+    } = {},
+  ) {
     super();
     if (!isPlainObject(options))
       throw new HinoteError("new Hinote() takes an options object.", {
         code: "deck-option",
+        hint: 'Pass the options as an object, such as new Hinote({ section: "Results" }).',
       });
-    this.config = parseDeckOptions(options);
+    // The document parsed is the one given, which `Doc` describes; the parser
+    // checks values and cannot carry the type through.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    this.config = parseDeckOptions(options) as ParsedDeckOptions & {
+      readonly document?: Doc;
+    };
     this.presenter = this.config.document?.presenter === true;
     // A deck built while pages are open is an edited deck (`bun --hot`, `hinote dev`).
     syncHub().reloadAll();
@@ -326,15 +478,41 @@ export class Hinote extends Hono {
     return this.#slides;
   }
 
-  /** @internal Adds slides after those registered, with a route for each. */
-  register(slides: readonly Slide[]): void {
-    for (const slide of slides) {
+  /** A slide after those registered, as a JSX element or a function that returns one. Slides are in the order `.slide()` is called. */
+  slide(body: SlideBody): this;
+  /** A slide with options, such as its title and notes. */
+  slide(options: SlideOptions, body: SlideBody): this;
+  /** The slides of a nested Hinote, in its order, with its section, theme, transition, and CSS. */
+  slide(child: Hinote): this;
+  slide(...args: [unknown, unknown?]): this {
+    this.#register(slidesOf(args));
+    return this;
+  }
+
+  #register(slides: readonly Slide[]): void {
+    const section = this.config.section;
+    for (const added of slides) {
+      const slide =
+        section === undefined
+          ? added
+          : { ...added, sections: [section, ...(added.sections ?? [])] };
       const index = this.#slides.length;
-      for (const role of ["view", "presenter"] as const)
-        this.get(
-          slideRoute(role, index),
-          this.#page(role, index, slideRoute(role, index)),
+      try {
+        for (const role of ["view", "presenter"] as const)
+          this.get(
+            slideRoute(role, index),
+            this.#page(role, index, slideRoute(role, index)),
+          );
+      } catch {
+        // Hono's router takes no route once it has matched a request.
+        throw new HinoteError(
+          `Slide ${index + 1} was added after the deck answered a request.`,
+          {
+            code: "slide-late",
+            hint: "Register every slide with .slide() before the deck is served or mounted.",
+          },
         );
+      }
       this.#slides.push(slide);
     }
     // Pages drawn before hold the deck as it was.

@@ -1,4 +1,4 @@
-import { Card, Grid, Morph, createSlide } from "hinote";
+import { Card, Grid, Morph, Hinote } from "hinote";
 import { Page, door, type Section } from "../parts.tsx";
 
 export const entry = {
@@ -27,7 +27,10 @@ const cards = [
   },
 ];
 
-const morphAll = createSlide(
+const morph = new Hinote({ section: entry.name });
+morph.slide(door(entry));
+
+morph.slide(
   {
     title: "What stays on screen moves instead of cutting",
     transition: "slide-up",
@@ -61,7 +64,7 @@ const morphAll = createSlide(
 
 const [write, present, share] = cards;
 
-const morphOne = createSlide(
+morph.slide(
   {
     title: "Elements with the same Morph name move between slides",
     transition: "none",
@@ -102,8 +105,4 @@ const morphOne = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [
-  door(entry),
-  morphAll,
-  morphOne,
-]);
+export default morph;

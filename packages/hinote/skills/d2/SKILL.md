@@ -14,20 +14,19 @@ bun add @hinote/d2
 ```
 
 ```tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { D2 } from "@hinote/d2";
 
-export default createSlide([
-  createSlide(() => (
+export default new Hinote()
+  .slide(
     <D2>{`
       user -> app: request
       app -> db: query
       db -> app
       app -> user: response
-    `}</D2>
-  )),
-  createSlide(() => <D2 code="a -> b -> c" theme={200} sketch />),
-]);
+    `}</D2>,
+  )
+  .slide(<D2 code="a -> b -> c" theme={200} sketch />);
 ```
 
 - The source is `code` or text children. Write children as a template literal, so D2's braces stay out of JSX. The indentation the surrounding JSX adds is removed.

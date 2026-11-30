@@ -1,12 +1,12 @@
 import { resolve } from "node:path";
 import { expect, test } from "bun:test";
-import { createSlide } from "@hinote/core";
+import { Hinote } from "@hinote/core";
 import { D2 } from "../src/index.tsx";
 
 async function render(...nodes: (() => unknown)[]) {
-  return createSlide(
-    nodes.map((node) => createSlide(node as () => never)),
-  ).render();
+  const app = new Hinote();
+  for (const node of nodes) app.slide(node as () => never);
+  return app.render();
 }
 
 test("draws D2 as an inline SVG at twice D2's size", async () => {

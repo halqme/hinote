@@ -1,4 +1,4 @@
-import { Column, Flow, Row, Table, createSlide } from "hinote";
+import { Column, Flow, Row, Table, Hinote } from "hinote";
 import { Head, Page, door, type Section } from "../parts.tsx";
 
 export const entry = {
@@ -9,7 +9,10 @@ export const entry = {
 
 // The row is the page. Page's spread would put the picture in a figure
 // beside a headline, which is the layout this slide is here to replace.
-const image = createSlide(
+const layout = new Hinote({ section: entry.name });
+layout.slide(door(entry));
+
+layout.slide(
   {
     title: "The picture and the sentence share one row",
     notes: "The image is ./images/page.svg, a path relative to the deck file.",
@@ -37,7 +40,7 @@ const image = createSlide(
   ),
 );
 
-const flow = createSlide(
+layout.slide(
   {
     title: "Two boxes or three, it is the same flow",
     notes: "emphasis={2} marks Check. An arrow sits between each pair.",
@@ -76,7 +79,7 @@ const flow = createSlide(
   ),
 );
 
-const table = createSlide(
+layout.slide(
   {
     title: "Columns hold their width as the words change",
     notes: "widths={[1, 2]} and emphasis={[2]}, the check row.",
@@ -121,9 +124,4 @@ const table = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [
-  door(entry),
-  image,
-  flow,
-  table,
-]);
+export default layout;

@@ -1,4 +1,4 @@
-import { Step, createSlide } from "@hinote/core";
+import { Step, Hinote } from "@hinote/core";
 import {
   Chart,
   barY,
@@ -17,9 +17,9 @@ const q1 = [
 const q2 = q1.map((row) => ({ ...row, sales: row.sales * 2 }));
 const q3 = q1.map((row) => ({ ...row, sales: row.sales * 3 }));
 
-export default createSlide([
-  createSlide(() => <h1>Before</h1>),
-  createSlide(() => (
+export default new Hinote()
+  .slide(<h1>Before</h1>)
+  .slide(
     <section>
       <h2>Line</h2>
       <Chart
@@ -29,9 +29,9 @@ export default createSlide([
           { x: "x", y: "y" },
         )}
       />
-    </section>
-  )),
-  createSlide(() => (
+    </section>,
+  )
+  .slide(
     <section>
       <h2>Sales</h2>
       <Chart
@@ -41,9 +41,9 @@ export default createSlide([
         )}
       />
       <Step>After the chart</Step>
-    </section>
-  )),
-  createSlide(() => (
+    </section>,
+  )
+  .slide(
     <section>
       <h2>Raw</h2>
       <Chart
@@ -55,6 +55,5 @@ export default createSlide([
           scales: { x: { scale: scaleBand }, y: { scale: scaleLinear } },
         })}
       />
-    </section>
-  )),
-]);
+    </section>,
+  );

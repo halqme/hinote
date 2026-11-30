@@ -3,23 +3,21 @@
 ## An image beside the text
 
 ```tsx
-createSlide(
+app.slide(
   {
     css: "& { display: grid; grid-template-columns: 40% 1fr; gap: var(--hinote-space-safe); } .photo { margin: calc(-1 * var(--hinote-space-safe)); margin-right: 0; }",
   },
-  () => (
-    <>
-      <div
-        class="photo"
-        data-hinote-bleed
-        style="background: url(./photo.jpg) center / cover"
-      />
-      <Column gap={3}>
-        <h2>Title</h2>
-        <p>Body</p>
-      </Column>
-    </>
-  ),
+  <>
+    <div
+      class="photo"
+      data-hinote-bleed
+      style="background: url(./photo.jpg) center / cover"
+    />
+    <Column gap={3}>
+      <h2>Title</h2>
+      <p>Body</p>
+    </Column>
+  </>,
 );
 ```
 
@@ -84,7 +82,7 @@ When headings wrap to different heights, put the cards in a `Grid` so subgrid li
 ```tsx
 import { readFile } from "node:fs/promises";
 
-export default createSlide(async () => {
+export default new Hinote().slide(async () => {
   const rows = JSON.parse(
     await readFile(new URL("../data/rows.json", import.meta.url), "utf8"),
   );

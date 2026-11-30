@@ -1,4 +1,4 @@
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Icon } from "@hinote/icon";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -16,7 +16,10 @@ const marks = [
   ["lucide:send", "Share"],
 ] as const;
 
-const named = createSlide(
+const icons = new Hinote({ section: entry.name });
+icons.slide(door(entry));
+
+icons.slide(
   {
     title: "An icon is a name, drawn as SVG",
     transition: "slide",
@@ -53,4 +56,4 @@ const named = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [door(entry), named]);
+export default icons;

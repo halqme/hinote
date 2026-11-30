@@ -1,4 +1,4 @@
-import { Play, Script, Step, createSlide } from "hinote";
+import { Play, Script, Step, Hinote } from "hinote";
 import { createRun, marks, plotSize } from "../components/kmeans.ts";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -10,7 +10,10 @@ export const entry = {
 
 const effects = ["fade", "up", "down", "left", "right", "zoom"] as const;
 
-const shown = createSlide(
+const steps = new Hinote({ section: entry.name });
+steps.slide(door(entry));
+
+steps.slide(
   {
     title: "A step can fade, move, or grow as it appears",
     transition: {
@@ -42,7 +45,7 @@ const shown = createSlide(
   ),
 );
 
-const counter = createSlide(
+steps.slide(
   {
     title: "The number follows the steps you press",
     transition: "slide",
@@ -76,7 +79,7 @@ const counter = createSlide(
 const plot = createRun();
 const first = plot.frames[0];
 
-const clustering = createSlide(
+steps.slide(
   {
     title: "Three groups, found one step at a time",
     transition: "slide",
@@ -139,9 +142,4 @@ const clustering = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [
-  door(entry),
-  shown,
-  counter,
-  clustering,
-]);
+export default steps;

@@ -23,7 +23,8 @@ app.get("/lock", (c) => {
 // so ordinary middleware decides who sees it. Without the cookie, slide 2 and
 // later answer with this page instead, and the browser opens it as it is.
 app.use("/:slide{[0-9]+}", async (c, next) => {
-  if (Number(c.req.param("slide")) < 2 || getCookie(c, TICKET) === "1") return next();
+  if (Number(c.req.param("slide")) < 2 || getCookie(c, TICKET) === "1")
+    return next();
   return c.html(
     html`<!doctype html>
       <title>The rest stays on the server</title>

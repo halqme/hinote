@@ -6,8 +6,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { boot } from "../src/client/boot.ts";
 import type { HinoteClient } from "../src/client/api.ts";
 import { baseHref } from "../src/client/location.ts";
-import { Link, Morph, Play, States, Step, createSlide } from "../src/index.ts";
-import type { Hinote } from "../src/deck/deck.ts";
+import {
+  Link,
+  Morph,
+  Play,
+  States,
+  Step,
+  Hinote,
+  type DocumentOptions,
+} from "../src/index.ts";
 import type { Sync } from "../src/deck/render.ts";
 
 // The page defines this. Importing @hinote/core/client would type it for every file
@@ -32,20 +39,19 @@ class FakeChannel {
   close() {}
 }
 
-const deck = createSlide({ document: { presenter: true } }, [
-  createSlide({ notes: "first notes" }, () => <p>one</p>),
-  createSlide({ notes: "second notes" }, () => (
+const deck = new Hinote({ document: { presenter: true } })
+  .slide({ notes: "first notes" }, () => <p>one</p>)
+  .slide({ notes: "second notes" }, () => (
     <ul>
       <Step as="li">a</Step>
       <Step as="li">b</Step>
     </ul>
-  )),
-  createSlide(() => <p>three</p>),
-]);
+  ))
+  .slide(() => <p>three</p>);
 
 // The page a deck answers at `path`, under `mount`, syncing as `sync` says.
 async function pageAt(
-  from: Hinote,
+  from: Hinote<DocumentOptions>,
   path: string,
   sync: Sync | undefined,
   mount: string,
@@ -73,7 +79,7 @@ const fetched: { path: string; purpose: string | null }[] = [];
 // the deck answers at that path. The page fetches other slides from the deck.
 async function open(
   url: string,
-  from: Hinote = deck,
+  from: Hinote<DocumentOptions> = deck,
   sync?: Sync,
   mount = "",
   answer?: (path: string) => Response | undefined,
@@ -224,15 +230,14 @@ describe("navigating a page", () => {
   ] as const)(
     "on a %s page, a Link moves to its slide without leaving the page; a modified click is the browser's",
     async (page, url, expected) => {
-      const linked = createSlide([
-        createSlide(() => (
+      const linked = new Hinote()
+        .slide(() => (
           <p>
             <Link to="end">to the end</Link>
           </p>
-        )),
-        createSlide(() => <p>middle</p>),
-        createSlide([createSlide({ id: "end" }, () => <p>end</p>)]),
-      ]);
+        ))
+        .slide(() => <p>middle</p>)
+        .slide(new Hinote().slide({ id: "end" }, () => <p>end</p>));
       await open(url, linked);
       const link =
         document.querySelector<HTMLAnchorElement>("a[data-hinote-to]")!;
@@ -285,10 +290,9 @@ describe("navigating a page", () => {
   });
 
   test("a slide's own CSS joins the page when the slide does", async () => {
-    const styled = createSlide([
-      createSlide(() => <p>plain</p>),
-      createSlide({ css: ".mine{color:red}" }, () => <p class="mine">x</p>),
-    ]);
+    const styled = new Hinote()
+      .slide(() => <p>plain</p>)
+      .slide({ css: ".mine{color:red}" }, () => <p class="mine">x</p>);
     await open("http://localhost/", styled);
     expect(document.querySelector('style[data-hinote-slide="2"]')).toBeNull();
     await press("ArrowRight");
@@ -328,8 +332,8 @@ describe("morphing between slides", () => {
       return { finished: Promise.resolve() };
     };
   };
-  const morphDeck = createSlide({ transition: "none" }, [
-    createSlide(() => (
+  const morphDeck = new Hinote({ transition: "none" })
+    .slide(() => (
       <>
         <Morph name="title">
           <h1>big</h1>
@@ -338,8 +342,8 @@ describe("morphing between slides", () => {
           <p>only here</p>
         </Morph>
       </>
-    )),
-    createSlide(() => (
+    ))
+    .slide(() => (
       <>
         <Morph name="title">
           <h2>small</h2>
@@ -350,9 +354,8 @@ describe("morphing between slides", () => {
           </Morph>
         </Step>
       </>
-    )),
-    createSlide(() => <p>plain</p>),
-  ]);
+    ))
+    .slide(() => <p>plain</p>);
 
   test.each(["http://localhost/", "http://localhost/index.html#1"])(
     "at %s, an element named on both slides carries one name out of the old slide and into the new, and nothing stays named after",
@@ -407,9 +410,9 @@ describe("scenes in one slide", () => {
     ].map((el) => el.textContent);
 
   test("a key replaces the scene and stays on the slide; back restores it, and the first scene leaves the slide", async () => {
-    const scenes = createSlide([
-      createSlide(() => <p>intro</p>),
-      createSlide(() => (
+    const scenes = new Hinote()
+      .slide(() => <p>intro</p>)
+      .slide(() => (
         <>
           <Step>first</Step>
           <States>
@@ -417,9 +420,8 @@ describe("scenes in one slide", () => {
             <p>two</p>
           </States>
         </>
-      )),
-      createSlide(() => <p>end</p>),
-    ]);
+      ))
+      .slide(() => <p>end</p>);
     await open("http://localhost/index.html", scenes);
     await press("ArrowRight");
     expect(active()).toBe(1);
@@ -449,28 +451,26 @@ describe("scenes in one slide", () => {
   });
 
   test("the same morph name moves between scenes, and from leaves one box for many while that box also moves", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <States>
-          <p>
-            <Morph name="rule">
-              <span>xxx</span>
-            </Morph>
-          </p>
-          <p>
-            <Morph name="rule">
-              <span>xxx</span>
-            </Morph>
-            <Morph name="out0" from="rule">
-              <i>x</i>
-            </Morph>
-            <Morph name="out1" from="rule">
-              <i>x</i>
-            </Morph>
-          </p>
-        </States>
-      )),
-    ]);
+    const scenes = new Hinote({ transition: "none" }).slide(() => (
+      <States>
+        <p>
+          <Morph name="rule">
+            <span>xxx</span>
+          </Morph>
+        </p>
+        <p>
+          <Morph name="rule">
+            <span>xxx</span>
+          </Morph>
+          <Morph name="out0" from="rule">
+            <i>x</i>
+          </Morph>
+          <Morph name="out1" from="rule">
+            <i>x</i>
+          </Morph>
+        </p>
+      </States>
+    ));
     await open("http://localhost/index.html", scenes);
     const slide = document.querySelector<HTMLElement>(".slide");
     const inSlide: boolean[] = [];
@@ -501,26 +501,24 @@ describe("scenes in one slide", () => {
   });
 
   test("an svg that a new morph leaves is copied with its own gradient and link ids", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <States>
-          <Morph name="mark">
-            <svg width="10" height="10">
-              <defs>
-                <linearGradient id="ink">
-                  <stop offset="0" stop-color="#000" />
-                </linearGradient>
-              </defs>
-              <rect id="box" width="10" height="10" fill="url(#ink)" />
-              <use href="#box" />
-            </svg>
-          </Morph>
-          <Morph name="out" from="mark">
-            <span>x</span>
-          </Morph>
-        </States>
-      )),
-    ]);
+    const scenes = new Hinote({ transition: "none" }).slide(() => (
+      <States>
+        <Morph name="mark">
+          <svg width="10" height="10">
+            <defs>
+              <linearGradient id="ink">
+                <stop offset="0" stop-color="#000" />
+              </linearGradient>
+            </defs>
+            <rect id="box" width="10" height="10" fill="url(#ink)" />
+            <use href="#box" />
+          </svg>
+        </Morph>
+        <Morph name="out" from="mark">
+          <span>x</span>
+        </Morph>
+      </States>
+    ));
     await open("http://localhost/index.html", scenes);
     const live = document.querySelector("svg");
     // A <style> inside <svg> in the slide's HTML is parsed as an HTML style
@@ -563,19 +561,17 @@ describe("scenes in one slide", () => {
   });
 
   test("a morph outside the scenes keeps its name while the scene changes", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <Morph name="foot">
-            <p>stay</p>
-          </Morph>
-          <States>
-            <p>one</p>
-            <p>two</p>
-          </States>
-        </>
-      )),
-    ]);
+    const scenes = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <Morph name="foot">
+          <p>stay</p>
+        </Morph>
+        <States>
+          <p>one</p>
+          <p>two</p>
+        </States>
+      </>
+    ));
     await open("http://localhost/index.html", scenes);
     stubTransitions();
     await press("ArrowRight");
@@ -585,19 +581,17 @@ describe("scenes in one slide", () => {
   });
 
   test("a name that returns after a scene without it leaves the box it last had", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <States>
-          <Morph name="mark">
-            <i>a</i>
-          </Morph>
-          <p>gap</p>
-          <Morph name="mark" resume>
-            <i>b</i>
-          </Morph>
-        </States>
-      )),
-    ]);
+    const scenes = new Hinote({ transition: "none" }).slide(() => (
+      <States>
+        <Morph name="mark">
+          <i>a</i>
+        </Morph>
+        <p>gap</p>
+        <Morph name="mark" resume>
+          <i>b</i>
+        </Morph>
+      </States>
+    ));
     await open("http://localhost/index.html", scenes);
     stubTransitions();
     await press("ArrowRight");
@@ -608,19 +602,17 @@ describe("scenes in one slide", () => {
   });
 
   test("a name that returns without resume fades in, with no view transition", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <States>
-          <Morph name="mark">
-            <i>a</i>
-          </Morph>
-          <p>gap</p>
-          <Morph name="mark">
-            <i>b</i>
-          </Morph>
-        </States>
-      )),
-    ]);
+    const scenes = new Hinote({ transition: "none" }).slide(() => (
+      <States>
+        <Morph name="mark">
+          <i>a</i>
+        </Morph>
+        <p>gap</p>
+        <Morph name="mark">
+          <i>b</i>
+        </Morph>
+      </States>
+    ));
     await open("http://localhost/index.html", scenes);
     stubTransitions();
     await press("ArrowRight");
@@ -630,21 +622,19 @@ describe("scenes in one slide", () => {
   });
 
   test("a second key during a scene change still lands on the later scene and leaves no copy", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <States>
-          <Morph name="rule">
-            <b>r</b>
-          </Morph>
-          <Morph name="a" from="rule">
-            <b>a</b>
-          </Morph>
-          <Morph name="b" from="a">
-            <b>b</b>
-          </Morph>
-        </States>
-      )),
-    ]);
+    const scenes = new Hinote({ transition: "none" }).slide(() => (
+      <States>
+        <Morph name="rule">
+          <b>r</b>
+        </Morph>
+        <Morph name="a" from="rule">
+          <b>a</b>
+        </Morph>
+        <Morph name="b" from="a">
+          <b>b</b>
+        </Morph>
+      </States>
+    ));
     await open("http://localhost/index.html", scenes);
     const atStart: string[][] = [];
     let latest: (() => void) | undefined;
@@ -673,8 +663,8 @@ describe("scenes in one slide", () => {
   });
 
   test("observe inside a scene reports the slide's step", async () => {
-    const scenes = createSlide([
-      createSlide(() => (
+    const scenes = new Hinote()
+      .slide(() => (
         <>
           <Step>first</Step>
           <States>
@@ -684,9 +674,8 @@ describe("scenes in one slide", () => {
           </States>
           <Step>last</Step>
         </>
-      )),
-      createSlide(() => <p>end</p>),
-    ]);
+      ))
+      .slide(() => <p>end</p>);
     await open("http://localhost/index.html", scenes);
     const seen: { active: boolean; step: number; steps: number }[] = [];
     hinote.mount(".scene", (el) => {
@@ -705,8 +694,8 @@ describe("scenes in one slide", () => {
   });
 
   test("a morph in a scene that is not showing does not pair with the slide a link opens", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
+    const scenes = new Hinote({ transition: "none" })
+      .slide(() => (
         <>
           <States>
             <Morph name="early">
@@ -718,13 +707,12 @@ describe("scenes in one slide", () => {
           </States>
           <Link to="next">go</Link>
         </>
-      )),
-      createSlide({ id: "next" }, () => (
+      ))
+      .slide({ id: "next" }, () => (
         <Morph name="late">
           <p>there</p>
         </Morph>
-      )),
-    ]);
+      ));
     await open("http://localhost/index.html", scenes);
     stubTransitions();
     document
@@ -738,8 +726,8 @@ describe("scenes in one slide", () => {
   });
 
   test("arriving back on a slide shows the scene its last key had", async () => {
-    const scenes = createSlide({ transition: "none" }, [
-      createSlide(() => (
+    const scenes = new Hinote({ transition: "none" })
+      .slide(() => (
         <States>
           <Morph name="early">
             <p>early</p>
@@ -748,13 +736,12 @@ describe("scenes in one slide", () => {
             <p>late</p>
           </Morph>
         </States>
-      )),
-      createSlide({ id: "next" }, () => (
+      ))
+      .slide({ id: "next" }, () => (
         <Morph name="late">
           <p>there</p>
         </Morph>
-      )),
-    ]);
+      ));
     await open("http://localhost/index.html", scenes);
     stubTransitions();
     await press("ArrowRight");
@@ -781,18 +768,16 @@ describe("scenes in one slide", () => {
       addListener() {},
       removeListener() {},
     });
-    const scenes = createSlide([
-      createSlide(() => (
-        <States>
-          <Morph name="title">
-            <h1>big</h1>
-          </Morph>
-          <Morph name="title">
-            <h2>small</h2>
-          </Morph>
-        </States>
-      )),
-    ]);
+    const scenes = new Hinote().slide(() => (
+      <States>
+        <Morph name="title">
+          <h1>big</h1>
+        </Morph>
+        <Morph name="title">
+          <h2>small</h2>
+        </Morph>
+      </States>
+    ));
     await open("http://localhost/index.html", scenes);
     stubTransitions();
     await press("ArrowRight");
@@ -827,16 +812,14 @@ describe("a step that gives its space back", () => {
     document.querySelector<HTMLElement>(`[data-hinote-morph="${name}"]`);
 
   test("a step that keeps its box reveals without a view transition", async () => {
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <Morph name="title">
-            <h1>stay</h1>
-          </Morph>
-          <Step>later</Step>
-        </>
-      )),
-    ]);
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <Morph name="title">
+          <h1>stay</h1>
+        </Morph>
+        <Step>later</Step>
+      </>
+    ));
     await open("http://localhost/index.html", slide);
     stubTransitions();
     await press("ArrowRight");
@@ -845,20 +828,18 @@ describe("a step that gives its space back", () => {
   });
 
   test("showing and hiding one moves the morphs that stay, and leaves no box while hidden", async () => {
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <Morph name="a">
-            <p>a</p>
-          </Morph>
-          <Step space={false}>one</Step>
-          <Step space={false}>two</Step>
-          <Morph name="b">
-            <p>b</p>
-          </Morph>
-        </>
-      )),
-    ]);
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <Morph name="a">
+          <p>a</p>
+        </Morph>
+        <Step space={false}>one</Step>
+        <Step space={false}>two</Step>
+        <Morph name="b">
+          <p>b</p>
+        </Morph>
+      </>
+    ));
     await open("http://localhost/index.html", slide);
     const steps = [
       ...document.querySelectorAll<HTMLElement>("[data-hinote-step]"),
@@ -888,9 +869,9 @@ describe("a step that gives its space back", () => {
   });
 
   test("a step with nothing named changes at once", async () => {
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => <Step space={false}>gap</Step>),
-    ]);
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <Step space={false}>gap</Step>
+    ));
     await open("http://localhost/index.html", slide);
     stubTransitions();
     await press("ArrowRight");
@@ -899,20 +880,18 @@ describe("a step that gives its space back", () => {
   });
 
   test("a new morph inside the step leaves the named box it names", async () => {
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <Morph name="title">
-            <h1>stay</h1>
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <Morph name="title">
+          <h1>stay</h1>
+        </Morph>
+        <Step space={false}>
+          <Morph name="note" from="title">
+            <p>new</p>
           </Morph>
-          <Step space={false}>
-            <Morph name="note" from="title">
-              <p>new</p>
-            </Morph>
-          </Step>
-        </>
-      )),
-    ]);
+        </Step>
+      </>
+    ));
     await open("http://localhost/index.html", slide);
     stubTransitions();
     await press("ArrowRight");
@@ -929,22 +908,20 @@ describe("a step that gives its space back", () => {
   });
 
   test("a morph that leaves a box keeps that box's type and color", async () => {
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <h1 style="color: rgb(1, 2, 3); font-size: 40px">
-            <Morph name="title">
-              <span>stay</span>
-            </Morph>
-          </h1>
-          <Step space={false}>
-            <Morph name="note" from="title">
-              <span>new</span>
-            </Morph>
-          </Step>
-        </>
-      )),
-    ]);
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <h1 style="color: rgb(1, 2, 3); font-size: 40px">
+          <Morph name="title">
+            <span>stay</span>
+          </Morph>
+        </h1>
+        <Step space={false}>
+          <Morph name="note" from="title">
+            <span>new</span>
+          </Morph>
+        </Step>
+      </>
+    ));
     await open("http://localhost/index.html", slide);
     const paints: { color: string; fontSize: string }[] = [];
     (document as { startViewTransition: unknown }).startViewTransition = (
@@ -967,16 +944,14 @@ describe("a step that gives its space back", () => {
   });
 
   test("a view transition that fails still shows the step and leaves nothing named", async () => {
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <Morph name="a">
-            <p>a</p>
-          </Morph>
-          <Step space={false}>gap</Step>
-        </>
-      )),
-    ]);
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <Morph name="a">
+          <p>a</p>
+        </Morph>
+        <Step space={false}>gap</Step>
+      </>
+    ));
     await open("http://localhost/index.html", slide);
     (document as { startViewTransition: unknown }).startViewTransition = () => {
       throw new Error("no transition");
@@ -999,16 +974,14 @@ describe("a step that gives its space back", () => {
       addListener() {},
       removeListener() {},
     });
-    const slide = createSlide({ transition: "none" }, [
-      createSlide(() => (
-        <>
-          <Morph name="a">
-            <p>a</p>
-          </Morph>
-          <Step space={false}>gap</Step>
-        </>
-      )),
-    ]);
+    const slide = new Hinote({ transition: "none" }).slide(() => (
+      <>
+        <Morph name="a">
+          <p>a</p>
+        </Morph>
+        <Step space={false}>gap</Step>
+      </>
+    ));
     await open("http://localhost/index.html", slide);
     stubTransitions();
     await press("ArrowRight");
@@ -1053,9 +1026,9 @@ describe("window.hinote", () => {
     expect(() => hinote.send("position")).toThrow();
   });
 
-  const withChart = createSlide([
-    createSlide(() => <p>one</p>),
-    createSlide(() => (
+  const withChart = new Hinote()
+    .slide(() => <p>one</p>)
+    .slide(() => (
       <div>
         <Step>first</Step>
         <Play count={2} class="chart">
@@ -1063,8 +1036,7 @@ describe("window.hinote", () => {
         </Play>
         <Step>last</Step>
       </div>
-    )),
-  ]);
+    ));
 
   test.each(["http://localhost/", "http://localhost/index.html"])(
     "at %s, mount sets up each slide's elements as the slide enters, and cleans up as it leaves",
@@ -1126,17 +1098,16 @@ describe("window.hinote", () => {
   });
 
   test("a script a fetched slide brings runs once, however often the slide enters", async () => {
-    const scripted = createSlide([
-      createSlide(() => <p>one</p>),
-      createSlide(() => (
+    const scripted = new Hinote()
+      .slide(() => <p>one</p>)
+      .slide(() => (
         <div>
           two
           <script type="module" data-hinote-script="widget">
             {"window.widgetRuns = (window.widgetRuns ?? 0) + 1;"}
           </script>
         </div>
-      )),
-    ]);
+      ));
     await open("http://localhost/", scripted);
     const scripts = () =>
       document.querySelectorAll('body > script[data-hinote-script="widget"]');
@@ -1163,16 +1134,15 @@ describe("window.hinote", () => {
 
 describe("the presenter view", () => {
   test("notes show their structure, plain notes read as before, and HTML stays text", async () => {
-    const noted = createSlide({ document: { presenter: true } }, [
-      createSlide(
+    const noted = new Hinote({ document: { presenter: true } })
+      .slide(
         {
           notes:
             '## Bridge\nNext comes **the method**.\n- one\n- two\n\n<img src=x onerror="alert(1)">',
         },
         () => <p>a</p>,
-      ),
-      createSlide({ notes: "line one\nline two" }, () => <p>b</p>),
-    ]);
+      )
+      .slide({ notes: "line one\nline two" }, () => <p>b</p>);
     await open("http://localhost/presenter", noted);
     const notes = document.getElementById("hinote-notes")!;
     expect([...notes.children].map((el) => el.tagName)).toEqual([
@@ -1257,16 +1227,15 @@ describe("the presenter view", () => {
   });
 
   test("shows progress in the side column, the next slide under it, and titles only in the overview", async () => {
-    const titled = createSlide({ document: { presenter: true } }, [
-      createSlide({ title: "Open", notes: "Say this." }, () => <p>a</p>),
-      createSlide({ title: "Method" }, () => (
+    const titled = new Hinote({ document: { presenter: true } })
+      .slide({ title: "Open", notes: "Say this." }, () => <p>a</p>)
+      .slide({ title: "Method" }, () => (
         <ul>
           <Step as="li">a</Step>
           <Step as="li">b</Step>
         </ul>
-      )),
-      createSlide(() => <p>c</p>),
-    ]);
+      ))
+      .slide(() => <p>c</p>);
     await open("http://localhost/presenter", titled);
     expect(document.getElementById("hinote-title")).toBeNull();
     expect(document.getElementById("hinote-upcoming")).toBeNull();
@@ -1322,10 +1291,9 @@ describe("the presenter view", () => {
   });
 
   test("notes are shown when a slide has them, and not when it does not", async () => {
-    const noted = createSlide({ document: { presenter: true } }, [
-      createSlide({ notes: "# Claim\n\nSay this." }, () => <p>a</p>),
-      createSlide(() => <p>b</p>),
-    ]);
+    const noted = new Hinote({ document: { presenter: true } })
+      .slide({ notes: "# Claim\n\nSay this." }, () => <p>a</p>)
+      .slide(() => <p>b</p>);
     await open("http://localhost/presenter", noted);
     const notes = document.getElementById("hinote-notes")!;
     expect(notes.textContent).toContain("Say this.");
@@ -1338,9 +1306,10 @@ describe("the presenter view", () => {
   });
 
   test("the audience page carries neither speaker notes nor slide titles", async () => {
-    const titled = createSlide({ document: { presenter: true } }, [
-      createSlide({ title: "Open", notes: "secret" }, () => <p>a</p>),
-    ]);
+    const titled = new Hinote({ document: { presenter: true } }).slide(
+      { title: "Open", notes: "secret" },
+      () => <p>a</p>,
+    );
     await open("http://localhost/", titled);
     expect(document.getElementById("hinote-notes")).toBeNull();
     expect(document.getElementById("hinote-title")).toBeNull();

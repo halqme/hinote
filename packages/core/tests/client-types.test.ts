@@ -52,8 +52,8 @@ test("a slide cannot see hinote, and a client file can import Position and Role"
     );
     await writeFile(
       join(dir, "slide.tsx"),
-      `import { createSlide, type HinoteClient } from "@hinote/core";
-export default createSlide(() => <p>{hinote.role}</p>);
+      `import { Hinote, type HinoteClient } from "@hinote/core";
+export default new Hinote().slide(() => <p>{hinote.role}</p>);
 export type Client = HinoteClient;
 `,
     );

@@ -54,8 +54,8 @@ describe.skipIf(!node)("the built package under Node", () => {
     await writeFile(
       join(app, "app.mjs"),
       `import { jsx } from "hono/jsx";
-import { createSlide } from "@hinote/core";
-const deck = createSlide([createSlide(() => jsx("h1", {}, "library"))]);
+import { Hinote } from "@hinote/core";
+const deck = new Hinote().slide(() => jsx("h1", {}, "library"));
 console.log(await (await deck.request("/")).text());
 console.log(await (await deck.request("/_hinote/client.js")).text());`,
     );
@@ -85,6 +85,6 @@ console.log(await (await deck.request("/_hinote/client.js")).text());`,
     const text = await built.outputs[0]!.text();
     expect(text).toContain("hinote-row");
     expect(text).not.toContain("hinote-stage");
-    expect(text).not.toContain("createSlide");
+    expect(text).not.toContain("class Hinote");
   });
 });

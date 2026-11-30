@@ -1,9 +1,11 @@
-import { Contents, createSlide } from "hinote";
+import { Contents, Hinote } from "hinote";
 import { Page } from "../parts.tsx";
 
 // The index is the page after the cover, not a part you enter, so it has no door.
 // <Contents> reads the sections from the deck: each door's id and title.
-const contents = createSlide(
+const contents = new Hinote({ section: "Contents" });
+
+contents.slide(
   {
     title: "Each section starts at a door you can open from here",
     transition: "none",
@@ -25,4 +27,4 @@ const contents = createSlide(
   ),
 );
 
-export default createSlide({ section: "Contents" }, [contents]);
+export default contents;

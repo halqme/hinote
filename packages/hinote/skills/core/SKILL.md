@@ -5,7 +5,7 @@ description: Write, check, and ship slide decks with hinote, where each slide is
 
 # hinote
 
-A deck is a TSX file whose default export is `createSlide([...])`. Slides render on the server into one HTML page; nothing on a slide runs in the browser unless it goes through `<Script>`. This guide matches the installed hinote, so prefer it over memory.
+A deck is a TSX file whose default export is a `Hinote`: `const app = new Hinote()`, then `app.slide(...)` for each slide, top to bottom. Slides render on the server into one HTML page; nothing on a slide runs in the browser unless it goes through `<Script>`. This guide matches the installed hinote, so prefer it over memory.
 
 ## The loop
 
@@ -21,42 +21,59 @@ Every command takes `--json` and `--help`. Errors come as `{"ok":false,"error":{
 
 ```tsx
 // deck.tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import style from "./style.css" with { type: "text" };
-import title from "./slides/title.tsx";
 import agenda from "./slides/agenda.tsx";
+import results from "./slides/results.tsx";
 
-export default createSlide(
-  { document: { title: "Talk", aspect: "16:9" }, css: style },
-  [
-    title,
-    agenda,
-    createSlide({ transition: "fade" }, [
-      /* a nested deck: its slides, in order */
-    ]),
-  ],
-);
+const app = new Hinote({
+  document: { title: "Talk", aspect: "16:9" },
+  css: style,
+});
+
+app.slide(<h1>Talk</h1>);
+app.slide(agenda);
+app.slide(results);
+
+export default app;
 ```
 
 ```tsx
 // slides/agenda.tsx
-import { Step, createSlide } from "hinote";
+import { Hinote, Step } from "hinote";
 
-export default createSlide({ notes: "Say why before how." }, () => (
+export default new Hinote().slide(
+  { title: "Agenda", notes: "Say why before how." },
   <section>
     <h2>Agenda</h2>
     <ul>
       <Step as="li">Why</Step>
       <Step as="li">How</Step>
     </ul>
-  </section>
-));
+  </section>,
+);
 ```
 
-- `createSlide(render)` or `createSlide(options, render)` is one slide; `createSlide([...])` or `createSlide(options, [...])` is a deck. Decks nest and are flattened in order. Pass a nested deck in the array as it is. Do not `.map`, `.flat()`, or `.flatMap()` it into slides yourself. A `.map` that builds new slides with `createSlide`, or that draws rows inside a render function, is fine. Slide numbers in URLs and in `check` count from 1 across the flattened deck. `document: { pageNumber: true }` on the top-level deck paints that same count on each slide (`3 / 12`). A slide's `pageNumber: false` hides its own.
+```tsx
+// slides/results.tsx: a section, its slides in order
+import { Hinote } from "hinote";
+
+const results = new Hinote({ section: "Results" });
+results.slide({ title: "Size does not explain it" }, (slide) => (
+  <h2>{slide.title}</h2>
+));
+results.slide(async () => <p>{await Bun.file("./notes.txt").text()}</p>);
+export default results;
+```
+
+- `new Hinote(options)` starts with no slides. `.slide(body)` or `.slide(options, body)` adds one, and `.slide(child)` adds the slides of another `Hinote`, in its order, with its `section`, `theme`, `transition`, and `css`. The order of the calls is the order of the talk and of the URLs: `/1` (also `/`), `/2`, `/3`, nested slides included. `.slide()` returns the `Hinote`, so calls chain. `document` goes only on the outermost `Hinote`, the one `deck.tsx` exports; on a nested one it is a type error and an error (`deck-option`).
+- A body is one JSX element, or a function that returns one: use a function when the slide reads its `SlideContext` (`title`, `sections`, `number`, …) or awaits something. Several elements go in a fragment, `<>...</>`. Text, numbers, arrays, `null`, and promises are refused when `.slide()` is called (`slide-shape`).
+- An expression written in the arguments of `.slide()` runs when `.slide()` is called, at the top of a module when the module loads. Components and body functions run when the slide is first drawn for a kind of page (the audience view, the presenter view, the single file); later requests to the same deck reuse that drawing.
+- Register a nested `Hinote` as it is. Do not `.map`, `.flat()`, or `.flatMap()` it into its slides yourself (`flattened-deck`). Calling `.slide(...)` for each item of your data, or a `.map` that draws rows inside a slide, is fine.
+- Register every slide before the deck is served or mounted with `app.route("/talk", deck)`; a slide added after the deck answered a request is an error (`slide-late`).
+- `document: { pageNumber: true }` paints the slide number on each slide (`3 / 12`). A slide's `pageNumber: false` hides its own.
 - The canvas is 1080 px tall; 16:9 is 1920 x 1080 and 4:3 is 1440 x 1080. Size text and images for that canvas, not for a browser window.
 - JSX is `hono/jsx`: write `class`, `style` as a string or object, and plain HTML elements. React hooks and event handlers do nothing on a slide.
-- Render functions may be `async` (read a file, fetch data).
 
 ## What makes a slide work
 
@@ -76,7 +93,7 @@ A deck that passes `check` and `snapshot` can still say nothing. Before you fini
 
 - Import CSS as text: `import style from "./style.css" with { type: "text" }`.
 - Start from a palette instead of writing one: `import { themes } from "hinote"`, then `theme: themes.ink` (dark, also the default), `themes.paper` (warm light), or `themes.slate` (cool light). Use CSS for layout, not for picking a palette.
-- CSS reaches only its own slides. Use `& { ... }` for the slide element itself; `:root`, `html`, and `body` do not match. Inner CSS (slide over nested deck over deck) wins regardless of selectors.
+- CSS reaches only its own slides. Use `& { ... }` for the slide element itself; `:root`, `html`, and `body` do not match. Inner CSS (slide over nested `Hinote` over the outermost one) wins regardless of selectors.
 - Relative paths (`<img src="./images/a.png">`, `url(bg.png)`) resolve from the deck file's directory and must stay inside it. A file in an installed package, such as `./node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2`, counts as inside even when the package manager links it from a store elsewhere.
 - A slide is HTML drawn on the server: anything that should happen in the browser (a click, a timer, state) goes in its own `*.client.tsx` file, added with `<Script src={new URL("./x.client.tsx", import.meta.url)} />`. Start that file with `/// <reference types="hinote/client" />`; the `hinote` global exists only there. `--ref client` has the rest.
 - Steps: `<Step>` or any element with `data-hinote-step="n"`. Same `at` reveals together.
@@ -91,7 +108,7 @@ Components that need a larger dependency, such as a highlighter, live in package
 
 Load one with `hinote skills get core --ref <name>`:
 
-- `api`: every option of `createSlide`, the components (`Row`, `Column`, `Center`, `Grid`, `Card`, `Flow`, `Table`, `Link`, `Cite`, `References`, `Contents`, `SectionBar`, `SectionDots`, `Progress`, `Step`, `Play`, `States`, `Morph`, `Script`), themes, and CSS.
+- `api`: `Hinote`, `.slide()`, and every option, the components (`Row`, `Column`, `Center`, `Grid`, `Card`, `Flow`, `Table`, `Link`, `Cite`, `References`, `Contents`, `SectionBar`, `SectionDots`, `Progress`, `Step`, `Play`, `States`, `Morph`, `Script`), themes, and CSS.
 - `client`: `<Script>` and the `hinote` browser API, with sync between presenter and audience.
 - `serving`: presenting with `dev`, what `build` and `snapshot` write, mounting the deck in Bun, Node, or Cloudflare Workers, middleware in front of each slide, and the one-step commands.
 - `design`: what makes a slide say something, how hinote supports it, and how to check it.

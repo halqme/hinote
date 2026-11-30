@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createSlide } from "@hinote/core";
+import { Hinote } from "@hinote/core";
 import { Mermaid } from "../src/index.tsx";
 
 async function render(...nodes: (() => unknown)[]) {
-  return createSlide(
-    nodes.map((node) => createSlide(node as () => never)),
-  ).render();
+  const app = new Hinote();
+  for (const node of nodes) app.slide(node as () => never);
+  return app.render();
 }
 
 // Each diagram's own <svg>, with what is inside it.

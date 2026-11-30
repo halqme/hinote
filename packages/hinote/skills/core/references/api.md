@@ -2,14 +2,22 @@
 
 Everything comes from `import { ... } from "hinote"`. Components that need a larger dependency are in packages of their own; `hinote skills` lists their guides.
 
-## createSlide
+## Hinote
 
-| Call                                | Result                                                                                       |
-| ----------------------------------- | -------------------------------------------------------------------------------------------- |
-| `createSlide(render)`               | A slide                                                                                      |
-| `createSlide(slideOptions, render)` | A slide with options                                                                         |
-| `createSlide([slide, deck, ...])`   | A deck; nested decks are flattened in order. Pass a deck as it is; do not map it into slides |
-| `createSlide(deckOptions, [...])`   | A deck with options                                                                          |
+A deck is a `Hinote`, a Hono app with a route for each slide. It starts with no slides; `.slide()` adds them in order and returns the `Hinote`, so calls chain.
+
+| Call                         | Adds                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `new Hinote(deckOptions?)`   | Nothing yet: a deck with no slides, which answers at `/` with an empty stage                  |
+| `.slide(body)`               | A slide                                                                                       |
+| `.slide(slideOptions, body)` | A slide with options                                                                          |
+| `.slide(child)`              | The slides of another `Hinote`, in its order. Register it as it is; do not map it into slides |
+
+A body is one JSX element, such as `<h1>Hello</h1>` or `<>...</>`, or a function `(slide) => element` that may be `async`. Use a function when the slide reads its context or awaits something. Text, numbers, arrays, `null`, booleans, and promises are refused when `.slide()` is called, with a hint (`slide-shape`); an array would otherwise print with commas between its elements.
+
+The slides are read back from the instance: `app.slides`, in the order they were registered, as `hinote inspect`, `check`, and `snapshot` read them. Hono's `app.routes` is the URL table, not the slide list.
+
+In a type, `Hinote` is one without `document`, which can be nested; `Hinote<DocumentOptions>` is any of them, such as the deck a server mounts.
 
 Slide options:
 
@@ -25,18 +33,19 @@ Slide options:
 | `css`        | string \| URL \| array               | CSS for this slide only                                                                                           |
 | `pageNumber` | boolean                              | `false` hides the deck's page number on this slide                                                                |
 
-The render function receives `{ title, sections, contents, number, total }`: its own `title`, the `section` of each deck around it, outermost first, `contents`, the sections of the whole deck for a table of contents (see `<Contents>`), and `number` and `total`, its place in the flattened deck from 1, as in `/3`, and how many slides there are. A shared heading can read them instead of repeating the title in the options and the body:
+A body function receives `{ title, sections, contents, number, total }`: its own `title`, the `section` of each `Hinote` around it, outermost first, `contents`, the sections of the whole deck for a table of contents (see `<Contents>`), and `number` and `total`, its place in the deck from 1, as in `/3`, and how many slides there are. A shared heading can read them instead of repeating the title in the options and the body:
 
 ```tsx
 const Heading = ({ title, sections }: SlideContext) => (
   <h2>{[...sections, title].join("　")}</h2>
 );
-const results = createSlide({ title: "結果" }, (slide) => (
+const results = new Hinote({ section: "実験1-1" });
+results.slide({ title: "結果" }, (slide) => (
   <Column>
     <Heading {...slide} />
   </Column>
 ));
-export default createSlide({ section: "実験1-1" }, [results]);
+export default results;
 ```
 
 ### Transitions
@@ -45,16 +54,20 @@ export default createSlide({ section: "実験1-1" }, [results]);
 
 Notes are plain text with a small part of Markdown: `#` headings, `-` / `*` / `+` and `1.` lists, blank lines between paragraphs, and `**strong**`, `*em*`, and `` `code` `` inside a line. Notes without any of that look as before, line breaks included. HTML in a note is shown as text and never runs. `inspect --json` returns the note string as written.
 
-Deck options: `section` (a name its slides receive in `sections`), `theme`, `transition`, and `css`, which a nested deck lends to its slides and a slide's own win over, and `document`, which only the top-level deck, the one `deck.tsx` exports, may set. A nested deck that sets `document` is an error (`deck-option`).
+Deck options, for `new Hinote(...)`: `section` (a name its slides receive in `sections`), `theme`, `transition`, and `css`, which a nested `Hinote` lends to its slides and a slide's own win over, and `document`, which only the outermost `Hinote`, the one `deck.tsx` exports, may set. A nested `Hinote` with `document` is a type error, and an error (`deck-option`) when it is registered. `section` and `document` are not slide options: `.slide({ section })` is an error whose hint points at `new Hinote({ section })`.
 
 ```tsx
-export default createSlide(
-  { document: { title: "Talk", lang: "ja", pageNumber: true }, theme, css },
-  [cover, results],
-);
+const app = new Hinote({
+  document: { title: "Talk", lang: "ja", pageNumber: true },
+  theme,
+  css,
+});
+app.slide(cover);
+app.slide(results);
+export default app;
 ```
 
-`document` holds what the page has once: `title` (the page title; the first slide title when omitted), `lang` (a language tag such as `"ja"` or `"ja-JP"`; `<html>` has no `lang` when it is omitted; when its primary subtag is `ja`, slide text breaks between phrases with `word-break: auto-phrase`, while `pre` and `code` keep normal breaking), `aspect` (`"16:9"` default, `"4:3"`, or any `"W:H"`), `presenter` (`true` serves the presenter view and sync outside `hinote dev`), and `pageNumber` (`true` paints `n / total` from the flattened order). An unknown option, in the deck or in `document`, is an error.
+`document` holds what the page has once: `title` (the page title; the first slide title when omitted), `lang` (a language tag such as `"ja"` or `"ja-JP"`; `<html>` has no `lang` when it is omitted; when its primary subtag is `ja`, slide text breaks between phrases with `word-break: auto-phrase`, while `pre` and `code` keep normal breaking), `aspect` (`"16:9"` default, `"4:3"`, or any `"W:H"`), `presenter` (`true` serves the presenter view and sync outside `hinote dev`), and `pageNumber` (`true` paints `n / total` in the order of the deck). An unknown option, in the deck or in `document`, is an error.
 
 ## Components
 
@@ -63,10 +76,10 @@ export default createSlide(
 - `<States>` replaces one arrangement with the next on a key press, and the slide stays one slide: the overview, the page number, and the notes stay put. Each child is a scene. The first is showing; each following child is the next key. A scene adds no box (`display: contents`), and a hidden scene takes no space, unlike a `<Step>` that keeps its space. `<Step space={false}>` does this for one piece of the same tree; `<States>` is an arrangement that is not that tree with a piece added or removed. Elements move between scenes with `<Morph>`, including `from` and `resume`. A `<Step>`, `<Play>`, or `<States>` inside a scene is an error: that key is another scene. Printing and `snapshot` show the last scene. Under reduced motion, or without the View Transitions API, the scene changes at once.
 - `<Play count={2} class="x">` takes the next steps in document order for code in the page to play, such as a chart that changes at each, and hides nothing. Its script reads them with `hinote.observe`. The element carries `data-hinote-play="auto:N"`, which `<Chart>` writes for itself.
 - `<Center>`, `<Row>`, `<Column>` take `gap` (a number is multiples of `spacing.unit`, or a CSS length), `align`, and `justify`. Props become `--hinote-gap` / `--hinote-align` / `--hinote-justify`; the flex rules sit on `.hinote-row` / `.hinote-column` / `.hinote-center` in `@layer hinote`, so deck or slide CSS can override them without `!important`.
-- `<Link to="method">Method</Link>` links to the slide whose `id` option is `"method"`, wherever it is, including inside a nested deck, so the link survives slides being added before it. The href is that slide's route relative to the deck root, which the page names in `<base href>` (`3` for `/3`, `presenter/3` on presenter pages, and so under a mount such as `/talk` or a static host's path), or `#3` in the single file. A plain click moves there without reloading; a modified or middle click opens it in a new tab. Two slides with one id, or a link to an id no slide has, is an error when the deck renders.
-- `<Contents slide={slide} />` lists the sections of the whole deck, each nested deck with a `section`, in order, so a table of contents needs no list of its own and follows the deck when a section is added. Each entry is the section name (`.hinote-contents-name`) and the title of its first slide (`.hinote-contents-title`), and links to that slide when it has an `id`, as `<Link>` does; without one the entry is text. Sections nested inside sections are a nested list; `depth={1}` lists only the outermost. `skipCurrent` leaves out the section the slide is in, the innermost one, such as the section a contents page sits in itself. The section the slide is in is `li.is-current` with `aria-current="true"` (an accent name), so the same component shows where the talk is on a slide inside a section. The markup is `nav.hinote-contents > ol > li.hinote-contents-item > .hinote-contents-entry`, styled in `@layer hinote`; `class` goes on the `nav`. Two nested decks with one `section` next to each other are one entry. For markup of your own, read `slide.contents`: entries of `{ name, title?, id?, first, count, current, sections }`, where `first` is the number of the section's first slide and `count` how many slides it has, nested sections included.
+- `<Link to="method">Method</Link>` links to the slide whose `id` option is `"method"`, wherever it is, including inside a nested `Hinote`, so the link survives slides being added before it. The href is that slide's route relative to the deck root, which the page names in `<base href>` (`3` for `/3`, `presenter/3` on presenter pages, and so under a mount such as `/talk` or a static host's path), or `#3` in the single file. A plain click moves there without reloading; a modified or middle click opens it in a new tab. Two slides with one id, or a link to an id no slide has, is an error when the deck renders.
+- `<Contents slide={slide} />` lists the sections of the whole deck, each nested `Hinote` with a `section`, in order, so a table of contents needs no list of its own and follows the deck when a section is added. Each entry is the section name (`.hinote-contents-name`) and the title of its first slide (`.hinote-contents-title`), and links to that slide when it has an `id`, as `<Link>` does; without one the entry is text. Sections nested inside sections are a nested list; `depth={1}` lists only the outermost. `skipCurrent` leaves out the section the slide is in, the innermost one, such as the section a contents page sits in itself. The section the slide is in is `li.is-current` with `aria-current="true"` (an accent name), so the same component shows where the talk is on a slide inside a section. The markup is `nav.hinote-contents > ol > li.hinote-contents-item > .hinote-contents-entry`, styled in `@layer hinote`; `class` goes on the `nav`. Two nested `Hinote`s with one `section` next to each other are one entry. For markup of your own, read `slide.contents`: entries of `{ name, title?, id?, first, count, current, sections }`, where `first` is the number of the section's first slide and `count` how many slides it has, nested sections included.
 - `<SectionBar slide={slide} />`, `<SectionDots slide={slide} />`, and `<Progress slide={slide} />` show where the talk is, for a running head or footer. SectionBar puts the outermost sections in a row (`nav.hinote-section-bar`), each linked to its first slide when that slide has an `id`, the current one `li.is-current` in accent. SectionDots draws one dot for each slide of the innermost section the slide is in (`ol.hinote-section-dots`), this slide's `li.is-current` filled, and nothing outside every section. Progress is a bar (`.hinote-progress`, `role="progressbar"`) filled to `number / total` through `--hinote-progress`, with a tick (`.hinote-progress-tick`, at `--hinote-at`) where each outermost section after the first slide starts. They take `class`, and their rules are in `@layer hinote`.
-- `<Cite source="knuth" />` writes a citation such as `[1]`, and `<References sources={sources} />` lists the sources the deck cites, as `[1] …`, `[2] …`. `sources` is an object of sources by name, each a string or JSX: `{ knuth: "Knuth, Structured Programming with go to Statements, 1974.", vaswani: <>Vaswani et al., <i>Attention Is All You Need</i>, 2017.</> }`. Keep it in one module and import it where the list goes. Numbers count from 1 in the order the deck first cites each source, across slides and nested decks, so citing a source again gives it the same number; `<Cite source={["knuth", "vaswani"]} />` writes `[1, 2]`. The list shows only the cited sources, in that order, wherever `<References>` is; a source never cited stays out of sight. Names are letters, digits, `_`, `-`, `.`, and `:`. Citing a name `<References>` does not have is an error when the deck renders. `.hinote-cite` and `.hinote-references` live in `@layer hinote`, and the list number is `.hinote-references>li::before`, so deck CSS can restyle them without `!important`.
+- `<Cite source="knuth" />` writes a citation such as `[1]`, and `<References sources={sources} />` lists the sources the deck cites, as `[1] …`, `[2] …`. `sources` is an object of sources by name, each a string or JSX: `{ knuth: "Knuth, Structured Programming with go to Statements, 1974.", vaswani: <>Vaswani et al., <i>Attention Is All You Need</i>, 2017.</> }`. Keep it in one module and import it where the list goes. Numbers count from 1 in the order the deck first cites each source, across slides and nested `Hinote`s, so citing a source again gives it the same number; `<Cite source={["knuth", "vaswani"]} />` writes `[1, 2]`. The list shows only the cited sources, in that order, wherever `<References>` is; a source never cited stays out of sight. Names are letters, digits, `_`, `-`, `.`, and `:`. Citing a name `<References>` does not have is an error when the deck renders. `.hinote-cite` and `.hinote-references` live in `@layer hinote`, and the list number is `.hinote-references>li::before`, so deck CSS can restyle them without `!important`.
 - `<Flow emphasis={2} gap={2}>` lays its children out in a row as boxes (`.hinote-flow-box`) with an arrow (`.hinote-flow-arrow`) between each pair, so two boxes and three boxes are the same component. `emphasis` is the box to emphasize, counted from 1 (`.is-emphasis`, an accent border). The arrow is `.hinote-flow-arrow::before` content; arrows, boxes, and emphasis live in `@layer hinote`, so deck CSS can restyle them without `!important`.
 - `<Table widths={[2, 1, 1]} emphasis={[2]}>` wraps ordinary `<thead>` / `<tbody>` / `<tr>` markup. `widths` is the column ratio: one `<col>` per number, each with `--hinote-column-width` as a percentage, and a fixed table layout. `emphasis` lists body rows to emphasize, counted from 1 and skipping `thead` (`tr.is-emphasis`: surface background, bold, an accent bar). Without either prop the table still gets theme borders and padding. Every rule is in `@layer hinote`, so deck CSS such as `.hinote-table col:first-child{width:50%}` overrides it without `!important`. A row number the table does not have, or a width that is not positive, is an error.
 - `<Grid columns={2} gap={3}>` sets the column track count (`--hinote-grid-columns`) and gap. `<Card span={2}>` is one cell: each child is a row (`.hinote-card-cell`). Cards use `grid-template-rows: subgrid` so a band of cards shares heading/body row heights. `<Card footer={<small>Source</small>}>` adds one more row (`.hinote-card-footer`) that is always the card's last; every Card in a Grid spans the most rows any of them has (`--hinote-grid-rows`), so footers line up across columns however long the bodies are. A component that wraps a Card is not counted, so put Cards directly in the Grid, in a `<Morph>`, or in a `<States>` scene when footers must align. `<States>` adds no box, and the span is the most rows any Card in any scene takes, not the sum of the scenes. Chrome for `.hinote-grid` / `.hinote-card` lives in `@layer hinote` (surface, border, radius, cell padding from spacing tokens); deck CSS can restyle without `!important`.
@@ -78,7 +91,7 @@ export default createSlide(
 import { themes } from "hinote";
 
 // themes.ink (default dark), themes.paper (warm light), themes.slate (cool light)
-createSlide({ theme: themes.paper }, [/* slides */]);
+new Hinote({ theme: themes.paper });
 ```
 
 ```ts
@@ -92,13 +105,13 @@ createSlide({ theme: themes.paper }, [/* slides */]);
 }
 ```
 
-Each token becomes a CSS variable: `colors.bg` is `--hinote-color-bg`, `typography.h1` is `--hinote-text-h1`, `fonts.mono` is `--hinote-font-mono`, `shadows.md` is `--hinote-shadow-md`, `spacing.unit` is `--hinote-space-unit`, `spacing.safe` is `--hinote-space-safe`, `radius` is `--hinote-radius`. hinote's own styles read the names above except `shadows`. `spacing.safe` defaults to `unit × 6` and is both the slide padding and the safe-area inset that `hinote snapshot` warns about. Padding set in deck CSS does not change it, so set `spacing.safe` to match. Lists use `body`. Names of your own work the same way. A preset leaves unset tokens at the default. A nested deck's or slide's theme sets only the tokens it names. Put `data-hinote-bleed` on an element (and its contents) to skip overflow and safe-area reports for intentional full-bleed.
+Each token becomes a CSS variable: `colors.bg` is `--hinote-color-bg`, `typography.h1` is `--hinote-text-h1`, `fonts.mono` is `--hinote-font-mono`, `shadows.md` is `--hinote-shadow-md`, `spacing.unit` is `--hinote-space-unit`, `spacing.safe` is `--hinote-space-safe`, `radius` is `--hinote-radius`. hinote's own styles read the names above except `shadows`. `spacing.safe` defaults to `unit × 6` and is both the slide padding and the safe-area inset that `hinote snapshot` warns about. Padding set in deck CSS does not change it, so set `spacing.safe` to match. Lists use `body`. Names of your own work the same way. A preset leaves unset tokens at the default. A nested `Hinote`'s or slide's theme sets only the tokens it names. Put `data-hinote-bleed` on an element (and its contents) to skip overflow and safe-area reports for intentional full-bleed.
 
 ## CSS
 
 - `css` takes text (usually `import style from "./style.css" with { type: "text" }`), a file URL (`new URL("./style.css", import.meta.url)`, needs a file system), or an array of them.
 - Selectors are scoped to the slides it belongs to; `&` is the slide's `<section>`.
-- Layers: hinote defaults < deck < nested deck < slide, regardless of specificity.
+- Layers: hinote defaults < the outermost `Hinote` < a nested `Hinote` < slide, regardless of specificity.
 - `@import` is refused; pass several files in an array. `@keyframes`, `@font-face`, and similar rules work anywhere in the file.
 - Without `with { type: "text" }` the import is an object, which hinote refuses with a hint. The CLI, Bun, esbuild, and Wrangler all read the attribute.
 - `url()` resolves from the deck file's directory. Deck CSS never reaches the presenter panel.

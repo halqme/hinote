@@ -4,15 +4,15 @@ Slides are HTML rendered on the server. For anything interactive, put the code i
 
 ```tsx
 // slides/poll.tsx
-import { Script, createSlide } from "hinote";
+import { Script, Hinote } from "hinote";
 
-export default createSlide(() => (
+export default new Hinote().slide(
   <section>
     <h2>Poll</h2>
     <div class="poll" />
     <Script src={new URL("../components/poll.client.tsx", import.meta.url)} />
-  </section>
-));
+  </section>,
+);
 ```
 
 ```tsx

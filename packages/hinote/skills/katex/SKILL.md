@@ -14,19 +14,17 @@ bun add @hinote/katex
 ```
 
 ```tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Math } from "@hinote/katex";
 
-export default createSlide([
-  createSlide(() => (
-    <>
-      <Math tex="\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}" />
-      <p>
-        The area is <Math inline tex="\pi r^2" />.
-      </p>
-    </>
-  )),
-]);
+export default new Hinote().slide(
+  <>
+    <Math tex="\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}" />
+    <p>
+      The area is <Math inline tex="\pi r^2" />.
+    </p>
+  </>,
+);
 ```
 
 - `tex` is the LaTeX source. In a JSX attribute string a backslash is literal: write `\frac`, not `\\frac`.

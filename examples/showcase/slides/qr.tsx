@@ -1,4 +1,4 @@
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Qr } from "@hinote/qr";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -12,7 +12,10 @@ export const entry = {
 // through the quiet zone. The address is written out for anyone who cannot scan.
 const link = "https://github.com/halqme/hinote";
 
-const code = createSlide(
+const qr = new Hinote({ section: entry.name });
+qr.slide(door(entry));
+
+qr.slide(
   {
     title: "The code is the text's color, on the page",
     transition: "slide",
@@ -29,8 +32,8 @@ const code = createSlide(
       }
       standfirst={
         <p class="standfirst">
-          Drawn while the slide renders. The address is written under it, for anyone who cannot
-          scan.
+          Drawn while the slide renders. The address is written under it, for
+          anyone who cannot scan.
         </p>
       }
     >
@@ -42,4 +45,4 @@ const code = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [door(entry), code]);
+export default qr;

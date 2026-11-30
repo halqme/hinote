@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { Step, createSlide } from "@hinote/core";
+import { Step, Hinote } from "@hinote/core";
 import { Code, dedent } from "../src/index.tsx";
 import { githubLight } from "../src/themes.ts";
 
 async function render(node: () => unknown) {
-  return createSlide([createSlide(node as () => never)]).render();
+  return new Hinote().slide(node as () => never).render();
 }
 
 test("highlights code with inline colors and escapes it", async () => {

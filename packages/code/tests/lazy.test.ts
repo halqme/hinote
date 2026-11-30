@@ -9,12 +9,12 @@ test("importing <Code> does not compile WebAssembly until a slide uses it", () =
   const code = resolve(import.meta.dir, "../src/index.tsx");
   const script = `
     WebAssembly.Module = function () { throw new Error("no wasm here"); };
-    const { createSlide } = await import(${JSON.stringify(core)});
+    const { Hinote } = await import(${JSON.stringify(core)});
     const { Code } = await import(${JSON.stringify(code)});
     const { jsx } = await import("hono/jsx");
-    const plain = createSlide([createSlide(() => jsx("h1", {}, "plain"))]);
+    const plain = new Hinote().slide(() => jsx("h1", {}, "plain"));
     const html = await plain.render();
-    const code = createSlide([createSlide(() => jsx(Code, { lang: "ts", code: "1" }))]);
+    const code = new Hinote().slide(() => jsx(Code, { lang: "ts", code: "1" }));
     const failed = await code.render().then(() => "rendered", (error) => error.message);
     console.log(JSON.stringify({ plain: html.includes("<h1>plain</h1>"), code: failed }));
   `;

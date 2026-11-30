@@ -1,4 +1,4 @@
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Math } from "@hinote/katex";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -8,7 +8,10 @@ export const entry = {
   line: "Set while the slide renders",
 } satisfies Section;
 
-const formula = createSlide(
+const math = new Hinote({ section: entry.name });
+math.slide(door(entry));
+
+math.slide(
   { title: "Formulas are MathML, with no script or font", transition: "slide" },
   (slide) => (
     <Page
@@ -32,4 +35,4 @@ const formula = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [door(entry), formula]);
+export default math;

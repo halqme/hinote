@@ -3,7 +3,7 @@ import {
   Morph,
   Progress,
   SectionDots,
-  createSlide,
+  Hinote,
   type SlideContext,
 } from "hinote";
 import type { Child } from "hono/jsx";
@@ -74,7 +74,7 @@ export type Section = {
 // A section opener: its own background, theme, and CSS, and no page number.
 // The name is the section the slide receives, not a string copied into the body.
 export function door(section: Section) {
-  return createSlide(
+  return new Hinote().slide(
     {
       id: section.to,
       title: section.line,

@@ -20,25 +20,29 @@ import {
   Play,
   Step,
   Table,
-  createSlide,
+  Hinote,
   themes,
 } from "../src/index.ts";
 import { HinoteError } from "../src/errors.ts";
 
 function textSlide(text: string) {
-  return createSlide(() => <p>{text}</p>);
+  return new Hinote().slide(() => <p>{text}</p>);
 }
 
-function deckOf(...slides: ReturnType<typeof textSlide>[]) {
-  return createSlide(slides);
+function deckOf(...slides: Hinote[]) {
+  const app = new Hinote();
+  for (const slide of slides) app.slide(slide);
+  return app;
 }
 
 // A deck with the presenter view, sync, and pointer turned on.
-function presenterDeckOf(...slides: ReturnType<typeof textSlide>[]) {
-  return createSlide({ document: { presenter: true } }, slides);
+function presenterDeckOf(...slides: Hinote[]) {
+  const app = new Hinote({ document: { presenter: true } });
+  for (const slide of slides) app.slide(slide);
+  return app;
 }
 
-describe("createSlide", () => {
+describe("Hinote", () => {
   test("renders one slide and keeps Japanese text", async () => {
     const html = await deckOf(textSlide("こんにちは")).render();
     expect(html).toContain("こんにちは");
@@ -47,7 +51,7 @@ describe("createSlide", () => {
   });
 
   test("puts options on the slide, and notes on the presenter page only, escaped", async () => {
-    const slide = createSlide(
+    const slide = new Hinote().slide(
       {
         title: "題",
         notes: "<script>alert(1)</script>",
@@ -68,19 +72,19 @@ describe("createSlide", () => {
   });
 
   test("a deck title wins over slide titles", async () => {
-    const deck = createSlide({ document: { title: "全体" } }, [
-      createSlide({ title: "一枚目" }, () => <p>x</p>),
-    ]);
+    const deck = new Hinote({ document: { title: "全体" } }).slide(
+      { title: "一枚目" },
+      () => <p>x</p>,
+    );
     expect(await deck.render()).toContain("<title>全体</title>");
   });
 
   test("flattens nested decks in order", async () => {
-    const nested = createSlide([textSlide("BBB"), textSlide("CCC")]);
-    const deck = createSlide([
-      textSlide("AAA"),
-      nested,
-      deckOf(textSlide("DDD")),
-    ]);
+    const nested = new Hinote().slide(textSlide("BBB")).slide(textSlide("CCC"));
+    const deck = new Hinote()
+      .slide(textSlide("AAA"))
+      .slide(nested)
+      .slide(deckOf(textSlide("DDD")));
     const html = await deck.render();
     const positions = ["AAA", "BBB", "CCC", "DDD"].map((text) =>
       html.indexOf(text),
@@ -92,11 +96,13 @@ describe("createSlide", () => {
   });
 
   test("a nested deck theme reaches its slides, and a slide theme still wins", async () => {
-    const nested = createSlide({ theme: { colors: { bg: "#aaaaaa" } } }, [
-      textSlide("inherits"),
-      createSlide({ theme: { colors: { bg: "#bbbbbb" } } }, () => <p>own</p>),
-    ]);
-    const html = await createSlide([textSlide("plain"), nested]).render();
+    const nested = new Hinote({ theme: { colors: { bg: "#aaaaaa" } } })
+      .slide(textSlide("inherits"))
+      .slide({ theme: { colors: { bg: "#bbbbbb" } } }, () => <p>own</p>);
+    const html = await new Hinote()
+      .slide(textSlide("plain"))
+      .slide(nested)
+      .render();
     const sections = html.split("<section").slice(1);
     expect(sections[0]).not.toContain("#aaaaaa");
     expect(sections[1]).toContain("--hinote-color-bg:#aaaaaa");
@@ -105,27 +111,29 @@ describe("createSlide", () => {
   });
 
   test("a render function receives its slide title and the sections around it", async () => {
-    const heading = createSlide({ title: "Results" }, ({ title, sections }) => (
-      <h2>{[...sections, title].join(" / ")}</h2>
-    ));
-    const deck = createSlide({ section: "Talk" }, [
-      createSlide({ section: "Experiment 1" }, [
-        createSlide({ section: "1-1" }, [heading]),
-      ]),
-      createSlide(({ title, sections }) => (
+    const heading = new Hinote().slide(
+      { title: "Results" },
+      ({ title, sections }) => <h2>{[...sections, title].join(" / ")}</h2>,
+    );
+    const deck = new Hinote({ section: "Talk" })
+      .slide(
+        new Hinote({ section: "Experiment 1" }).slide(
+          new Hinote({ section: "1-1" }).slide(heading),
+        ),
+      )
+      .slide(({ title, sections }) => (
         <p>{`${title ?? "untitled"} in ${sections.length}`}</p>
-      )),
-    ]);
+      ));
     const sections = (await deck.render()).split("<section").slice(1);
     expect(sections[0]).toContain(
       "<h2>Talk / Experiment 1 / 1-1 / Results</h2>",
     );
     expect(sections[1]).toContain("<p>untitled in 1</p>");
-    expect(() => createSlide({ section: 1 } as never, [])).toThrow(HinoteError);
+    expect(() => new Hinote({ section: 1 } as never)).toThrow(HinoteError);
   });
 
   test("a top-level lang is on every page, and a deck without one has no lang", async () => {
-    const deck = createSlide({ document: { lang: "ja" } }, [textSlide("x")]);
+    const deck = new Hinote({ document: { lang: "ja" } }).slide(textSlide("x"));
     for (const html of [
       await deck.renderSlide(0),
       await deck.renderSlide(0, "presenter"),
@@ -133,14 +141,14 @@ describe("createSlide", () => {
     ])
       expect(html).toMatch(/<html\b[^>]*\blang="ja"/);
     expect(
-      await createSlide({ document: { lang: "ja-JP" } }, [
-        textSlide("x"),
-      ]).render(),
+      await new Hinote({ document: { lang: "ja-JP" } })
+        .slide(textSlide("x"))
+        .render(),
     ).toMatch(/<html\b[^>]*\blang="ja-JP"/);
     expect(
-      await createSlide({ document: { lang: "zh-Hans" } }, [
-        textSlide("x"),
-      ]).render(),
+      await new Hinote({ document: { lang: "zh-Hans" } })
+        .slide(textSlide("x"))
+        .render(),
     ).toMatch(/<html\b[^>]*\blang="zh-Hans"/);
     expect(await deckOf(textSlide("こんにちは")).render()).not.toMatch(
       /<html\b[^>]*\slang=/,
@@ -149,38 +157,41 @@ describe("createSlide", () => {
 
   test("lang must be a language tag, on the top-level deck only", () => {
     expect(() =>
-      createSlide({ document: { lang: "" } }, [textSlide("x")]),
+      new Hinote({ document: { lang: "" } }).slide(textSlide("x")),
     ).toThrow(HinoteError);
     expect(() =>
-      createSlide({ document: { lang: "ja_JP" } }, [textSlide("x")]),
+      new Hinote({ document: { lang: "ja_JP" } }).slide(textSlide("x")),
     ).toThrow(HinoteError);
     expect(() =>
-      createSlide({ document: { lang: 'ja"><script>' } }, [textSlide("x")]),
+      new Hinote({ document: { lang: 'ja"><script>' } }).slide(textSlide("x")),
     ).toThrow(HinoteError);
     expect(() =>
-      createSlide({ document: { lang: 1 } } as never, [textSlide("x")]),
+      new Hinote({ document: { lang: 1 } } as never).slide(textSlide("x")),
     ).toThrow(HinoteError);
-    const inner = createSlide({ document: { lang: "en" } }, [textSlide("x")]);
-    expect(() => createSlide([inner])).toThrow(HinoteError);
-    expect(() => createSlide({ lang: "ja" } as never, () => <p>x</p>)).toThrow(
-      HinoteError,
+    const inner = new Hinote({ document: { lang: "en" } }).slide(
+      textSlide("x"),
     );
+    // @ts-expect-error The type allows document on the outermost Hinote only.
+    expect(() => new Hinote().slide(inner)).toThrow(HinoteError);
+    expect(() =>
+      new Hinote().slide({ lang: "ja" } as never, () => <p>x</p>),
+    ).toThrow(HinoteError);
   });
 
   test("Link points at a slide id and gets the URL of its page, relative to the deck root", async () => {
-    const deck = createSlide([
-      createSlide(() => (
+    const deck = new Hinote()
+      .slide(() => (
         <p>
           <Link to="method" class="next">
             Method
           </Link>
         </p>
-      )),
-      createSlide({ section: "Experiment" }, [
-        createSlide(() => <p>setup</p>),
-        createSlide({ id: "method" }, () => <h2>Method</h2>),
-      ]),
-    ]);
+      ))
+      .slide(
+        new Hinote({ section: "Experiment" })
+          .slide(() => <p>setup</p>)
+          .slide({ id: "method" }, () => <h2>Method</h2>),
+      );
     const href = (html: string) =>
       /<a href="([^"]*)" data-hinote-to="method" class="next">Method<\/a>/.exec(
         html,
@@ -202,21 +213,22 @@ describe("createSlide", () => {
   });
 
   test("Contents lists the deck's sections, links each to its first slide, and marks the current one", async () => {
-    const toc = createSlide({ title: "Contents" }, (slide) => (
+    const toc = new Hinote().slide({ title: "Contents" }, (slide) => (
       <Contents slide={slide} />
     ));
-    const deck = createSlide([
-      toc,
-      createSlide({ section: "Method" }, [
-        createSlide({ id: "method", title: "How we measured" }, () => <p>m</p>),
-        createSlide({ section: "Setup" }, [createSlide(() => <p>s</p>)]),
-      ]),
-      createSlide({ section: "Results" }, [
-        createSlide({ title: "What we found" }, (slide) => (
-          <Contents slide={slide} depth={1} />
-        )),
-      ]),
-    ]);
+    const deck = new Hinote()
+      .slide(toc)
+      .slide(
+        new Hinote({ section: "Method" })
+          .slide({ id: "method", title: "How we measured" }, () => <p>m</p>)
+          .slide(new Hinote({ section: "Setup" }).slide(() => <p>s</p>)),
+      )
+      .slide(
+        new Hinote({ section: "Results" }).slide(
+          { title: "What we found" },
+          (slide) => <Contents slide={slide} depth={1} />,
+        ),
+      );
     const [first, , , last] = (await deck.render()).split("<section").slice(1);
     // Linked by the first slide's id, with its title beside the name.
     expect(first).toMatch(
@@ -235,19 +247,22 @@ describe("createSlide", () => {
     // Rendered alone, a slide still lists the whole deck.
     const alone = (await deck.renderEach())[3];
     expect(alone && "html" in alone && alone.html).toContain("Method");
-    const flat = createSlide((slide) => <Contents slide={slide} depth={0} />);
+    const flat = new Hinote().slide((slide) => (
+      <Contents slide={slide} depth={0} />
+    ));
     await expect(deckOf(flat).render()).rejects.toThrow("<Contents depth>");
   });
 
   test("Contents with skipCurrent leaves out the section the slide is in", async () => {
-    const deck = createSlide([
-      createSlide({ section: "Part" }, [
-        createSlide({ section: "Contents" }, [
-          createSlide((slide) => <Contents slide={slide} skipCurrent />),
-        ]),
-        createSlide({ section: "Method" }, [textSlide("m")]),
-      ]),
-    ]);
+    const deck = new Hinote().slide(
+      new Hinote({ section: "Part" })
+        .slide(
+          new Hinote({ section: "Contents" }).slide((slide) => (
+            <Contents slide={slide} skipCurrent />
+          )),
+        )
+        .slide(new Hinote({ section: "Method" }).slide(textSlide("m"))),
+    );
     const html = await deck.render();
     expect(html).not.toContain(">Contents<");
     // The section around it is current too, but it is not the slide's own.
@@ -256,22 +271,22 @@ describe("createSlide", () => {
   });
 
   test("SectionBar, SectionDots, and Progress show where the slide is in the deck", async () => {
-    const indicators = createSlide((slide) => (
+    const indicators = new Hinote().slide((slide) => (
       <div>
         <SectionBar slide={slide} />
         <SectionDots slide={slide} />
         <Progress slide={slide} />
       </div>
     ));
-    const deck = createSlide([
-      textSlide("cover"),
-      createSlide({ section: "Method" }, [
-        createSlide({ id: "method" }, () => <p>m</p>),
-        indicators,
-        textSlide("m3"),
-      ]),
-      createSlide({ section: "Results" }, [textSlide("r")]),
-    ]);
+    const deck = new Hinote()
+      .slide(textSlide("cover"))
+      .slide(
+        new Hinote({ section: "Method" })
+          .slide({ id: "method" }, () => <p>m</p>)
+          .slide(indicators)
+          .slide(textSlide("m3")),
+      )
+      .slide(new Hinote({ section: "Results" }).slide(textSlide("r")));
     const third = (await deck.render()).split("<section").slice(1)[2] ?? "";
     // The bar links the sections and marks the one the slide is in.
     expect(third).toMatch(
@@ -286,18 +301,15 @@ describe("createSlide", () => {
     expect(third).toContain("--hinote-at:0.2");
     expect(third).toContain("--hinote-at:0.8");
     // Outside every section there are no dots.
-    const first = createSlide([
-      createSlide((slide) => <SectionDots slide={slide} />),
-    ]);
+    const first = new Hinote().slide((slide) => <SectionDots slide={slide} />);
     expect(await first.render()).not.toContain('hinote-section-dots"');
   });
 
   test("two nested decks with one section next to each other are one entry", async () => {
-    const deck = createSlide([
-      createSlide({ section: "Part" }, [textSlide("a")]),
-      createSlide({ section: "Part" }, [textSlide("b")]),
-      createSlide((slide) => <Contents slide={slide} />),
-    ]);
+    const deck = new Hinote()
+      .slide(new Hinote({ section: "Part" }).slide(textSlide("a")))
+      .slide(new Hinote({ section: "Part" }).slide(textSlide("b")))
+      .slide((slide) => <Contents slide={slide} />);
     const html = await deck.render();
     expect(html.match(/hinote-contents-name">Part</g)).toHaveLength(1);
   });
@@ -312,22 +324,21 @@ describe("createSlide", () => {
         </>
       ),
     };
-    const deck = createSlide([
-      createSlide(() => (
+    const deck = new Hinote()
+      .slide(() => (
         <p>
           Attention <Cite source="vaswani" />
         </p>
-      )),
-      createSlide({ section: "Method" }, [
-        createSlide(() => (
+      ))
+      .slide(
+        new Hinote({ section: "Method" }).slide(() => (
           <p>
             Both <Cite source={["knuth", "vaswani"]} />, again{" "}
             <Cite source="vaswani" />
           </p>
         )),
-      ]),
-      createSlide(() => <References sources={sources} />),
-    ]);
+      )
+      .slide(() => <References sources={sources} />);
     const cites = (html: string) =>
       [...html.matchAll(/class="hinote-cite">([^<]*)</g)].map(([, n]) => n);
     const listed = (html: string) =>
@@ -349,58 +360,61 @@ describe("createSlide", () => {
   });
 
   test("citing a source References does not list, or a malformed name, is an error", async () => {
-    const deck = createSlide([
-      createSlide(() => <Cite source="nowhere" />),
-      createSlide(() => <References sources={{ knuth: "Knuth." }} />),
-    ]);
+    const deck = new Hinote()
+      .slide(() => <Cite source="nowhere" />)
+      .slide(() => <References sources={{ knuth: "Knuth." }} />);
     await expect(deck.render()).rejects.toThrow('Slide 1 cites "nowhere"');
     await expect(
-      deckOf(createSlide(() => <Cite source="two words" />)).render(),
+      deckOf(new Hinote().slide(() => <Cite source="two words" />)).render(),
     ).rejects.toThrow(HinoteError);
     await expect(
-      deckOf(createSlide(() => <Cite source={[]} />)).render(),
+      deckOf(new Hinote().slide(() => <Cite source={[]} />)).render(),
     ).rejects.toThrow(HinoteError);
   });
 
   test("a duplicate slide id, an unknown target, or a malformed id is an error", async () => {
-    const twice = createSlide([
-      createSlide({ id: "a" }, () => <p>1</p>),
-      createSlide([createSlide({ id: "a" }, () => <p>2</p>)]),
-    ]);
+    const twice = new Hinote()
+      .slide({ id: "a" }, () => <p>1</p>)
+      .slide(new Hinote().slide({ id: "a" }, () => <p>2</p>));
     await expect(twice.render()).rejects.toThrow('both have the id "a"');
-    const unknown = createSlide([
-      createSlide(() => <Link to="nowhere">?</Link>),
-    ]);
+    const unknown = new Hinote().slide(() => <Link to="nowhere">?</Link>);
     await expect(unknown.render()).rejects.toThrow('"nowhere"');
-    expect(() => createSlide({ id: "two words" }, () => <p />)).toThrow(
+    expect(() => new Hinote().slide({ id: "two words" }, () => <p />)).toThrow(
       HinoteError,
     );
     await expect(
-      deckOf(createSlide(() => <Link to="a b">x</Link>)).render(),
+      deckOf(new Hinote().slide(() => <Link to="a b">x</Link>)).render(),
     ).rejects.toThrow(HinoteError);
   });
 
   test("only the top-level deck may set document", () => {
-    const inner = createSlide({ document: { aspect: "4:3" } }, [
+    const inner = new Hinote({ document: { aspect: "4:3" } }).slide(
       textSlide("x"),
-    ]);
-    expect(() => createSlide([inner])).toThrow(HinoteError);
-    const titled = createSlide({ document: { title: "t" } }, [textSlide("x")]);
-    expect(() => createSlide([titled])).toThrow(HinoteError);
-    const presenting = createSlide({ document: { presenter: true } }, [
+    );
+    // @ts-expect-error The type allows document on the outermost Hinote only.
+    expect(() => new Hinote().slide(inner)).toThrow(HinoteError);
+    const titled = new Hinote({ document: { title: "t" } }).slide(
       textSlide("x"),
-    ]);
-    expect(() => createSlide([presenting])).toThrow(HinoteError);
-    const numbered = createSlide({ document: { pageNumber: true } }, [
+    );
+    // @ts-expect-error The type allows document on the outermost Hinote only.
+    expect(() => new Hinote().slide(titled)).toThrow(HinoteError);
+    const presenting = new Hinote({ document: { presenter: true } }).slide(
       textSlide("x"),
-    ]);
-    expect(() => createSlide([numbered])).toThrow(HinoteError);
+    );
+    // @ts-expect-error The type allows document on the outermost Hinote only.
+    expect(() => new Hinote().slide(presenting)).toThrow(HinoteError);
+    const numbered = new Hinote({ document: { pageNumber: true } }).slide(
+      textSlide("x"),
+    );
+    // @ts-expect-error The type allows document on the outermost Hinote only.
+    expect(() => new Hinote().slide(numbered)).toThrow(HinoteError);
     // The error names what was set and where it belongs.
-    expect(() => createSlide([inner])).toThrow(
+    // @ts-expect-error The type allows document on the outermost Hinote only.
+    expect(() => new Hinote().slide(inner)).toThrow(
       expect.objectContaining({
         code: "deck-option",
         message: expect.stringContaining('"document"'),
-        hint: expect.stringContaining("outermost createSlide"),
+        hint: expect.stringContaining("the Hinote that deck.tsx exports"),
       }),
     );
   });
@@ -415,35 +429,92 @@ describe("createSlide", () => {
       }
       return undefined;
     };
-    expect(hint(() => createSlide({ them: {} } as never, []))).toBe(
+    expect(hint(() => new Hinote({ them: {} } as never))).toBe(
       'Did you mean "theme"?',
     );
-    expect(hint(() => createSlide({ aspect: "4:3" } as never, []))).toBe(
+    expect(hint(() => new Hinote({ aspect: "4:3" } as never))).toBe(
       'Did you mean "document.aspect"?',
     );
     expect(
-      hint(() => createSlide({ document: { aspct: "4:3" } } as never, [])),
+      hint(() => new Hinote({ document: { aspct: "4:3" } } as never)),
     ).toBe('Did you mean "aspect"?');
-    expect(hint(() => createSlide({ titel: "x" } as never, () => null))).toBe(
-      'Did you mean "title"?',
-    );
-    expect(hint(() => createSlide({ transition: "slid" as never }, []))).toBe(
+    expect(
+      hint(() => new Hinote().slide({ titel: "x" } as never, () => null)),
+    ).toBe('Did you mean "title"?');
+    expect(hint(() => new Hinote({ transition: "slid" as never }))).toBe(
       'Did you mean "slide"?',
     );
-    expect(hint(() => createSlide({ theme: { color: {} } as never }, []))).toBe(
+    expect(hint(() => new Hinote({ theme: { color: {} } as never }))).toBe(
       'Did you mean "colors"?',
     );
-    expect(hint(() => createSlide({ zzzz: 1 } as never, []))).toBe(
+    expect(hint(() => new Hinote({ zzzz: 1 } as never))).toBe(
       'It takes "document", "section", "theme", "transition", "css".',
+    );
+    expect(hint(() => new Hinote({ title: "x" } as never))).toBe(
+      'Did you mean "document.title"?',
+    );
+    expect(
+      hint(() => new Hinote().slide({ section: "x" } as never, <p>x</p>)),
+    ).toContain("new Hinote({ section })");
+  });
+
+  test("a slide body is JSX as it is, or a function for SlideContext and await", async () => {
+    const app = new Hinote()
+      .slide(<h1>Hello</h1>)
+      .slide({ title: "結果" }, <h2>Results</h2>)
+      .slide({ title: "Named" }, (slide) => <h2>{slide.title}</h2>)
+      .slide(async () => <p>{await Promise.resolve("awaited")}</p>)
+      .slide(
+        <>
+          <p>one</p>
+          <p>two</p>
+        </>,
+      );
+    expect(app.slides.map((slide) => slide.options.title)).toEqual([
+      undefined,
+      "結果",
+      "Named",
+      undefined,
+      undefined,
+    ]);
+    const html = await app.render();
+    for (const text of [
+      "<h1>Hello</h1>",
+      "<h2>Results</h2>",
+      "<h2>Named</h2>",
+      "<p>awaited</p>",
+      "<p>one</p><p>two</p>",
+    ])
+      expect(html).toContain(text);
+  });
+
+  test("each .slide() adds the routes of its slides, in the order of the calls", async () => {
+    const app = new Hinote().slide(<p>first</p>);
+    app.slide(new Hinote().slide(<p>second</p>).slide(<p>third</p>));
+    for (const [path, text] of [
+      ["/", "first"],
+      ["/2", "second"],
+      ["/3", "third"],
+    ] as const)
+      expect(await (await app.request(path)).text()).toContain(
+        `<p>${text}</p>`,
+      );
+    expect((await app.request("/4")).status).toBe(404);
+  });
+
+  test("a slide registered after the deck answered a request says so", async () => {
+    const app = new Hinote().slide(<p>first</p>);
+    await app.request("/");
+    expect(() => app.slide(<p>late</p>)).toThrow(
+      expect.objectContaining({ code: "slide-late" }),
     );
   });
 
   test("page numbers are the flattened position, and one slide can hide its own", async () => {
-    const deck = createSlide({ document: { pageNumber: true } }, [
-      createSlide({ pageNumber: false }, () => <p>title</p>),
-      createSlide([textSlide("b")]),
-      textSlide("c"),
-    ]);
+    const deck = new Hinote({ document: { pageNumber: true } })
+      .slide({ pageNumber: false }, () => <p>title</p>)
+      .slide(new Hinote().slide(textSlide("b")))
+      .slide(textSlide("c"));
     const sections = (await deck.render()).split("<section").slice(1);
     expect(sections[0]).not.toContain("hinote-page");
     expect(sections[1]).toContain("2 / 3");
@@ -451,54 +522,87 @@ describe("createSlide", () => {
     const alone = await deck.renderEach();
     const third = alone[2];
     expect(third && "html" in third && third.html).toContain("3 / 3");
-    expect(await createSlide([textSlide("x")]).render()).not.toContain(
+    expect(await new Hinote().slide(textSlide("x")).render()).not.toContain(
       '<p class="hinote-page">',
     );
     expect(() =>
-      createSlide({ document: { pageNumber: "yes" } } as never, [
+      new Hinote({ document: { pageNumber: "yes" } } as never).slide(
         textSlide("x"),
-      ]),
+      ),
     ).toThrow(HinoteError);
     expect(() =>
-      createSlide({ pageNumber: "yes" } as never, () => <p>x</p>),
+      new Hinote().slide({ pageNumber: "yes" } as never, () => <p>x</p>),
     ).toThrow(HinoteError);
   });
 
   test("renders an empty deck without inventing a slide", async () => {
-    const html = await createSlide([]).render();
+    const html = await new Hinote().render();
     expect(html).not.toContain('class="slide');
     expect(html).toContain('id="deck"');
   });
 
   test("rejects calls that are not a slide or a deck", () => {
-    const call = createSlide as (first?: unknown, second?: unknown) => unknown;
-    expect(() => call()).toThrow(HinoteError);
-    expect(() => call({ title: "x" })).toThrow(HinoteError);
+    const app = new Hinote();
+    const slide = app.slide.bind(app) as (...args: unknown[]) => unknown;
+    expect(() => slide()).toThrow(HinoteError);
+    expect(() => slide({ title: "x" })).toThrow(HinoteError);
     expect(() =>
-      call(
+      slide(
         () => <p>x</p>,
         () => <p>y</p>,
       ),
     ).toThrow(HinoteError);
-    expect(() => call(["nope"])).toThrow(HinoteError);
-    expect(() => call([textSlide("A"), [textSlide("B")]])).toThrow(HinoteError);
-    expect(() => call({ nope: true }, () => <p>x</p>)).toThrow(HinoteError);
-    expect(() => call({ notes: "x" }, [textSlide("A")])).toThrow(HinoteError);
-    expect(() => call({ aspect: "wide" }, [textSlide("A")])).toThrow(
+    expect(() => slide(<p>x</p>, { title: "x" })).toThrow(HinoteError);
+    expect(() => slide({ nope: true }, () => <p>x</p>)).toThrow(HinoteError);
+    expect(() => slide({ title: "x" }, "text")).toThrow(HinoteError);
+    expect(() => slide(textSlide("x"), () => <p>x</p>)).toThrow(HinoteError);
+    expect(() => new Hinote({ notes: "x" } as never)).toThrow(HinoteError);
+    expect(() => new Hinote({ document: { aspect: "wide" } } as never)).toThrow(
       HinoteError,
     );
-    expect(() => call({ aspect: "0:9" }, [textSlide("A")])).toThrow(
+    expect(() => new Hinote({ document: { aspect: "0:9" } })).toThrow(
       HinoteError,
+    );
+    expect(app.slides).toEqual([]);
+  });
+
+  // Rendering such a value would print it as text: an array joined with commas.
+  test.each([
+    ["text", "hello", "element"],
+    ["a number", 1, "element"],
+    ["an array of elements", [<p>a</p>, <p>b</p>], "fragment"],
+    ["null", null, "function"],
+    ["true", true, "function"],
+    ["a promise", Promise.resolve(<p>x</p>), "async function"],
+  ])("rejects %s as a body when .slide() is called", (_name, body, hint) => {
+    for (const call of [
+      () => new Hinote().slide(body as never),
+      () => new Hinote().slide({ title: "x" }, body as never),
+    ])
+      expect(call).toThrow(
+        expect.objectContaining({
+          code: "slide-shape",
+          hint: expect.stringContaining(hint),
+        }),
+      );
+  });
+
+  test("the slides read from a nested Hinote are not a body; the Hinote is", () => {
+    const part = new Hinote().slide(<p>a</p>);
+    expect(() => new Hinote().slide(part.slides[0] as never)).toThrow(
+      expect.objectContaining({
+        code: "slide-shape",
+        hint: expect.stringContaining("app.slide(section)"),
+      }),
     );
   });
 });
 
 describe("canvas", () => {
   async function canvasOf(aspect?: string) {
-    const deck = createSlide(
+    const deck = new Hinote(
       aspect ? { document: { aspect: aspect as "16:9" } } : {},
-      [textSlide("x")],
-    );
+    ).slide(textSlide("x"));
     const html = await deck.render();
     const width = Number(/data-width="(\d+)"/.exec(html)?.[1]);
     const height = Number(/data-height="(\d+)"/.exec(html)?.[1]);
@@ -523,15 +627,13 @@ describe("transition", () => {
     );
 
   test("slides take the deck transition unless they set their own", async () => {
-    const nested = createSlide({ transition: "slide" }, [
-      textSlide("lent"),
-      createSlide({ transition: "none" }, () => <p>own</p>),
-    ]);
-    const deck = createSlide({ transition: "fade" }, [
-      textSlide("deck"),
-      createSlide({ transition: "slide" }, () => <p>slide</p>),
-      nested,
-    ]);
+    const nested = new Hinote({ transition: "slide" })
+      .slide(textSlide("lent"))
+      .slide({ transition: "none" }, () => <p>own</p>);
+    const deck = new Hinote({ transition: "fade" })
+      .slide(textSlide("deck"))
+      .slide({ transition: "slide" }, () => <p>slide</p>)
+      .slide(nested);
     expect(transitions(await deck.render())).toEqual([
       "fade",
       "slide",
@@ -544,10 +646,9 @@ describe("transition", () => {
   });
 
   test("a transition with its own timing passes its duration and easing to the slide", async () => {
-    const deck = createSlide(
-      { transition: { name: "zoom", duration: 600, easing: "ease-out" } },
-      [textSlide("x")],
-    );
+    const deck = new Hinote({
+      transition: { name: "zoom", duration: 600, easing: "ease-out" },
+    }).slide(textSlide("x"));
     const html = await deck.render();
     expect(html).toMatch(
       /<section[^>]*data-transition="zoom" data-transition-duration="600ms" data-transition-easing="ease-out"/,
@@ -560,18 +661,18 @@ describe("transition", () => {
     { name: "fade", easing: "ease;color:red" },
     { name: "fade", speed: 2 },
   ])("rejects the transition %j", (transition) => {
-    const call = createSlide as (first?: unknown, second?: unknown) => unknown;
-    expect(() => call({ transition }, () => <p>x</p>)).toThrow(HinoteError);
+    expect(() =>
+      new Hinote().slide({ transition } as never, () => <p>x</p>),
+    ).toThrow(HinoteError);
   });
 
   test("rejects unknown transitions", () => {
-    const call = createSlide as (first?: unknown, second?: unknown) => unknown;
-    expect(() => call({ transition: "spin" }, [textSlide("x")])).toThrow(
+    expect(() => new Hinote({ transition: "spin" } as never)).toThrow(
       HinoteError,
     );
-    expect(() => call({ transition: "spin" }, () => <p>x</p>)).toThrow(
-      HinoteError,
-    );
+    expect(() =>
+      new Hinote().slide({ transition: "spin" } as never, () => <p>x</p>),
+    ).toThrow(HinoteError);
   });
 });
 
@@ -582,7 +683,7 @@ describe("Morph", () => {
       return <p>late</p>;
     }
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <section>
           <Morph name="title">
             <h1 class="big">x</h1>
@@ -606,7 +707,7 @@ describe("Morph", () => {
   // A Grid lines up the rows of its Cards; a Morph around one must not hide it.
   test("a Grid counts the rows of a Card inside a Morph", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <Grid>
           <Morph name="plan">
             <Card>
@@ -626,7 +727,7 @@ describe("Morph", () => {
 
   test("a step inside a Morph is numbered with the slide's others", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <div>
           <Step>first</Step>
           <Morph name="later">
@@ -642,7 +743,7 @@ describe("Morph", () => {
 
   test("a Grid inside a Morph is named itself and keeps its Cards' rows", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <Morph name="grid">
           <Grid>
             <Card>
@@ -663,7 +764,7 @@ describe("Morph", () => {
 
   test("a Grid spans the most rows any Card takes in a States scene", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <>
           <Grid>
             <States>
@@ -733,7 +834,7 @@ describe("Morph", () => {
         <p>a</p> and text
       </>,
     ]) {
-      const slide = createSlide(() => (
+      const slide = new Hinote().slide(() => (
         <Grid>
           <Morph name="pair">{inside}</Morph>
         </Grid>
@@ -744,7 +845,7 @@ describe("Morph", () => {
     }
     // Whatever one element holds, it is still one: void, self-closed, and
     // raw-text elements included.
-    const one = createSlide(() => (
+    const one = new Hinote().slide(() => (
       <Morph name="one">
         <figure>
           <img src="a.png" />
@@ -764,7 +865,7 @@ describe("Morph", () => {
   });
 
   test("refuses a name used twice on one slide, naming the slide", async () => {
-    const twice = createSlide(() => (
+    const twice = new Hinote().slide(() => (
       <>
         <Morph name="a">
           <p>1</p>
@@ -781,7 +882,7 @@ describe("Morph", () => {
 
   test("from names another element, and resume is a flag on the element", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <Morph name="out" from="rule" resume>
           <span>x</span>
         </Morph>
@@ -793,13 +894,13 @@ describe("Morph", () => {
   });
 
   test("rejects a from that is missing, malformed, or the same name", async () => {
-    const same = createSlide(() => (
+    const same = new Hinote().slide(() => (
       <Morph name="rule" from="rule">
         <span>x</span>
       </Morph>
     ));
     await expect(deckOf(same).render()).rejects.toThrow(/same name/);
-    const bad = createSlide(() => (
+    const bad = new Hinote().slide(() => (
       <Morph name="out" from="not a name">
         <span>x</span>
       </Morph>
@@ -808,14 +909,14 @@ describe("Morph", () => {
   });
 
   test("rejects a name that is not letters, digits, _, or -, and contents that are not an element", async () => {
-    const bad = createSlide(() => (
+    const bad = new Hinote().slide(() => (
       <Morph name="a b">
         <p>x</p>
       </Morph>
     ));
     await expect(deckOf(bad).render()).rejects.toThrow(HinoteError);
     for (const inside of ["just text", undefined]) {
-      const slide = createSlide(() => <Morph name="t">{inside}</Morph>);
+      const slide = new Hinote().slide(() => <Morph name="t">{inside}</Morph>);
       await expect(deckOf(slide).render()).rejects.toThrow(
         /needs one element inside/,
       );
@@ -826,7 +927,7 @@ describe("Morph", () => {
 describe("States", () => {
   test("the first scene is showing, later scenes take no space, and each later scene is one key", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <>
           <Step>before</Step>
           <States>
@@ -851,7 +952,7 @@ describe("States", () => {
   });
 
   test("two scenes may share a morph name, and a name on screen twice may not", async () => {
-    const shared = createSlide(() => (
+    const shared = new Hinote().slide(() => (
       <States>
         <Morph name="title">
           <h1>big</h1>
@@ -864,7 +965,7 @@ describe("States", () => {
     expect(await deckOf(shared).render()).toContain(
       'data-hinote-morph="title"',
     );
-    const twice = createSlide(() => (
+    const twice = new Hinote().slide(() => (
       <States>
         <>
           <Morph name="title">
@@ -880,7 +981,7 @@ describe("States", () => {
     await expect(deckOf(twice).render()).rejects.toThrow(
       /two <Morph name="title">/,
     );
-    const outside = createSlide(() => (
+    const outside = new Hinote().slide(() => (
       <>
         <Morph name="title">
           <h1>stay</h1>
@@ -899,7 +1000,7 @@ describe("States", () => {
   });
 
   test("a step or another States inside a scene is refused, and one scene is not a progression", async () => {
-    const stepped = createSlide(() => (
+    const stepped = new Hinote().slide(() => (
       <States>
         <Step>inside</Step>
         <p>next</p>
@@ -908,7 +1009,7 @@ describe("States", () => {
     await expect(deckOf(stepped).render()).rejects.toThrow(
       /cannot contain <Step>, <Play>, or <States>/,
     );
-    const counted = createSlide(() => (
+    const counted = new Hinote().slide(() => (
       <States>
         <Play count={2}>
           <p>inside</p>
@@ -919,7 +1020,7 @@ describe("States", () => {
     await expect(deckOf(counted).render()).rejects.toThrow(
       /cannot contain <Step>, <Play>, or <States>/,
     );
-    const nested = createSlide(() => (
+    const nested = new Hinote().slide(() => (
       <States>
         <States>
           <p>a</p>
@@ -931,7 +1032,7 @@ describe("States", () => {
     await expect(deckOf(nested).render()).rejects.toThrow(
       /cannot contain <Step>, <Play>, or <States>/,
     );
-    const one = createSlide(() => (
+    const one = new Hinote().slide(() => (
       <States>
         <p>only</p>
       </States>
@@ -942,7 +1043,7 @@ describe("States", () => {
 
 describe("Step", () => {
   test("numbers steps in document order unless `at` is given", async () => {
-    const slide = createSlide(() => (
+    const slide = new Hinote().slide(() => (
       <ul>
         <Step as="li">a</Step>
         <Step as="li">b</Step>
@@ -959,29 +1060,31 @@ describe("Step", () => {
   });
 
   test("restarts numbering on every slide", async () => {
-    const one = createSlide(() => <Step>a</Step>);
-    const two = createSlide(() => <Step>b</Step>);
+    const one = new Hinote().slide(() => <Step>a</Step>);
+    const two = new Hinote().slide(() => <Step>b</Step>);
     const html = await deckOf(one, two).render();
     expect(html.match(/data-hinote-step="1"/g)).toHaveLength(2);
   });
 
   test("an effect is written on the step for the page to animate", async () => {
     const html = await deckOf(
-      createSlide(() => <Step effect="up">x</Step>),
+      new Hinote().slide(() => <Step effect="up">x</Step>),
     ).render();
     expect(html).toContain('data-hinote-effect="up"');
   });
 
   test("a step that gives its space back is marked, and an effect on it is refused", async () => {
     const dropped = await deckOf(
-      createSlide(() => <Step space={false}>x</Step>),
+      new Hinote().slide(() => <Step space={false}>x</Step>),
     ).render();
     expect(dropped).toContain(
       '<div data-hinote-step="1" data-hinote-space="drop">x</div>',
     );
-    const kept = await deckOf(createSlide(() => <Step space>x</Step>)).render();
+    const kept = await deckOf(
+      new Hinote().slide(() => <Step space>x</Step>),
+    ).render();
     expect(kept).toContain('<div data-hinote-step="1">x</div>');
-    const both = createSlide(() => (
+    const both = new Hinote().slide(() => (
       <Step space={false} effect="up">
         x
       </Step>
@@ -990,13 +1093,19 @@ describe("Step", () => {
   });
 
   test("rejects bad props", async () => {
-    const effect = createSlide(() => <Step effect={"spin" as never}>x</Step>);
+    const effect = new Hinote().slide(() => (
+      <Step effect={"spin" as never}>x</Step>
+    ));
     await expect(deckOf(effect).render()).rejects.toThrow(HinoteError);
-    const bad = createSlide(() => <Step at={0}>x</Step>);
+    const bad = new Hinote().slide(() => <Step at={0}>x</Step>);
     await expect(deckOf(bad).render()).rejects.toThrow(HinoteError);
-    const tag = createSlide(() => <Step as={"li onclick" as never}>x</Step>);
+    const tag = new Hinote().slide(() => (
+      <Step as={"li onclick" as never}>x</Step>
+    ));
     await expect(deckOf(tag).render()).rejects.toThrow(HinoteError);
-    const space = createSlide(() => <Step space={"no" as never}>x</Step>);
+    const space = new Hinote().slide(() => (
+      <Step space={"no" as never}>x</Step>
+    ));
     await expect(deckOf(space).render()).rejects.toThrow(HinoteError);
   });
 
@@ -1005,7 +1114,7 @@ describe("Step", () => {
       await Bun.sleep(5);
       return <Step>late</Step>;
     }
-    const slide = createSlide(() => (
+    const slide = new Hinote().slide(() => (
       <div>
         <Late />
         <Step>after</Step>
@@ -1019,7 +1128,7 @@ describe("Step", () => {
 
 describe("Play", () => {
   test("reserves steps for the element, numbered with the slide's <Step>s", async () => {
-    const slide = createSlide(() => (
+    const slide = new Hinote().slide(() => (
       <div>
         <Step>before</Step>
         <Play count={2} class="chart">
@@ -1038,7 +1147,7 @@ describe("Play", () => {
 
   test("rejects a count that is not a positive integer", async () => {
     for (const count of [0, 1.5, -1]) {
-      const slide = createSlide(() => <Play count={count}>x</Play>);
+      const slide = new Hinote().slide(() => <Play count={count}>x</Play>);
       await expect(deckOf(slide).render()).rejects.toThrow(HinoteError);
     }
   });
@@ -1049,7 +1158,7 @@ describe("async rendering", () => {
     async function Count(props: { of: Promise<string[]> }) {
       return <p>{(await props.of).length} items</p>;
     }
-    const slide = createSlide(async () => {
+    const slide = new Hinote().slide(async () => {
       const title = await Promise.resolve("非同期");
       return (
         <div>
@@ -1069,7 +1178,7 @@ describe("async rendering", () => {
     async function Broken(): Promise<never> {
       throw new Error("no data");
     }
-    const slide = createSlide(() => <Broken />);
+    const slide = new Hinote().slide(() => <Broken />);
     await expect(deckOf(slide).render()).rejects.toThrow("no data");
   });
 });
@@ -1078,7 +1187,7 @@ describe("Script", () => {
   test("marks a file for the CLI to bundle, or loads a URL as is", async () => {
     const file = new URL("file:///deck/chart.client.tsx");
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <div>
           <Script src={file} />
           <Script src="/js/built.js" />
@@ -1096,7 +1205,7 @@ describe("Script", () => {
   // The browser would request the source as it is and fail.
   test("rejects a string src that names a source file, and says to pass a URL", async () => {
     for (const src of ["./widget.client.tsx", "./w.ts", "./w.jsx"]) {
-      const slide = createSlide(() => <Script src={src} />);
+      const slide = new Hinote().slide(() => <Script src={src} />);
       await expect(deckOf(slide).render()).rejects.toMatchObject({
         code: "script-src",
         hint: expect.stringContaining("import.meta.url"),
@@ -1108,7 +1217,7 @@ describe("Script", () => {
   // runs is refused instead, with how to pass a built one.
   test("a deck served on its own refuses a page whose <Script> file was never bundled", async () => {
     const deck = deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <Script src={new URL("file:///deck/poll.client.tsx")} />
       )),
     );
@@ -1124,7 +1233,9 @@ describe("Script", () => {
       hint: expect.stringContaining('<Script src="'),
     });
 
-    const built = deckOf(createSlide(() => <Script src="/js/poll.js" />));
+    const built = deckOf(
+      new Hinote().slide(() => <Script src="/js/poll.js" />),
+    );
     expect((await built.request("/")).status).toBe(200);
   });
 
@@ -1132,7 +1243,9 @@ describe("Script", () => {
     const packaged =
       '<script type="module" data-hinote-script="pkg">window.n=(window.n||0)+1</script>';
     const slide = () =>
-      createSlide(() => <div dangerouslySetInnerHTML={{ __html: packaged }} />);
+      new Hinote().slide(() => (
+        <div dangerouslySetInnerHTML={{ __html: packaged }} />
+      ));
     const html = await deckOf(slide(), slide()).render();
     expect(html.split(packaged)).toHaveLength(2);
     expect(html.endsWith(`${packaged}</body></html>`)).toBe(true);
@@ -1140,7 +1253,7 @@ describe("Script", () => {
 
   test("rejects a URL that is not a file and an empty src", async () => {
     for (const src of [new URL("https://example.com/x.js"), ""]) {
-      const slide = createSlide(() => <Script src={src} />);
+      const slide = new Hinote().slide(() => <Script src={src} />);
       await expect(deckOf(slide).render()).rejects.toThrow(HinoteError);
     }
   });
@@ -1148,7 +1261,7 @@ describe("Script", () => {
 
 describe("layout", () => {
   test("Column, Row, and Center expose gap, align, and justify as CSS variables", async () => {
-    const slide = createSlide(() => (
+    const slide = new Hinote().slide(() => (
       <Column gap={2} align="center" justify="space-between">
         <Row gap="1rem" align="end">
           <p>左</p>
@@ -1186,13 +1299,13 @@ describe("layout", () => {
   });
 
   test("rejects a layout value that would break out of the style attribute", async () => {
-    const slide = createSlide(() => <Row align={"center}" as never} />);
+    const slide = new Hinote().slide(() => <Row align={"center}" as never} />);
     await expect(deckOf(slide).render()).rejects.toThrow(HinoteError);
   });
 
   // CSS drops a length without a unit, so the items would touch.
   test("rejects a gap string without a unit, and says how to write it", async () => {
-    const slide = createSlide(() => <Column gap={"2" as never} />);
+    const slide = new Hinote().slide(() => <Column gap={"2" as never} />);
     await expect(deckOf(slide).render()).rejects.toMatchObject({
       code: "gap",
       hint: expect.stringContaining("gap={2}"),
@@ -1200,7 +1313,7 @@ describe("layout", () => {
   });
 
   test("Grid and Card expose columns, gap, span, and one cell per child", async () => {
-    const slide = createSlide(() => (
+    const slide = new Hinote().slide(() => (
       <Grid columns={3} gap={2}>
         <Card span={2}>
           <h3>Title</h3>
@@ -1228,7 +1341,7 @@ describe("layout", () => {
 
   test("a Card footer is one more row, and Grid spans the most rows any Card takes", async () => {
     const html = await deckOf(
-      createSlide(() => (
+      new Hinote().slide(() => (
         <Grid>
           <Card footer={<small>Source A</small>}>
             <h3>A</h3>
@@ -1261,7 +1374,7 @@ describe("layout", () => {
   test("Flow puts an arrow between each pair of boxes and emphasizes one", async () => {
     const flow = async (count: number, emphasis?: number) => {
       const html = await deckOf(
-        createSlide(() => (
+        new Hinote().slide(() => (
           <Flow emphasis={emphasis} gap={4}>
             {["one", "two", "three"].slice(0, count).map((word) => (
               <p>{word}</p>
@@ -1299,7 +1412,7 @@ describe("layout", () => {
   test("Table turns widths into columns and marks emphasized body rows", async () => {
     const table = (props: { widths?: number[]; emphasis?: number[] }) =>
       deckOf(
-        createSlide(() => (
+        new Hinote().slide(() => (
           <Table {...props}>
             <thead>
               <tr>
@@ -1346,21 +1459,25 @@ describe("layout", () => {
 
   test("rejects a non-positive Grid columns or Card span", async () => {
     await expect(
-      deckOf(createSlide(() => <Grid columns={0} />)).render(),
+      deckOf(new Hinote().slide(() => <Grid columns={0} />)).render(),
     ).rejects.toThrow(HinoteError);
     await expect(
-      deckOf(createSlide(() => <Card span={0} />)).render(),
+      deckOf(new Hinote().slide(() => <Card span={0} />)).render(),
     ).rejects.toThrow(HinoteError);
   });
 });
 
 describe("theme and output", () => {
   test("a named preset replaces the default palette, and ink is that default", async () => {
-    const slide = createSlide(() => <p>x</p>);
-    const bare = await createSlide([slide]).render();
-    const ink = await createSlide({ theme: themes.ink }, [slide]).render();
-    const paper = await createSlide({ theme: themes.paper }, [slide]).render();
-    const slate = await createSlide({ theme: themes.slate }, [slide]).render();
+    const slide = new Hinote().slide(() => <p>x</p>);
+    const bare = await new Hinote().slide(slide).render();
+    const ink = await new Hinote({ theme: themes.ink }).slide(slide).render();
+    const paper = await new Hinote({ theme: themes.paper })
+      .slide(slide)
+      .render();
+    const slate = await new Hinote({ theme: themes.slate })
+      .slide(slide)
+      .render();
     const token = (html: string, name: string) =>
       new RegExp(`${name}:([^;}]+)`).exec(html)?.[1];
     expect(token(ink, "--hinote-color-bg")).toBe(
@@ -1383,9 +1500,9 @@ describe("theme and output", () => {
     expect(bare).toContain(":is(ul,ol)");
     expect(bare).toContain("var(--hinote-color-surface)");
     expect(bare).toContain("var(--hinote-color-border)");
-    const overridden = await createSlide({ theme: themes.paper }, [
-      createSlide({ theme: { colors: { bg: "#123456" } } }, () => <p>x</p>),
-    ]).render();
+    const overridden = await new Hinote({ theme: themes.paper })
+      .slide({ theme: { colors: { bg: "#123456" } } }, () => <p>x</p>)
+      .render();
     const paperBg = token(paper, "--hinote-color-bg");
     const section = overridden.split("<section")[1] ?? "";
     expect(paperBg).toBeTruthy();
@@ -1394,10 +1511,9 @@ describe("theme and output", () => {
   });
 
   test("inlines theme variables, per-slide overrides, css, and the runtime", async () => {
-    const deck = createSlide({ theme: { colors: { accent: "#111111" } } }, [
-      createSlide({ theme: { colors: { bg: "#abc123" } } }, () => <p>one</p>),
-      createSlide(() => <img src="./pic.png" alt="会場" />),
-    ]);
+    const deck = new Hinote({ theme: { colors: { accent: "#111111" } } })
+      .slide({ theme: { colors: { bg: "#abc123" } } }, () => <p>one</p>)
+      .slide(() => <img src="./pic.png" alt="会場" />);
     const html = await deck.render();
     expect(html).toContain("--hinote-color-accent:#111111");
     expect(html).toContain("--hinote-color-bg:#abc123");
@@ -1437,14 +1553,11 @@ describe("theme and output", () => {
   });
 
   test("tokens beyond the built-in names become CSS variables too", async () => {
-    const deck = createSlide(
-      { theme: { colors: { brand: "#ff5500" }, spacing: { gutter: "3rem" } } },
-      [
-        createSlide({ theme: { colors: { brand: "#00aa55" } } }, () => (
-          <p style="color:var(--hinote-color-brand)">x</p>
-        )),
-      ],
-    );
+    const deck = new Hinote({
+      theme: { colors: { brand: "#ff5500" }, spacing: { gutter: "3rem" } },
+    }).slide({ theme: { colors: { brand: "#00aa55" } } }, () => (
+      <p style="color:var(--hinote-color-brand)">x</p>
+    ));
     const html = await deck.render();
     expect(html).toContain("--hinote-color-brand:#ff5500");
     expect(html).toContain("--hinote-space-gutter:3rem");
@@ -1456,7 +1569,7 @@ describe("theme and output", () => {
 
   test("rejects theme groups and token names it cannot turn into variables", () => {
     const deckWith = (theme: unknown) => () =>
-      createSlide({ theme } as never, [textSlide("x")]);
+      new Hinote({ theme } as never).slide(textSlide("x"));
     expect(deckWith({ palette: { a: "red" } })).toThrow(HinoteError);
     expect(deckWith({ colors: { "my color": "red" } })).toThrow(HinoteError);
     expect(deckWith({ colors: { "1st": "red" } })).toThrow(HinoteError);
@@ -1466,18 +1579,20 @@ describe("theme and output", () => {
 
   test("rejects theme values that would break out of the style tag", () => {
     expect(() =>
-      createSlide({ theme: { colors: { bg: "red</style>" } } }, () => <p>x</p>),
+      new Hinote().slide({ theme: { colors: { bg: "red</style>" } } }, () => (
+        <p>x</p>
+      )),
     ).toThrow(HinoteError);
     expect(() =>
-      createSlide({ theme: { colors: { bg: "red}" } } }, () => <p>x</p>),
+      new Hinote().slide({ theme: { colors: { bg: "red}" } } }, () => <p>x</p>),
     ).toThrow(HinoteError);
-    expect(() =>
-      createSlide({ theme: { colors: { bg: "red</style>" } } }, []),
+    expect(
+      () => new Hinote({ theme: { colors: { bg: "red</style>" } } }),
     ).toThrow(HinoteError);
   });
 
   test("a synchronous thrown slide does not produce html", async () => {
-    const slide = createSlide(() => {
+    const slide = new Hinote().slide(() => {
       throw new Error("boom");
     });
     await expect(deckOf(slide).render()).rejects.toThrow("boom");
@@ -1486,10 +1601,9 @@ describe("theme and output", () => {
 
 describe("deck as a Hono app", () => {
   test("keeps the presenter view, sync, and pointer off unless the deck turns them on", async () => {
-    const deck = createSlide([
-      createSlide({ notes: "secret notes" }, () => <p>one</p>),
-      textSlide("two"),
-    ]);
+    const deck = new Hinote()
+      .slide({ notes: "secret notes" }, () => <p>one</p>)
+      .slide(textSlide("two"));
     expect((await deck.request("/")).status).toBe(200);
     for (const path of ["/presenter", "/presenter/2", "/_hinote/events"])
       expect((await deck.request(path)).status).toBe(404);
@@ -1562,7 +1676,9 @@ describe("deck as a Hono app", () => {
   test("pages share one stylesheet and runtime, and a slide's own CSS comes with its page", async () => {
     const deck = presenterDeckOf(
       textSlide("one"),
-      createSlide({ css: ".mine{color:red}" }, () => <p class="mine">two</p>),
+      new Hinote().slide({ css: ".mine{color:red}" }, () => (
+        <p class="mine">two</p>
+      )),
     );
     const first = await (await deck.request("/")).text();
     const second = await (await deck.request("/2")).text();
@@ -1599,7 +1715,7 @@ describe("deck as a Hono app", () => {
 
   test("relative URLs in slides resolve against the deck root on every page", async () => {
     const deck = presenterDeckOf(
-      createSlide(() => <img src="./pic.png" alt="" />),
+      new Hinote().slide(() => <img src="./pic.png" alt="" />),
       textSlide("two"),
     );
     const baseOf = async (
@@ -1642,7 +1758,7 @@ describe("deck as a Hono app", () => {
   test("a render error answers 500 and the next request renders again", async () => {
     let fail = true;
     const deck = deckOf(
-      createSlide(() => {
+      new Hinote().slide(() => {
         if (fail) throw new Error("boom");
         return <p>recovered</p>;
       }),

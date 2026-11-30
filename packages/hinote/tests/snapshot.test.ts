@@ -39,11 +39,10 @@ async function run(
   return { stdout, stderr, code };
 }
 
-const deck = `import { createSlide } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => <p>one</p>),
-  createSlide(() => <p>two</p>),
-]);
+const deck = `import { Hinote } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(() => <p>one</p>)
+.slide(() => <p>two</p>);
 `;
 
 test("--slides that are not slide numbers, or not in the deck, are usage errors", async () => {
@@ -139,9 +138,9 @@ test.skipIf(!browser)(
     try {
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide, Step } from ${JSON.stringify(api)}
-export default createSlide({ document: { pageNumber: true } }, [
-  createSlide(() => (
+        `import { Hinote, Step } from ${JSON.stringify(api)}
+export default new Hinote({ document: { pageNumber: true } })
+.slide(() => (
     <div
       style={{
         position: "absolute",
@@ -153,8 +152,8 @@ export default createSlide({ document: { pageNumber: true } }, [
     >
       past the edge
     </div>
-  )),
-  createSlide(() => (
+  ))
+.slide(() => (
     <div
       style={{
         width: "200px",
@@ -165,13 +164,13 @@ export default createSlide({ document: { pageNumber: true } }, [
     >
       this line is deliberately longer than the two-hundred-pixel box
     </div>
-  )),
-  createSlide(() => (
+  ))
+.slide(() => (
     <p style={{ position: "absolute", left: "8px", top: "8px", margin: 0 }}>
       in the margin
     </p>
-  )),
-  createSlide(() => (
+  ))
+.slide(() => (
     <div
       data-hinote-bleed
       style={{
@@ -184,13 +183,13 @@ export default createSlide({ document: { pageNumber: true } }, [
     >
       intentional bleed
     </div>
-  )),
-  createSlide({ theme: { spacing: { safe: "96px" } } }, () => (
+  ))
+.slide({ theme: { spacing: { safe: "96px" } } }, () => (
     <p style={{ position: "absolute", left: "50px", top: "50px", margin: 0 }}>
       inside default padding, outside wide safe
     </p>
-  )),
-  createSlide(() => (
+  ))
+.slide(() => (
     <div>
       <Step>
         <div
@@ -205,8 +204,7 @@ export default createSlide({ document: { pageNumber: true } }, [
         </div>
       </Step>
     </div>
-  )),
-]);
+  ));
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
@@ -281,15 +279,14 @@ test.skipIf(!browser)(
     const dir = await tempDir();
     try {
       const edge = (label: string) =>
-        `createSlide(() => <p style={{ position: "absolute", left: "1900px", margin: 0 }}>${label}</p>)`;
+        `new Hinote().slide(() => <p style={{ position: "absolute", left: "1900px", margin: 0 }}>${label}</p>)`;
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide } from ${JSON.stringify(api)}
-export default createSlide([
-  ${edge("one")},
-  createSlide(() => <p>two</p>),
-  ${edge("three")},
-]);
+        `import { Hinote } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(${edge("one")})
+.slide(() => <p>two</p>)
+.slide(${edge("three")});
 `,
       );
       const shot = await run(
@@ -319,21 +316,20 @@ test.skipIf(!browser)(
     try {
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => <h1>Short title</h1>),
-  createSlide(() => (
+        `import { Hinote } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(() => <h1>Short title</h1>)
+.slide(() => (
     <h1 style={{ width: "600px" }}>
       A title far too long for the six hundred pixels it is given
     </h1>
-  )),
-  createSlide({ title: "Option only" }, () => (
+  ))
+.slide({ title: "Option only" }, () => (
     <div>
       <h2>Fits</h2>
       <h3 style={{ width: "200px" }}>A later heading that wraps is not the title</h3>
     </div>
-  )),
-]);
+  ));
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
@@ -368,19 +364,18 @@ test.skipIf(!browser)(
       // any machine; Japanese glyph widths depend on the fonts installed.
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide } from ${JSON.stringify(api)}
+        `import { Hinote } from ${JSON.stringify(api)}
 const box = { width: "5ch", fontFamily: "monospace", wordBreak: "break-all" } as const;
-export default createSlide([
-  createSlide(() => <p style={box}>abcdef</p>),
-  createSlide(() => (
+export default new Hinote()
+.slide(() => <p style={box}>abcdef</p>)
+.slide(() => (
     <div>
       <p style={box}>abcdefg</p>
       <p style={{ width: "6em" }}>wonderful day to go</p>
       <p>A</p>
       <pre style={{ ...box, whiteSpace: "pre-wrap" }}>abcdef</pre>
     </div>
-  )),
-]);
+  ));
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
@@ -412,14 +407,13 @@ test.skipIf(!browser)(
     try {
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => (
+        `import { Hinote } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(() => (
     <p style={{ position: "absolute", left: "4px", top: "4px", margin: 0 }}>
       margin only
     </p>
-  )),
-]);
+  ));
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
@@ -447,16 +441,16 @@ test.skipIf(!browser)(
     try {
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { Card, Flow, Grid, createSlide } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => (
+        `import { Card, Flow, Grid, Hinote } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(() => (
     <Flow emphasis={3}>
       <p>Can a general model do it?</p>
       <p>Its internals are hard to read</p>
       <p>Make it answer on the board</p>
     </Flow>
-  )),
-  createSlide(() => (
+  ))
+.slide(() => (
     <Grid columns={2} gap={3}>
       <Card>
         <h3>Short</h3>
@@ -467,8 +461,7 @@ export default createSlide([
         <p>Finding B</p>
       </Card>
     </Grid>
-  )),
-]);
+  ));
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
@@ -566,9 +559,9 @@ test.skipIf(!browser)(
     try {
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide, Step } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => (
+        `import { Hinote, Step } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(() => (
     <div>
       <p>always visible</p>
       <Step>
@@ -583,9 +576,8 @@ export default createSlide([
         </div>
       </Step>
     </div>
-  )),
-  createSlide(() => <p>no steps here</p>),
-]);
+  ))
+.slide(() => <p>no steps here</p>);
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
@@ -622,16 +614,15 @@ slide.append(marker, edge);
       );
       await writeFile(
         join(dir, "deck.tsx"),
-        `import { createSlide, Script } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => (
+        `import { Hinote, Script } from ${JSON.stringify(api)}
+export default new Hinote()
+.slide(() => (
     <div>
       <p>filled in by a script</p>
       <Script src={new URL("./insert.client.ts", import.meta.url)} />
     </div>
-  )),
-  createSlide(() => <p>no script here</p>),
-]);
+  ))
+.slide(() => <p>no script here</p>);
 `,
       );
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);

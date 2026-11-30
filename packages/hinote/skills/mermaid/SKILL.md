@@ -14,21 +14,18 @@ bun add @hinote/mermaid
 ```
 
 ```tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Mermaid } from "@hinote/mermaid";
 
-export default createSlide([
-  createSlide(() => (
+export default new Hinote()
+  .slide(
     <Mermaid>{`
       sequenceDiagram
         Browser->>Deck: GET /3
         Deck-->>Browser: slide 3
-    `}</Mermaid>
-  )),
-  createSlide(() => (
-    <Mermaid code={"graph LR\n  write --> present --> share"} />
-  )),
-]);
+    `}</Mermaid>,
+  )
+  .slide(<Mermaid code={"graph LR\n  write --> present --> share"} />);
 ```
 
 - The source is `code` or text children. Write children as a template literal, so Mermaid's braces stay out of JSX. The indentation the surrounding JSX adds is removed. Put each statement on its own line: `graph LR; a --> b` on one line is refused.

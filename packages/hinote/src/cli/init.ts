@@ -6,17 +6,25 @@ import { HinoteError } from "../errors.ts";
 import { isPlainObject } from "@hinote/core/internal";
 import { isBun } from "../build/runtime.ts";
 
-const DECK = `import { Card, Center, Column, Grid, Step, createSlide } from "hinote";
+const DECK = `import { Card, Center, Column, Grid, Hinote, Step } from "hinote";
 import style from "./style.css" with { type: "text" };
 
-const title = createSlide({ title: "My talk", notes: "What to say first" }, () => (
+const app = new Hinote({
+  document: { aspect: "16:9" },
+  transition: "fade",
+  css: style,
+});
+
+app.slide(
+  { title: "My talk", notes: "What to say first" },
   <Center>
     <h1>My talk</h1>
     <p>Press → to go on</p>
-  </Center>
-));
+  </Center>,
+);
 
-const points = createSlide({ title: "Points" }, () => (
+app.slide(
+  { title: "Points" },
   <Column gap={3}>
     <h2>Three points</h2>
     <ul>
@@ -24,23 +32,21 @@ const points = createSlide({ title: "Points" }, () => (
       <Step as="li">Two</Step>
       <Step as="li">Three</Step>
     </ul>
-  </Column>
-));
+  </Column>,
+);
 
-const compare = createSlide({ title: "Compare" }, () => (
+app.slide(
+  { title: "Compare" },
   <Column gap={3}>
     <h2>Two sides</h2>
     <Grid columns={2} gap={2}>
       <Card>Before</Card>
       <Card>After</Card>
     </Grid>
-  </Column>
-));
-
-export default createSlide(
-  { document: { aspect: "16:9" }, transition: "fade", css: style },
-  [title, points, compare],
+  </Column>,
 );
+
+export default app;
 `;
 
 const STYLE = `/* CSS for every slide. Selectors match inside a slide; & is the slide itself. */

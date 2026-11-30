@@ -1,5 +1,5 @@
-// A slide and its options. Decks are built from slides in create.ts, which
-// keeps this module free of deck.ts, since a deck renders slides.
+// A slide and its options. A Hinote registers slides in deck.ts; this module
+// stays free of deck.ts, since a deck renders slides.
 import type { SlideContext, Theme } from "@hinote/types";
 import type { Child } from "hono/jsx";
 import {
@@ -11,7 +11,6 @@ import {
 import { SLIDE_ID } from "../components/link.tsx";
 import { HinoteError } from "../errors.ts";
 import { didYouMean } from "../suggest.ts";
-import { isPlainObject } from "../guards.ts";
 import { parseTransition, type Transition } from "./transition.ts";
 import { cssValue, parseTheme } from "./theme.ts";
 
@@ -59,17 +58,8 @@ const OPTION_KEYS = new Set([
   "pageNumber",
 ]);
 
-export function isSlide(value: unknown): value is Slide {
-  return (
-    isPlainObject(value) &&
-    value.kind === "slide" &&
-    typeof value.render === "function"
-  );
-}
-
-export function isRender(value: unknown): value is SlideRender {
-  return typeof value === "function";
-}
+// Options a Hinote takes for all its slides and a slide does not.
+const DECK_KEYS = new Set(["section", "document"]);
 
 export function parseSlideOptions(
   value: Record<string, unknown>,
@@ -77,7 +67,9 @@ export function parseSlideOptions(
   for (const key of Object.keys(value)) {
     if (!OPTION_KEYS.has(key))
       throw new HinoteError(`Unknown slide option "${key}".`, {
-        hint: didYouMean(key, [...OPTION_KEYS]),
+        hint: DECK_KEYS.has(key)
+          ? `"${key}" belongs to the Hinote around the slide: new Hinote({ ${key} }).`
+          : didYouMean(key, [...OPTION_KEYS]),
       });
   }
   const options: Slide["options"] = {};

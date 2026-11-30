@@ -1,4 +1,4 @@
-import { Card, Grid, Step, createSlide } from "hinote";
+import { Card, Grid, Step, Hinote } from "hinote";
 import { Chart, areas, bars, dots, lines } from "@hinote/chart";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -33,7 +33,10 @@ const series = {
   yLabel: "Visits",
 } as const;
 
-const steps = createSlide(
+const charts = new Hinote({ section: entry.name });
+charts.slide(door(entry));
+
+charts.slide(
   {
     title: "A chart moves to its next data at each step",
     transition: "slide",
@@ -85,7 +88,7 @@ const marks = [
   ],
 ] as const;
 
-const split = createSlide(
+charts.slide(
   {
     title: "Before and after share one chart, in two colors",
     transition: "slide",
@@ -127,8 +130,4 @@ const split = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [
-  door(entry),
-  steps,
-  split,
-]);
+export default charts;

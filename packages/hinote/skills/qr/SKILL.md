@@ -14,18 +14,16 @@ bun add @hinote/qr
 ```
 
 ```tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Qr } from "@hinote/qr";
 
-export default createSlide([
-  createSlide(() => (
-    <>
-      <h2>The slides</h2>
-      <Qr value="https://example.com/talk" />
-      <p>example.com/talk</p>
-    </>
-  )),
-]);
+export default new Hinote().slide(
+  <>
+    <h2>The slides</h2>
+    <Qr value="https://example.com/talk" />
+    <p>example.com/talk</p>
+  </>,
+);
 ```
 
 - `value` is what the code holds, usually a URL. Text that is not ASCII is encoded as UTF-8. Write the URL beside the code too, for anyone who cannot scan it.

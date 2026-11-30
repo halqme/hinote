@@ -5,9 +5,9 @@
 export { Hinote } from "./deck/deck.ts";
 export type {
   Aspect,
-  Hinote as Deck,
   DeckOptions,
   DocumentOptions,
+  SlideBody,
 } from "./deck/deck.ts";
 export type { CssInput, CssSource } from "./deck/css.ts";
 export { Card, Center, Column, Flow, Grid, Row } from "./components/layout.tsx";
@@ -30,8 +30,6 @@ export { Link } from "./components/link.tsx";
 export type { LinkProps } from "./components/link.tsx";
 export { Table } from "./components/table.tsx";
 export type { TableProps } from "./components/table.tsx";
-export { createSlide } from "./deck/create.ts";
-export type { SlideInput } from "./deck/create.ts";
 export type { ContentsEntry, SlideContext, Theme } from "@hinote/types";
 export type { Slide, SlideOptions, SlideRender } from "./deck/slide.ts";
 export { Script } from "./components/script.tsx";

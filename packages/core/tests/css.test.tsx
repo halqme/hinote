@@ -5,23 +5,23 @@ import { pathToFileURL } from "node:url";
 import { expect, test } from "bun:test";
 import { scopeCss } from "../src/deck/css.ts";
 import { HinoteError } from "../src/errors.ts";
-import { createSlide } from "../src/index.ts";
+import { Hinote } from "../src/index.ts";
 
 const slide = (text: string, options = {}) =>
-  createSlide(options, () => <p>{text}</p>);
+  new Hinote().slide(options, () => <p>{text}</p>);
 
 // The layer order the page declares, weakest first.
 const layerOrder = (html: string) =>
   /@layer ([\w-]+(?:,[\w-]+)*);/.exec(html)?.[1]?.split(",");
 
 test("deck, nested deck, and slide CSS land in layers from weakest to strongest", async () => {
-  const deck = createSlide({ css: "h2{color:red}" }, [
-    slide("a"),
-    createSlide({ css: "h2{color:green}" }, [
-      slide("b"),
-      slide("c", { css: "h2{color:blue}" }),
-    ]),
-  ]);
+  const deck = new Hinote({ css: "h2{color:red}" })
+    .slide(slide("a"))
+    .slide(
+      new Hinote({ css: "h2{color:green}" })
+        .slide(slide("b"))
+        .slide(slide("c", { css: "h2{color:blue}" })),
+    );
   const html = await deck.render();
   expect(layerOrder(html)).toEqual([
     "hinote",
@@ -47,16 +47,16 @@ test("reads CSS files when the deck renders", async () => {
   try {
     const file = join(dir, "deck.css");
     await writeFile(file, "h1 { color: teal; }");
-    const deck = createSlide({ css: [pathToFileURL(file), "p{margin:1em}"] }, [
-      slide("x"),
-    ]);
+    const deck = new Hinote({
+      css: [pathToFileURL(file), "p{margin:1em}"],
+    }).slide(slide("x"));
     const html = await deck.render();
     expect(html).toContain("h1 { color: teal; }");
     expect(html).toContain("p{margin:1em}");
 
-    const missing = createSlide({ css: pathToFileURL(join(dir, "nope.css")) }, [
-      slide("x"),
-    ]);
+    const missing = new Hinote({
+      css: pathToFileURL(join(dir, "nope.css")),
+    }).slide(slide("x"));
     await expect(missing.render()).rejects.toThrow(HinoteError);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -91,7 +91,7 @@ test("rejects CSS it cannot place safely", () => {
     "/* open",
   ])
     expect(() => scopeCss(css, ".s", "css")).toThrow(HinoteError);
-  expect(() => createSlide({ css: 1 } as never, [slide("x")])).toThrow(
+  expect(() => new Hinote({ css: 1 } as never).slide(slide("x"))).toThrow(
     HinoteError,
   );
 });

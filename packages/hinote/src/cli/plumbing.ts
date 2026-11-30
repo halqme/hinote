@@ -12,6 +12,7 @@ import {
   type ContrastWarning,
 } from "./contrast.ts";
 import {
+  type DocumentOptions,
   type Hinote,
   defaultTheme,
   mergeTheme,
@@ -83,7 +84,7 @@ export type SlideInfo = {
   number: number;
   // What <Link to> names it by.
   id?: string;
-  // The section of each nested deck around it, outermost first.
+  // The section of each nested Hinote around it, outermost first.
   sections?: string[];
   title?: string;
   notes?: string;
@@ -166,7 +167,9 @@ function renderHint(message: string): string | undefined {
 }
 
 // Renders each slide by itself and reads back what a person would see.
-export async function describeSlides(deck: Hinote): Promise<SlideInfo[]> {
+export async function describeSlides(
+  deck: Hinote<DocumentOptions>,
+): Promise<SlideInfo[]> {
   const rendered = await deck.renderEach();
   return deck.slides.map((slide, index) => {
     const result = rendered[index] ?? { error: "not rendered" };
@@ -335,7 +338,7 @@ export const inspect: Command = {
       presenter: deck.presenter,
       slides,
     };
-    // Slides indent under the sections of their nested decks, each named
+    // Slides indent under the sections of their nested Hinotes, each named
     // where it starts, so the outline of the talk shows and a slide back at
     // the top level is back at the margin.
     const lines = [`${file}: ${slides.length} slides, ${data.aspect}`];
@@ -375,9 +378,11 @@ type Problem = {
   hint?: string;
 };
 
-// Effective colors after default → deck → slide (nested decks already merged
+// Effective colors after default → deck → slide (nested Hinotes already merged
 // into each slide's theme). Group identical failures across slides.
-function themeContrastWarnings(deck: Hinote): ContrastWarning[] {
+function themeContrastWarnings(
+  deck: Hinote<DocumentOptions>,
+): ContrastWarning[] {
   const base = mergeTheme(defaultTheme, deck.config.theme);
   const groups = new Map<string, ContrastWarning>();
   for (let i = 0; i < deck.slides.length; i++) {
@@ -402,12 +407,12 @@ export const check: Command = {
   description: `Loads the deck, renders each slide by itself, looks for the files the slides refer to, bundles every <Script>, and reads the source for mistakes a render cannot see. Each problem names its slides when it can, and has a code and a hint:
 
   deck-not-found, deck-load, deck-export   The deck file could not be loaded
-  slide-shape                              createSlide got something other than a render function or slides
+  slide-shape                              .slide() got something other than a JSX element, a function, or a Hinote
   render                                   A slide threw while rendering
   script-src                               <Script src> is a source file as a string
   missing-file                             A slide loads a file that is not there
   script                                   A <Script> file did not bundle
-  flattened-deck                           A deck was mapped or flattened into slides
+  flattened-deck                           A nested Hinote was flattened into its slides
   browser-global                           hinote was used outside a *.client.tsx file
   server-handler                           An on* handler on a slide, where it never runs
   server-hook                              A state or effect hook in a slide file

@@ -27,7 +27,7 @@ async function tempDir() {
 }
 
 function deckSource(body: string): string {
-  return `import { createSlide } from ${JSON.stringify(api)}\n${body}\n`;
+  return `import { Hinote } from ${JSON.stringify(api)}\n${body}\n`;
 }
 
 async function run(
@@ -68,12 +68,12 @@ test("loads a changed deck again instead of the cached module", async () => {
     const file = join(dir, "deck.tsx");
     await writeFile(
       file,
-      deckSource(`export default createSlide([createSlide(() => <p>one</p>)])`),
+      deckSource(`export default new Hinote().slide(() => <p>one</p>)`),
     );
     const first = await (await loadDeckFile(file)).render();
     await writeFile(
       file,
-      deckSource(`export default createSlide([createSlide(() => <p>two</p>)])`),
+      deckSource(`export default new Hinote().slide(() => <p>two</p>)`),
     );
     const second = await (await loadDeckFile(file)).render();
     expect(first).toContain("one");
@@ -104,7 +104,7 @@ export const word = readFileSync(new URL("./word.txt", import.meta.url), "utf8")
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(
-        `import { word } from "near-file";\nexport default createSlide([createSlide(() => <p>{word}</p>)])`,
+        `import { word } from "near-file";\nexport default new Hinote().slide(() => <p>{word}</p>)`,
       ),
     );
     const html = await (await loadDeckFile(join(dir, "deck.tsx"))).render();
@@ -127,12 +127,12 @@ async function Title() {
   const data = await Bun.file(new URL("../data/talk.json", import.meta.url)).json();
   return <h1>{data.title}</h1>;
 }
-export default createSlide(() => <div><Title /><p>{import.meta.dir}</p></div>)`),
+export default new Hinote().slide(() => <div><Title /><p>{import.meta.dir}</p></div>)`),
     );
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(
-        `import data from "./slides/data.tsx"\nexport default createSlide([data])`,
+        `import data from "./slides/data.tsx"\nexport default new Hinote().slide(data)`,
       ),
     );
     const html = await (await loadDeckFile(join(dir, "deck.tsx"))).render();
@@ -154,7 +154,7 @@ test("CSS imported as text reaches the page, under hinote and in a server of you
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import style from "./style.css" with { type: "text" }
-export default createSlide({ css: style }, [createSlide(() => <div><h1>x</h1><img src="./logo.svg" /></div>)])`),
+export default new Hinote({ css: style }).slide(() => <div><h1>x</h1><img src="./logo.svg" /></div>)`),
     );
     const html = await (await loadDeckFile(join(dir, "deck.tsx"))).render();
     expect(html).toContain("h1 { color: teal; }");
@@ -211,8 +211,8 @@ Bun.serve({ fetch: app.fetch, port: ${port} });`,
 });
 
 test("CSS imported as an object says how to import it as text", async () => {
-  const { createSlide } = await import("../src/index.ts");
-  expect(() => createSlide({ css: {} as never }, [])).toThrow(
+  const { Hinote } = await import("../src/index.ts");
+  expect(() => new Hinote({ css: {} as never })).toThrow(
     'with { type: "text" }',
   );
 });
@@ -221,11 +221,8 @@ test("a default export that is not a deck is refused", async () => {
   const dir = await tempDir();
   try {
     const file = join(dir, "deck.tsx");
-    await writeFile(
-      file,
-      deckSource(`export default createSlide(() => <p>x</p>)`),
-    );
-    await expect(loadDeckFile(file)).rejects.toThrow("createSlide([...])");
+    await writeFile(file, deckSource(`export default <p>x</p>`));
+    await expect(loadDeckFile(file)).rejects.toThrow("must be a Hinote");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -237,7 +234,7 @@ test("build --single writes one html file and leaves nothing behind on failure",
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(
-        `export default createSlide({ theme: { colors: { accent: "#222222" } } }, [createSlide(() => <h1>Built</h1>)])`,
+        `export default new Hinote({ theme: { colors: { accent: "#222222" } } }).slide(() => <h1>Built</h1>)`,
       ),
     );
     const built = await run(
@@ -263,7 +260,7 @@ test("build --single writes one html file and leaves nothing behind on failure",
     await writeFile(
       join(dir, "bad.tsx"),
       deckSource(
-        `export default createSlide([createSlide(() => { throw new Error("boom") })])`,
+        `export default new Hinote().slide(() => { throw new Error("boom") })`,
       ),
     );
     const boom = await run(
@@ -295,9 +292,8 @@ test("build copies the files the page refers to, and only those", async () => {
     await writeFile(join(dir, "secret.txt"), "secret");
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide({ css: "& { background: url(bg.png); }" }, [
-  createSlide(() => <div><img src="./images/logo.svg" /><img src="../outside.png" /><a href="secret.txt#x">s</a></div>),
-])`),
+      deckSource(`export default new Hinote({ css: "& { background: url(bg.png); }" })
+.slide(() => <div><img src="./images/logo.svg" /><img src="../outside.png" /><a href="secret.txt#x">s</a></div>)`),
     );
     const built = await run(["build", "deck.tsx", "-o", "out"], dir);
     expect(built.code).toBe(0);
@@ -332,9 +328,8 @@ test("assets copies only the files the slides refer to", async () => {
     await writeFile(join(dir, "bg.png"), "png");
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide({ css: "& { background: url(bg.png); }" }, [
-  createSlide(() => <img src="./images/logo.svg" />),
-])`),
+      deckSource(`export default new Hinote({ css: "& { background: url(bg.png); }" })
+.slide(() => <img src="./images/logo.svg" />)`),
     );
     const done = await run(["assets", "deck.tsx", "-o", "public"], dir);
     expect(done.code).toBe(0);
@@ -356,10 +351,9 @@ test("build writes a page for each route, which a static host serves under any p
     await writeFile(join(dir, "logo.svg"), "<svg/>");
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide({ document: { presenter: true } }, [
-  createSlide(() => <img src="./logo.svg" />),
-  createSlide(() => <p>two</p>),
-])`),
+      deckSource(`export default new Hinote({ document: { presenter: true } })
+.slide(() => <img src="./logo.svg" />)
+.slide(() => <p>two</p>)`),
     );
     const done = await run(["build", "deck.tsx", "-o", "site", "--json"], dir);
     expect(done.code).toBe(0);
@@ -405,7 +399,7 @@ test("build writes a page for each route, which a static host serves under any p
     await writeFile(
       join(dir, "plain.tsx"),
       deckSource(
-        `export default createSlide([createSlide({ notes: "secret" }, () => <p>one</p>)])`,
+        `export default new Hinote().slide({ notes: "secret" }, () => <p>one</p>)`,
       ),
     );
     expect((await run(["build", "plain.tsx", "-o", "plain"], dir)).code).toBe(
@@ -438,7 +432,7 @@ test("a deck that does not bundle is reported with the bundler's reason", async 
       await writeFile(
         join(dir, "deck.tsx"),
         deckSource(`${source}
-export default createSlide([createSlide(() => <Nope />)])`),
+export default new Hinote().slide(() => <Nope />)`),
       );
       const checked = await run(["check", "deck.tsx", "--json"], dir);
       const problem = JSON.parse(checked.stdout).data.problems[0];
@@ -460,9 +454,8 @@ test("check says how to fix a relative URL without a base, JSX passed as a slide
         (await run(["check", "deck.tsx", "--json"], dir)).stdout,
       );
     };
-    const url = await check(`export default createSlide([
-  createSlide(() => <p>{new URL("./widget.client.tsx").href}</p>),
-])`);
+    const url = await check(`export default new Hinote()
+.slide(() => <p>{new URL("./widget.client.tsx").href}</p>)`);
     expect(url.data.problems[0]).toMatchObject({
       code: "render",
       slides: [1],
@@ -471,7 +464,7 @@ test("check says how to fix a relative URL without a base, JSX passed as a slide
 
     // Through the real bundler, which rewrites import.meta.url in hinote too.
     const script = await check(`import { Script } from ${JSON.stringify(api)}
-export default createSlide([createSlide(() => <Script src="./w.client.tsx" />)])`);
+export default new Hinote().slide(() => <Script src="./w.client.tsx" />)`);
     expect(script.data.problems[0]).toMatchObject({
       code: "script-src",
       hint: expect.stringContaining(
@@ -480,18 +473,17 @@ export default createSlide([createSlide(() => <Script src="./w.client.tsx" />)])
     });
 
     const shape = await check(
-      `export default createSlide([createSlide(<p>x</p> as never)])`,
+      `export default new Hinote().slide([<p>a</p>, <p>b</p>] as never)`,
     );
     expect(shape.data.problems[0]).toMatchObject({
       code: "slide-shape",
-      hint: expect.stringContaining("createSlide(() =>"),
+      hint: expect.stringContaining("app.slide(<>...</>)"),
     });
 
     const list = await check(`import { Step } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => <ul><Step>a</Step><Step as="li">b</Step></ul>),
-  createSlide(() => <ul><Step as="li">c</Step></ul>),
-])`);
+export default new Hinote()
+.slide(() => <ul><Step>a</Step><Step as="li">b</Step></ul>)
+.slide(() => <ul><Step as="li">c</Step></ul>)`);
     expect(list.ok).toBe(true);
     expect(list.data.warnings).toEqual([
       expect.objectContaining({ code: "step-in-list", slides: [1] }),
@@ -509,9 +501,8 @@ test("build --embed puts the files the slides load into the HTML, and copies non
     await writeFile(join(dir, "b.svg"), "<svg/>");
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide([
-  createSlide(() => <div style={'background: url("./b.svg")'}><img src="./a.png" srcset="./a.png 1x, ./b.svg 2x" /><img src="./gone.png" /></div>),
-])`),
+      deckSource(`export default new Hinote()
+.slide(() => <div style={'background: url("./b.svg")'}><img src="./a.png" srcset="./a.png 1x, ./b.svg 2x" /><img src="./gone.png" /></div>)`),
     );
     const built = await run(
       ["build", "--single", "--embed", "-o", "out/talk.html", "--json"],
@@ -544,10 +535,9 @@ test("check warns about files a slide loads from the network, and not about link
   try {
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide([
-  createSlide(() => <img src="https://example.com/a.png" />),
-  createSlide(() => <a href="https://example.com/">a link</a>),
-])`),
+      deckSource(`export default new Hinote()
+.slide(() => <img src="https://example.com/a.png" />)
+.slide(() => <a href="https://example.com/">a link</a>)`),
     );
     const checked = JSON.parse((await run(["check", "--json"], dir)).stdout);
     expect(checked.ok).toBe(true);
@@ -597,10 +587,9 @@ for (const el of document.querySelectorAll<HTMLElement>(".slot")) render(<b>{SIG
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
 const chart = new URL("./chart.client.tsx", import.meta.url)
-export default createSlide([
-  createSlide(() => <div class="slot"><Script src={chart} /></div>),
-  createSlide(() => <div class="slot"><Script src={chart} /></div>),
-])`),
+export default new Hinote()
+.slide(() => <div class="slot"><Script src={chart} /></div>)
+.slide(() => <div class="slot"><Script src={chart} /></div>)`),
     );
     const built = await run(
       ["build", "deck.tsx", "--single", "-o", "out/index.html"],
@@ -713,7 +702,7 @@ test("dev explains a port that is already in use", async () => {
   try {
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide([createSlide(() => <p>x</p>)])`),
+      deckSource(`export default new Hinote().slide(() => <p>x</p>)`),
     );
     const result = await run(
       ["dev", "deck.tsx", "--port", String(busy.port)],
@@ -760,7 +749,7 @@ test("dev on the network keeps the presenter off unless the deck turns it on", a
   };
   try {
     const off = await start(
-      `export default createSlide([createSlide(() => <p>lan</p>)])`,
+      `export default new Hinote().slide(() => <p>lan</p>)`,
     );
     expect(off.html).toContain("lan");
     expect(off.presenter).toBe(404);
@@ -768,7 +757,7 @@ test("dev on the network keeps the presenter off unless the deck turns it on", a
     expect(off.out).toContain("document: { presenter: true }");
 
     const on = await start(
-      `export default createSlide({ document: { presenter: true } }, [createSlide(() => <p>lan</p>)])`,
+      `export default new Hinote({ document: { presenter: true } }).slide(() => <p>lan</p>)`,
     );
     expect(on.presenter).toBe(200);
     expect(on.out).toContain("/presenter");
@@ -941,11 +930,10 @@ test("check names each broken slide and exits 1; a sound deck exits 0", async ()
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => <img src="./ok.png" />),
-  createSlide(() => { throw new Error("boom"); }),
-  createSlide(() => <img src="./gone.png" />),
-])`),
+export default new Hinote()
+.slide(() => <img src="./ok.png" />)
+.slide(() => { throw new Error("boom"); })
+.slide(() => <img src="./gone.png" />)`),
     );
     const broken = await run(["check", "--json"], dir);
     expect(broken.code).toBe(1);
@@ -959,9 +947,8 @@ export default createSlide([
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => <div><img src="./ok.png" /><Script src={new URL("./bad.client.tsx", import.meta.url)} /></div>),
-])`),
+export default new Hinote()
+.slide(() => <div><img src="./ok.png" /><Script src={new URL("./bad.client.tsx", import.meta.url)} /></div>)`),
     );
     const script = await run(["check", "--json"], dir);
     expect(script.code).toBe(1);
@@ -990,11 +977,10 @@ test("check warns on colors a component was given that are too close", async () 
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`const weak = JSON.stringify({ name: "<Qr>", fg: ["#999"], bg: "#fff", min: 4.5 })
-export default createSlide([
-  createSlide(() => <h1>fine</h1>),
-  createSlide(() => <svg data-hinote-contrast={weak} />),
-  createSlide(() => <svg data-hinote-contrast={weak} />),
-])`),
+export default new Hinote()
+.slide(() => <h1>fine</h1>)
+.slide(() => <svg data-hinote-contrast={weak} />)
+.slide(() => <svg data-hinote-contrast={weak} />)`),
     );
     const result = await run(["check", "--json"], dir);
     expect(result.code).toBe(0);
@@ -1016,9 +1002,8 @@ test("check warns on weak theme contrast and keeps exit 0", async () => {
   try {
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide([
-  createSlide(() => <h1>ink</h1>),
-])`),
+      deckSource(`export default new Hinote()
+.slide(() => <h1>ink</h1>)`),
     );
     const ink = await run(["check", "--json"], dir);
     expect(ink.code).toBe(0);
@@ -1030,15 +1015,14 @@ test("check warns on weak theme contrast and keeps exit 0", async () => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { themes } from ${JSON.stringify(api)}
-export default createSlide({
+export default new Hinote({
   theme: {
     ...themes.paper,
     colors: { ...themes.paper.colors, accent: "#b45309" },
   },
-}, [
-  createSlide(() => <h1>paper</h1>),
-  createSlide(() => <p>two</p>),
-])`),
+})
+.slide(() => <h1>paper</h1>)
+.slide(() => <p>two</p>)`),
     );
     const weak = await run(["check", "--json"], dir);
     expect(weak.code).toBe(0);
@@ -1060,7 +1044,7 @@ export default createSlide({
 
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide({
+      deckSource(`export default new Hinote({
   theme: {
     colors: {
       fg: "var(--fg)",
@@ -1070,7 +1054,8 @@ export default createSlide({
       surface: "rgb(255 255 255 / 0.5)",
     },
   },
-}, [createSlide(() => <h1>skip</h1>)])`),
+})
+.slide(() => <h1>skip</h1>)`),
     );
     const skip = await run(["check", "--json"], dir);
     expect(skip.code).toBe(0);
@@ -1090,14 +1075,12 @@ test("inspect shows each slide's sections and id, and indents the text by sectio
   try {
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default createSlide([
-  createSlide({ id: "open" }, () => <h1>Open</h1>),
-  createSlide({ section: "Method" }, [
-    createSlide(() => <h2>Measure</h2>),
-    createSlide({ section: "Details" }, [createSlide(() => <h2>Deep</h2>)]),
-  ]),
-  createSlide(() => <h2>Close</h2>),
-])`),
+      deckSource(`export default new Hinote()
+.slide({ id: "open" }, () => <h1>Open</h1>)
+.slide(new Hinote({ section: "Method" })
+.slide(() => <h2>Measure</h2>)
+.slide(new Hinote({ section: "Details" }).slide(() => <h2>Deep</h2>)))
+.slide(() => <h2>Close</h2>)`),
     );
     const { data } = JSON.parse((await run(["inspect", "--json"], dir)).stdout);
     expect(
@@ -1131,11 +1114,10 @@ test("inspect reports each slide's title, steps, notes, and files", async () => 
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Step } from ${JSON.stringify(api)}
-export default createSlide({ document: { aspect: "4:3" } }, [
-  createSlide({ title: "Opening", notes: "smile" }, () => <h1>ignored</h1>),
-  createSlide(() => <div><h2>Agenda <em>today</em></h2><Step>a</Step><Step>b</Step><Step at={1}>c</Step></div>),
-  createSlide(() => <img src="./pic.png" />),
-])`),
+export default new Hinote({ document: { aspect: "4:3" } })
+.slide({ title: "Opening", notes: "smile" }, () => <h1>ignored</h1>)
+.slide(() => <div><h2>Agenda <em>today</em></h2><Step>a</Step><Step>b</Step><Step at={1}>c</Step></div>)
+.slide(() => <img src="./pic.png" />)`),
     );
     // A directory stands for the deck.tsx in it.
     const inspected = await run(["inspect", ".", "--json"], dir);
@@ -1170,9 +1152,8 @@ test("build --single is render piped through inline, and refs lists what it copi
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
-export default createSlide([
-  createSlide(() => <div><img src="./logo.svg" /><img src="./gone.png" /><Script src={new URL("./w.client.tsx", import.meta.url)} /></div>),
-])`),
+export default new Hinote()
+.slide(() => <div><img src="./logo.svg" /><img src="./gone.png" /><Script src={new URL("./w.client.tsx", import.meta.url)} /></div>)`),
     );
     expect(
       (await run(["build", "--single", "-o", "dist/index.html"], dir)).code,
@@ -1303,7 +1284,7 @@ test(
     await writeFile(
       deck,
       deckSource(
-        `export default createSlide([createSlide({ title: "Live", notes: "台本" }, () => <h1>Live</h1>)])`,
+        `export default new Hinote().slide({ title: "Live", notes: "台本" }, () => <h1>Live</h1>)`,
       ),
     );
     await writeFile(join(root, "pic.txt"), "picture");
@@ -1344,9 +1325,7 @@ test(
       const reader = events.body!.getReader();
       await writeFile(
         deck,
-        deckSource(
-          `export default createSlide([createSlide(() => <h1>Edited</h1>)])`,
-        ),
+        deckSource(`export default new Hinote().slide(() => <h1>Edited</h1>)`),
       );
       let received = "";
       const decoder = new TextDecoder();
@@ -1362,7 +1341,7 @@ test(
       );
 
       // A deck that fails to load keeps the last one serving.
-      await writeFile(deck, deckSource(`export default createSlide(`));
+      await writeFile(deck, deckSource(`export default new Hinote(`));
       await Bun.sleep(500);
       expect(await (await fetch(`http://127.0.0.1:${port}/`)).text()).toContain(
         "Edited",

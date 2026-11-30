@@ -500,7 +500,9 @@ ${FRAME_CSS}`;
         if (to === undefined)
           throw new HinoteError(
             `Slide ${index + 1} links to "${target}", but no slide has that id.`,
-            { hint: `Give the slide createSlide({ id: "${target}" }, ...).` },
+            {
+              hint: `Give the slide an id: app.slide({ id: "${target}" }, ...).`,
+            },
           );
         return drawing === "static" ? slideHash(to) : slideHref(role, to);
       },

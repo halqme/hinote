@@ -1,7 +1,7 @@
 // Source checks for mistakes a render cannot see.
 // Only reports a pattern that is not also how a slide draws data: a `.map`
 // inside a render function stays silent, and so does a `.map` that calls
-// `createSlide` to build new slides from data.
+// `.slide()` or writes JSX to build new slides from data.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import {
@@ -28,7 +28,7 @@ const HOOK_HINT =
 const HOOKS = ["useState", "useReducer", "useEffect", "useLayoutEffect"];
 
 const FLAT_HINT =
-  "Pass a nested deck in the array as it is. createSlide flattens nested decks in order.";
+  "Register the nested Hinote as it is, app.slide(section). It adds its slides in order, with its section, theme, transition, and CSS.";
 const BROWSER_HINT =
   'hinote is a browser global. Use it in a *.client.tsx file that starts with /// <reference types="hinote/client" />, and put that file on the slide with <Script>. Do not import "hinote/client" from a slide: that types hinote for the whole program.';
 
@@ -55,8 +55,8 @@ function isCall(node: Node): boolean {
   return node.type === "CallExpression";
 }
 
-// The local names `createSlide` is imported as.
-function createSlideNames(program: Node): Set<string> {
+// The local names `Hinote` is imported as.
+function hinoteNames(program: Node): Set<string> {
   const names = new Set<string>();
   for (const statement of list(program, "body")) {
     if (statement.type !== "ImportDeclaration") continue;
@@ -65,7 +65,7 @@ function createSlideNames(program: Node): Set<string> {
       const imported = child(specifier, "imported");
       const name = identifier(imported) ?? text(imported, "value");
       const local = identifier(child(specifier, "local"));
-      if (name === "createSlide" && local) names.add(local);
+      if (name === "Hinote" && local) names.add(local);
     }
   }
   return names;
@@ -75,20 +75,37 @@ const FLAT = new Set(["map", "flat", "flatMap"]);
 
 type Flat = { name: string; line: number; at: number };
 
-function buildsSlide(node: Node, names: Set<string>): boolean {
+// `x.slide(...)`, the call that registers a slide.
+function isSlideCall(node: Node): boolean {
+  if (!isCall(node)) return false;
+  const callee = child(node, "callee");
+  return (
+    !!callee &&
+    isMember(callee) &&
+    !callee.computed &&
+    identifier(child(callee, "property")) === "slide"
+  );
+}
+
+// JSX or a `.slide()` call, not a name: `(slide) => slide.slides` reads
+// slides, it does not build one.
+function buildsSlide(node: Node): boolean {
   let found = false;
   walk(node, (inner) => {
     if (found) return false;
-    if (inner.type === "JSXElement" || inner.type === "JSXFragment")
+    if (
+      inner.type === "JSXElement" ||
+      inner.type === "JSXFragment" ||
+      isSlideCall(inner)
+    )
       found = true;
-    else if (names.has(identifier(inner) ?? "")) found = true;
     return !found;
   });
   return found;
 }
 
 // A `.map` / `.flat` / `.flatMap` whose callback does not build a new slide.
-function forbiddenFlat(call: Node, names: Set<string>): Flat | undefined {
+function forbiddenFlat(call: Node): Flat | undefined {
   const callee = child(call, "callee");
   if (!callee || !isMember(callee) || callee.computed) return undefined;
   const property = child(callee, "property");
@@ -96,7 +113,7 @@ function forbiddenFlat(call: Node, names: Set<string>): Flat | undefined {
   if (!property || !name || !FLAT.has(name)) return undefined;
   if (
     name !== "flat" &&
-    list(call, "arguments").some((arg) => buildsSlide(arg, names))
+    list(call, "arguments").some((arg) => buildsSlide(arg))
   )
     return undefined;
   return { name, line: property.line, at: property.start };
@@ -104,11 +121,11 @@ function forbiddenFlat(call: Node, names: Set<string>): Flat | undefined {
 
 // The flattening calls in `node`, leaving out function bodies, which run
 // later or not at all.
-function flatsIn(node: Node, names: Set<string>): Flat[] {
+function flatsIn(node: Node): Flat[] {
   const found: Flat[] = [];
   walk(node, (inner) => {
     if (FUNCTIONS.has(inner.type)) return false;
-    const flat = isCall(inner) ? forbiddenFlat(inner, names) : undefined;
+    const flat = isCall(inner) ? forbiddenFlat(inner) : undefined;
     if (flat) found.push(flat);
     return true;
   });
@@ -116,7 +133,7 @@ function flatsIn(node: Node, names: Set<string>): Flat[] {
 }
 
 // Top-level bindings whose value is built by flattening.
-function bindings(program: Node, names: Set<string>): Map<string, Flat> {
+function bindings(program: Node): Map<string, Flat> {
   const bound = new Map<string, Flat>();
   for (const statement of list(program, "body")) {
     const declaration =
@@ -128,7 +145,7 @@ function bindings(program: Node, names: Set<string>): Map<string, Flat> {
       const id = identifier(child(declarator, "id"));
       const init = child(declarator, "init");
       if (!id || !init) continue;
-      const flat = flatsIn(init, names)[0];
+      const flat = flatsIn(init)[0];
       if (flat) bound.set(id, flat);
     }
   }
@@ -207,21 +224,19 @@ function browserProblems(
 }
 
 function flattenProblems(program: Node, file: string): SourceProblem[] {
-  const names = createSlideNames(program);
-  if (names.size === 0) return [];
-  const bound = bindings(program, names);
+  if (hinoteNames(program).size === 0) return [];
+  const bound = bindings(program);
   const problems: SourceProblem[] = [];
   walk(program, (call) => {
-    if (!isCall(call) || !names.has(identifier(child(call, "callee")) ?? ""))
-      return true;
+    if (!isSlideCall(call)) return true;
     const args = list(call, "arguments");
     const slots = args.length >= 2 ? args.slice(1) : args;
     for (const arg of slots) {
       if (FUNCTIONS.has(arg.type) || arg.type === "ObjectExpression") continue;
-      for (const flat of flatsIn(arg, names))
+      for (const flat of flatsIn(arg))
         problems.push({
           code: "flattened-deck",
-          message: `${file}:${flat.line}: createSlide receives an array built with .${flat.name}().`,
+          message: `${file}:${flat.line}: .slide() receives an array built with .${flat.name}().`,
           hint: FLAT_HINT,
         });
       const reads: { name: string; flat: Flat; line: number; at: number }[] =
@@ -237,14 +252,18 @@ function flattenProblems(program: Node, file: string): SourceProblem[] {
       for (const read of bySource(reads))
         problems.push({
           code: "flattened-deck",
-          message: `${file}:${read.line}: createSlide receives "${read.name}", built with .${read.flat.name}().`,
+          message: `${file}:${read.line}: .slide() receives "${read.name}", built with .${read.flat.name}().`,
           hint: FLAT_HINT,
         });
     }
-    // A createSlide call inside is part of this deck, already read above.
-    return false;
+    // Chained and nested calls are visited too: `app.slide(a).slide(b)` has
+    // the call before it as its callee.
+    return true;
   });
-  return problems;
+  // A nested call's argument is inside the outer one's as well.
+  return [
+    ...new Map(problems.map((problem) => [problem.message, problem])).values(),
+  ];
 }
 
 function jsxName(node: Node | undefined): string {

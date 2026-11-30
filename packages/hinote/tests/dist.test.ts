@@ -41,12 +41,11 @@ describe.skipIf(!node)("the built package under Node", () => {
     );
     await writeFile(
       join(path, "deck.tsx"),
-      `import { Script, createSlide } from "hinote";
+      `import { Script, Hinote } from "hinote";
 import style from "./style.css" with { type: "text" };
-export default createSlide({ css: style }, [
-  createSlide(() => <div><h1>node</h1>
-    <Script src={new URL("./widget.client.tsx", import.meta.url)} /></div>),
-]);`,
+export default new Hinote({ css: style })
+.slide(() => <div><h1>node</h1>
+    <Script src={new URL("./widget.client.tsx", import.meta.url)} /></div>);`,
     );
     await writeFile(
       join(path, "widget.client.tsx"),

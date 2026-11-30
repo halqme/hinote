@@ -1,4 +1,4 @@
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { D2 } from "@hinote/d2";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -10,7 +10,10 @@ export const entry = {
 
 // D2 draws in its own theme, so the source styles every box and arrow in the
 // deck's ink and ultramarine.
-const picture = createSlide(
+const diagrams = new Hinote({ section: entry.name });
+diagrams.slide(door(entry));
+
+diagrams.slide(
   { title: "Diagrams are text, drawn on the server", transition: "slide" },
   (slide) => (
     <Page
@@ -71,4 +74,4 @@ const picture = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [door(entry), picture]);
+export default diagrams;

@@ -3,7 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type Hinote, isDeck, isPlainObject } from "@hinote/core/internal";
+import {
+  type DocumentOptions,
+  type Hinote,
+  isDeck,
+  isPlainObject,
+} from "@hinote/core/internal";
 import { HinoteError, isHinoteError } from "../errors.ts";
 import type { Plugin } from "rolldown";
 import { bundle } from "./runtime.ts";
@@ -85,7 +90,9 @@ export function deckPath(file = "deck.tsx"): string {
     : absolute;
 }
 
-export async function loadDeckFile(file: string): Promise<Hinote> {
+export async function loadDeckFile(
+  file: string,
+): Promise<Hinote<DocumentOptions>> {
   const absolute = deckPath(file);
   if (!existsSync(absolute))
     throw new HinoteError(`Could not load ${absolute}: file does not exist.`, {
@@ -109,10 +116,10 @@ export async function loadDeckFile(file: string): Promise<Hinote> {
     const deck = isPlainObject(loaded) ? loaded.default : undefined;
     if (!isDeck(deck))
       throw new HinoteError(
-        `Could not load ${absolute}: the default export must be createSlide([...]).`,
+        `Could not load ${absolute}: the default export must be a Hinote.`,
         {
           code: "deck-export",
-          hint: "End deck.tsx with: export default createSlide([...])",
+          hint: "Build the deck with const app = new Hinote() and end deck.tsx with: export default app",
         },
       );
     return deck;

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "bun:test";
-import { Card, Flow, Grid, Row, Table, createSlide } from "@hinote/core";
+import { Card, Flow, Grid, Row, Table, Hinote } from "@hinote/core";
 import { findBrowser, withBrowser } from "../src/snapshot/browser.ts";
 
 const browser = findBrowser();
@@ -13,22 +13,22 @@ const browser = findBrowser();
 test.skipIf(!browser)(
   "deck CSS overrides Row gap without !important",
   async () => {
-    const plain = await createSlide([
-      createSlide(() => (
+    const plain = await new Hinote()
+      .slide(() => (
         <Row gap="40px">
           <span>a</span>
           <span>b</span>
         </Row>
-      )),
-    ]).render();
-    const overridden = await createSlide({ css: ".hinote-row{gap:0}" }, [
-      createSlide(() => (
+      ))
+      .render();
+    const overridden = await new Hinote({ css: ".hinote-row{gap:0}" })
+      .slide(() => (
         <Row gap="40px">
           <span>a</span>
           <span>b</span>
         </Row>
-      )),
-    ]).render();
+      ))
+      .render();
 
     const dir = await mkdtemp(join(tmpdir(), "hinote-layout-"));
     try {
@@ -64,8 +64,8 @@ test.skipIf(!browser)(
 test.skipIf(!browser)(
   "Grid cards with uneven headings share height and body start",
   async () => {
-    const html = await createSlide([
-      createSlide(() => (
+    const html = await new Hinote()
+      .slide(() => (
         <Grid columns={2} gap={3}>
           <Card>
             <h3>Short</h3>
@@ -79,8 +79,8 @@ test.skipIf(!browser)(
             <p>Body B</p>
           </Card>
         </Grid>
-      )),
-    ]).render();
+      ))
+      .render();
 
     const dir = await mkdtemp(join(tmpdir(), "hinote-card-align-"));
     try {
@@ -127,8 +127,8 @@ test.skipIf(!browser)(
 test.skipIf(!browser)(
   "Card footers line up across columns whatever the body above them",
   async () => {
-    const html = await createSlide([
-      createSlide(() => (
+    const html = await new Hinote()
+      .slide(() => (
         <Grid columns={3} gap={3}>
           <Card footer={<small>Source: Bender et al.</small>}>
             <h3>Long</h3>
@@ -147,8 +147,8 @@ test.skipIf(!browser)(
             <p>Plain body.</p>
           </Card>
         </Grid>
-      )),
-    ]).render();
+      ))
+      .render();
     const dir = await mkdtemp(join(tmpdir(), "hinote-card-footer-"));
     try {
       const file = join(dir, "cards.html");
@@ -182,29 +182,28 @@ test.skipIf(!browser)(
 test.skipIf(!browser)(
   "deck CSS overrides Card surface without !important",
   async () => {
-    const plain = await createSlide([
-      createSlide(() => (
+    const plain = await new Hinote()
+      .slide(() => (
         <Grid>
           <Card>
             <h3>A</h3>
             <p>one</p>
           </Card>
         </Grid>
-      )),
-    ]).render();
-    const overridden = await createSlide(
-      { css: ".hinote-card{background:rgb(255, 0, 0)}" },
-      [
-        createSlide(() => (
-          <Grid>
-            <Card>
-              <h3>A</h3>
-              <p>one</p>
-            </Card>
-          </Grid>
-        )),
-      ],
-    ).render();
+      ))
+      .render();
+    const overridden = await new Hinote({
+      css: ".hinote-card{background:rgb(255, 0, 0)}",
+    })
+      .slide(() => (
+        <Grid>
+          <Card>
+            <h3>A</h3>
+            <p>one</p>
+          </Card>
+        </Grid>
+      ))
+      .render();
 
     const dir = await mkdtemp(join(tmpdir(), "hinote-card-css-"));
     try {
@@ -239,14 +238,14 @@ test.skipIf(!browser)(
   "Japanese decks break slide text at phrases, other decks and code do not",
   async () => {
     const page = (lang?: string) =>
-      createSlide(lang ? { document: { lang } } : {}, [
-        createSlide(() => (
+      new Hinote(lang ? { document: { lang } } : {})
+        .slide(() => (
           <div>
             <p>どうかよろしくお願いします</p>
             <pre>const どうか = 1;</pre>
           </div>
-        )),
-      ]).render();
+        ))
+        .render();
     const dir = await mkdtemp(join(tmpdir(), "hinote-lang-"));
     try {
       const langs = ["ja", "ja-JP", "en", undefined];
@@ -289,14 +288,14 @@ test.skipIf(!browser)(
   "deck CSS redraws Flow arrows and emphasis without !important",
   async () => {
     const page = (css?: string) =>
-      createSlide(css ? { css } : {}, [
-        createSlide(() => (
+      new Hinote(css ? { css } : {})
+        .slide(() => (
           <Flow emphasis={2}>
             <p>ask</p>
             <p>answer</p>
           </Flow>
-        )),
-      ]).render();
+        ))
+        .render();
     const dir = await mkdtemp(join(tmpdir(), "hinote-flow-"));
     try {
       const plainFile = join(dir, "plain.html");
@@ -339,8 +338,8 @@ test.skipIf(!browser)(
   "Table widths set the column ratio, and deck CSS overrides it without !important",
   async () => {
     const page = (css?: string) =>
-      createSlide(css ? { css } : {}, [
-        createSlide(() => (
+      new Hinote(css ? { css } : {})
+        .slide(() => (
           <Table widths={[3, 1]} emphasis={[1]}>
             <tbody>
               <tr>
@@ -349,8 +348,8 @@ test.skipIf(!browser)(
               </tr>
             </tbody>
           </Table>
-        )),
-      ]).render();
+        ))
+        .render();
     const dir = await mkdtemp(join(tmpdir(), "hinote-table-"));
     try {
       const plainFile = join(dir, "plain.html");

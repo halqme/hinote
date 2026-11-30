@@ -1,4 +1,4 @@
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Code } from "@hinote/code";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -8,11 +8,15 @@ export const entry = {
   line: "The page is finished HTML",
 } satisfies Section;
 
-const sample = createSlide(
+const code = new Hinote({ section: entry.name });
+code.slide(door(entry));
+
+code.slide(
   {
     title: "A slide is a function that returns JSX",
     transition: "none",
-    notes: "The sample is the whole shape: one slide, then a deck around it.",
+    notes:
+      "The sample is the whole shape: a deck, a slide registered on it, and the deck exported.",
   },
   (slide) => (
     <Page
@@ -29,22 +33,21 @@ const sample = createSlide(
       }
     >
       <Code lang="tsx">{`
-        import { Step, createSlide } from "hinote";
+        import { Hinote, Step } from "hinote";
 
-        const plan = createSlide({ title: "Plan" }, () => (
+        const app = new Hinote({ transition: "fade" });
+
+        app.slide({ title: "Plan" }, (slide) => (
           <ul>
-            <Step as="li" effect="up">Measure</Step>
+            <Step as="li" effect="up">{slide.title}: measure</Step>
             <Step as="li" effect="up">Change one thing</Step>
           </ul>
         ));
 
-        export default createSlide(
-          { transition: "fade" },
-          [plan],
-        );
+        export default app;
       `}</Code>
     </Page>
   ),
 );
 
-export default createSlide({ section: entry.name }, [door(entry), sample]);
+export default code;

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Step, createSlide } from "@hinote/core";
+import { Step, Hinote } from "@hinote/core";
 import {
   Chart,
   areas,
@@ -15,9 +15,9 @@ import {
 import { revive, sceneJson } from "../src/scene.ts";
 
 async function render(...nodes: (() => unknown)[]) {
-  return createSlide(
-    nodes.map((node) => createSlide(node as () => never)),
-  ).render();
+  const app = new Hinote();
+  for (const node of nodes) app.slide(node as () => never);
+  return app.render();
 }
 
 const q1 = [

@@ -14,25 +14,24 @@ bun add @hinote/code
 ```
 
 ```tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Code } from "@hinote/code";
 import { githubLight } from "@hinote/code/themes";
 
-export default createSlide([
-  createSlide(() => (
+export default new Hinote()
+  .slide(
     <Code lang="ts">{`
-      const deck = createSlide([title, points]);
-    `}</Code>
-  )),
-  createSlide(() => <Code lang="rust" code={source} theme={githubLight} />),
-  createSlide(() => (
+      const deck = new Hinote().slide(title).slide(points);
+    `}</Code>,
+  )
+  .slide(<Code lang="rust" code={source} theme={githubLight} />)
+  .slide(
     <Code lang="ts" highlight={["all", "1", "2-3"]}>{`
-      const deck = createSlide([title, points]);
+      const deck = new Hinote().slide(title).slide(points);
       const app = deck.app();
       export default app;
-    `}</Code>
-  )),
-]);
+    `}</Code>,
+  );
 ```
 
 - `lang` is a language name or alias, such as `"ts"` or `"rust"`. An unknown one is an error when the slide renders.

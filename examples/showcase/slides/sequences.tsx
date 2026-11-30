@@ -1,4 +1,4 @@
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Mermaid } from "@hinote/mermaid";
 import { Page, door, type Section } from "../parts.tsx";
 
@@ -10,7 +10,10 @@ export const entry = {
 
 // Mermaid takes the deck's colors and fonts by itself, so the source is only
 // the diagram.
-const sequence = createSlide(
+const sequences = new Hinote({ section: entry.name });
+sequences.slide(door(entry));
+
+sequences.slide(
   {
     title: "Mermaid takes the deck's colors and fonts",
     transition: "slide",
@@ -42,4 +45,4 @@ const sequence = createSlide(
   ),
 );
 
-export default createSlide({ section: entry.name }, [door(entry), sequence]);
+export default sequences;

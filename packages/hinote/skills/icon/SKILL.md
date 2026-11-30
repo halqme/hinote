@@ -16,19 +16,17 @@ bun add @hinote/icon @iconify-json/mdi @iconify-json/logos
 ```
 
 ```tsx
-import { createSlide } from "hinote";
+import { Hinote } from "hinote";
 import { Icon } from "@hinote/icon";
 
-export default createSlide([
-  createSlide(() => (
-    <>
-      <h1>
-        <Icon name="mdi:rocket-launch" /> Launch
-      </h1>
-      <Icon name="logos:bun" size={160} label="Bun" />
-    </>
-  )),
-]);
+export default new Hinote().slide(
+  <>
+    <h1>
+      <Icon name="mdi:rocket-launch" /> Launch
+    </h1>
+    <Icon name="logos:bun" size={160} label="Bun" />
+  </>,
+);
 ```
 
 - `name` is the icon's id on icones.js.org: the set's prefix, a colon, and the icon, such as `mdi:home`. Copy it from the icon's page. The UnoCSS class works too, `i-mdi-home` or `i-mdi:home`. In a class the longest installed prefix wins, as in UnoCSS: `i-mdi-light-home` is `mdi-light:home` when that set is installed.
