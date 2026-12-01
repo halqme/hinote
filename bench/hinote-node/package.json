@@ -5,9 +5,5 @@
   "dependencies": {
     "hono": "^4.13.19",
     "katex": "^0.19.1"
-  },
-  "devDependencies": {
-    "@hono/node-server": "^2.1.9",
-    "esbuild": "^0.28.2"
   }
 }
