@@ -1,9 +1,0 @@
-{
-  "name": "bench-hinote-node",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "hono": "^4.13.19",
-    "katex": "^0.19.1"
-  }
-}
