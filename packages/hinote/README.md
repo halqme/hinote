@@ -37,7 +37,7 @@ The guide ships with the package and matches its version. `hinote skills get cor
 - [`api`](skills/core/references/api.md): `Hinote`, `.slide()`, and their options, the components, themes, and CSS.
 - [`client`](skills/core/references/client.md): `<Script>` and the `hinote` browser global.
 - [`serving`](skills/core/references/serving.md): `dev`, `build`, `snapshot`, mounting the deck in Bun, Node, or Cloudflare Workers, middleware in front of each slide, and the one-step commands.
-- [`recipes`](skills/core/references/recipes.md): formulas, images beside text, columns, charts.
+- [`recipes`](skills/core/references/recipes.md): images beside text, a headline and its lead, columns, aligned cards, data from a file, charts, and a figure with its caption.
 
 [Developing hinote](https://github.com/halqme/hinote/blob/main/CONTRIBUTING.md)
 
