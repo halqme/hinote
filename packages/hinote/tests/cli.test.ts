@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { Hono } from "hono";
 
@@ -486,6 +487,32 @@ test("a <Script> .js that does not exist is its .ts or .tsx source", () =>
     // A .js that exists is used as it is.
     expect(scriptPath(join(dir, "c.client.js"))).toBe(join(dir, "c.client.js"));
     expect(scriptPath(join(dir, "gone.js"))).toBe(join(dir, "gone.js"));
+  }));
+
+// A module the server and the page both run, such as a chart's, finds
+// itself by the same URL in each.
+test("a <Script> file's import.meta.url names its own file, as in the deck", () =>
+  inTempDir(async (dir) => {
+    await writeFile(
+      join(dir, "where.client.ts"),
+      "document.body.dataset.where = import.meta.url;",
+    );
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`import { Script } from ${JSON.stringify(api)}
+export default new Hinote().slide(() => <Script src={new URL("./where.client.ts", import.meta.url)} />)`),
+    );
+    expect(
+      (await run(["build", "deck.tsx", "--single", "-o", "out.html"], dir))
+        .code,
+    ).toBe(0);
+    const html = await readFile(join(dir, "out.html"), "utf8");
+    // In the code, not only in the module's name: the minifier may quote it
+    // with backticks.
+    const url = pathToFileURL(join(dir, "where.client.ts")).href;
+    expect(html).toMatch(
+      new RegExp(`\\.where=["\`]${RegExp.escape(url)}["\`]`),
+    );
   }));
 
 test("build bundles each <Script> file once and inlines it after the runtime", () =>

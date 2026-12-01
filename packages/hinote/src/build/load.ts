@@ -66,7 +66,7 @@ export function fixImportMeta(
   return result + source.slice(from);
 }
 
-const sourceMeta: Plugin = {
+export const sourceMeta: Plugin = {
   name: "hinote-source-meta",
   transform: {
     filter: { id: /\.[cm]?[jt]sx?$/, code: "import.meta" },
