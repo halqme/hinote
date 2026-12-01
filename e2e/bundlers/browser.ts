@@ -1,15 +1,7 @@
 // Headless Chrome over the DevTools Protocol, for the test: open a page,
 // press keys as a person would, and wait for what the page shows.
-import { getChromePath, launch } from "chrome-launcher";
+import { launch } from "chrome-launcher";
 import CDP from "chrome-remote-interface";
-
-export function chromeInstalled(): boolean {
-  try {
-    return getChromePath() !== "";
-  } catch {
-    return false;
-  }
-}
 
 export type Page = {
   // Loads the URL afresh, even when only its hash differs from this page's.

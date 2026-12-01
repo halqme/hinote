@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { chromeInstalled, type Page, withPage } from "./browser.ts";
+import { type Page, withPage } from "./browser.ts";
 
 const here = import.meta.dir;
 let out: string;
@@ -102,43 +102,39 @@ function tripled(from: number[], to: number[]): boolean {
   );
 }
 
-test.skipIf(!chromeInstalled())(
-  "the CLI's site, the CLI's one file, and a server with its own esbuild build behave the same",
-  async () => {
-    const site = host(join(out, "site"));
-    const { app } = await import("./server.ts");
-    const own = Bun.serve({ port: 0, fetch: app.fetch });
-    try {
-      const seen = await withPage(async (page) => ({
-        site: await watch(page, (n) => `http://localhost:${site.port}/${n}`),
-        single: await watch(
-          page,
-          (n) => `${pathToFileURL(join(out, "one.html")).href}#${n}`,
-        ),
-        own: await watch(page, (n) => `http://localhost:${own.port}/${n}`),
-      }));
+test("the CLI's site, the CLI's one file, and a server with its own esbuild build behave the same", async () => {
+  const site = host(join(out, "site"));
+  const { app } = await import("./server.ts");
+  const own = Bun.serve({ port: 0, fetch: app.fetch });
+  try {
+    const seen = await withPage(async (page) => ({
+      site: await watch(page, (n) => `http://localhost:${site.port}/${n}`),
+      single: await watch(
+        page,
+        (n) => `${pathToFileURL(join(out, "one.html")).href}#${n}`,
+      ),
+      own: await watch(page, (n) => `http://localhost:${own.port}/${n}`),
+    }));
 
-      expect(seen.site).toEqual(seen.own);
-      expect(seen.single).toEqual(seen.own);
-      // The widget ran, and each step moved its own chart: the built-in one
-      // at the first, the module's at the second, with no error on the way.
-      // And they work: no error, and each step moved its own chart from the
-      // first quarter to the second, three times as tall: the built-in one at
-      // the first step, the module's at the second.
-      const [opened, first, second] = seen.own.bars;
-      expect(seen.own.errors).toEqual([]);
-      expect(
-        tripled(heights(opened, "Built-in"), heights(first, "Built-in")),
-      ).toBe(true);
-      expect(heights(first, "Module")).toEqual(heights(opened, "Module"));
-      expect(heights(second, "Built-in")).toEqual(heights(first, "Built-in"));
-      expect(tripled(heights(first, "Module"), heights(second, "Module"))).toBe(
-        true,
-      );
-    } finally {
-      await site.stop(true);
-      await own.stop(true);
-    }
-  },
-  120_000,
-);
+    expect(seen.site).toEqual(seen.own);
+    expect(seen.single).toEqual(seen.own);
+    // The widget ran, and each step moved its own chart: the built-in one
+    // at the first, the module's at the second, with no error on the way.
+    // And they work: no error, and each step moved its own chart from the
+    // first quarter to the second, three times as tall: the built-in one at
+    // the first step, the module's at the second.
+    const [opened, first, second] = seen.own.bars;
+    expect(seen.own.errors).toEqual([]);
+    expect(
+      tripled(heights(opened, "Built-in"), heights(first, "Built-in")),
+    ).toBe(true);
+    expect(heights(first, "Module")).toEqual(heights(opened, "Module"));
+    expect(heights(second, "Built-in")).toEqual(heights(first, "Built-in"));
+    expect(tripled(heights(first, "Module"), heights(second, "Module"))).toBe(
+      true,
+    );
+  } finally {
+    await site.stop(true);
+    await own.stop(true);
+  }
+}, 120_000);

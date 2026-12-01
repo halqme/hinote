@@ -8,7 +8,7 @@ A test, not an example. It is laid out as an app that serves a deck with its own
 
 `bundlers.test.ts` builds the deck that way and with the hinote CLI, as a site and as one file, opens each in headless Chrome over the DevTools Protocol, and checks that they behave the same: the widget runs, the page draws both charts, and each step moves its own chart. The CLI is meant to bundle as any bundler does; this is where that is checked.
 
-It runs where Chrome is installed; set `CHROME_PATH` to use another Chromium. It imports the workspace packages from their `dist/`, as the examples do.
+It needs Chrome, and fails without it rather than skip; set `CHROME_PATH` to use another Chromium. It imports the workspace packages from their `dist/`, as the examples do.
 
 ```sh
 # at the repository root
