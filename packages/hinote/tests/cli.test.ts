@@ -336,7 +336,7 @@ test("build writes a page for each route, which a static host serves under any p
     expect(second).toContain("<p>two</p>");
     expect(second).not.toContain("logo.svg");
     // The files the pages share and the ones the slides load.
-    expect(await readdir(join(dir, "site/_hinote"))).toEqual([
+    expect((await readdir(join(dir, "site/_hinote"))).toSorted()).toEqual([
       "client.js",
       "deck.css",
     ]);
