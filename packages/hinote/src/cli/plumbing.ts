@@ -37,6 +37,37 @@ export const OUTPUT_FLAG = (what: string, fallback?: string) => ({
   default: fallback,
 });
 
+export const plural = (n: number, word: string) =>
+  `${n} ${word}${n === 1 ? "" : "s"}`;
+
+type Issue = {
+  code: string;
+  message: string;
+  hint?: string;
+  slides?: number[];
+};
+
+// What the text of check and snapshot says: each issue with its hint, then
+// how many problems there are, or else how many warnings.
+export function issueLines(
+  problems: readonly Issue[],
+  warnings: readonly Issue[],
+): string[] {
+  const lines = [
+    ...problems.map((issue) => ["", issue] as const),
+    ...warnings.map((issue) => ["warning ", issue] as const),
+  ].flatMap(([label, { slides, code, message, hint }]) => [
+    `${slides ? `slide ${slides.join(", ")}: ` : ""}${label}${code}: ${message}`,
+    ...(hint ? [`  hint: ${hint}`] : []),
+  ]);
+  const [count, word] =
+    problems.length > 0
+      ? [problems.length, "problem"]
+      : [warnings.length, "warning"];
+  if (count > 0) lines.push(plural(count, word));
+  return lines;
+}
+
 // Writes through a temporary file, so a reader never sees half a page.
 export async function writeOutput(file: string, text: string): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
@@ -398,6 +429,18 @@ function themeContrastWarnings(
   return [...groups.values()];
 }
 
+// The numbers of the slides each key belongs to, in order of first appearance.
+function slidesBy(
+  slides: SlideInfo[],
+  keys: (slide: SlideInfo) => string[],
+): Map<string, number[]> {
+  const found = new Map<string, number[]>();
+  for (const slide of slides)
+    for (const key of keys(slide))
+      found.set(key, [...(found.get(key) ?? []), slide.number]);
+  return found;
+}
+
 export const check: Command = {
   name: "check",
   group: "plumbing",
@@ -459,11 +502,7 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
         }
       for (const { warning, slides: numbers } of markup.values())
         warnings.push({ ...warning, slides: numbers });
-      const remote = new Map<string, number[]>();
-      for (const slide of slides)
-        for (const url of slide.remote ?? [])
-          remote.set(url, [...(remote.get(url) ?? []), slide.number]);
-      for (const [url, numbers] of remote)
+      for (const [url, numbers] of slidesBy(slides, (s) => s.remote ?? []))
         warnings.push({
           code: "remote-file",
           message: `"${url}" is loaded from the network, so the built page shows it only while online.`,
@@ -478,11 +517,7 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
             slides: [slide.number],
             hint: slide.errorHint ?? renderHint(slide.error),
           });
-      const users = new Map<string, number[]>();
-      for (const slide of slides)
-        for (const path of slide.files)
-          users.set(path, [...(users.get(path) ?? []), slide.number]);
-      for (const [path, numbers] of users)
+      for (const [path, numbers] of slidesBy(slides, (s) => s.files))
         if (!resolveInside(dirname(file), path))
           problems.push({
             code: "missing-file",
@@ -510,27 +545,10 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
     if (existsSync(file))
       for (const problem of conventionProblems(file)) problems.push(problem);
     const ok = problems.length === 0;
-    const lines = ok
-      ? warnings.length === 0
+    const lines =
+      ok && warnings.length === 0
         ? `ok: ${count} slides, no problems`
-        : [
-            ...warnings.flatMap((w) => [
-              `slide ${w.slides.join(", ")}: warning ${w.code}: ${w.message}`,
-              ...(w.hint ? [`  hint: ${w.hint}`] : []),
-            ]),
-            `${warnings.length} warning${warnings.length > 1 ? "s" : ""}`,
-          ]
-      : [
-          ...problems.flatMap((p) => [
-            `${p.slides ? `slide ${p.slides.join(", ")}: ` : ""}${p.code}: ${p.message}`,
-            ...(p.hint ? [`  hint: ${p.hint}`] : []),
-          ]),
-          ...warnings.flatMap((w) => [
-            `slide ${w.slides.join(", ")}: warning ${w.code}: ${w.message}`,
-            ...(w.hint ? [`  hint: ${w.hint}`] : []),
-          ]),
-          `${problems.length} problem${problems.length > 1 ? "s" : ""}`,
-        ];
+        : issueLines(problems, warnings);
     out.result({ file, slides: count, problems, warnings }, lines, ok);
     return ok ? 0 : 1;
   },

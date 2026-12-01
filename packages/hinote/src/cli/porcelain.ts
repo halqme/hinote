@@ -16,9 +16,13 @@ import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { numberFlag, stringFlag } from "./args.ts";
 import type { Command } from "./command.ts";
-import { DECK_ARG, OUTPUT_FLAG, writeOutput } from "./plumbing.ts";
-
-const files = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
+import {
+  DECK_ARG,
+  OUTPUT_FLAG,
+  issueLines,
+  plural,
+  writeOutput,
+} from "./plumbing.ts";
 
 function isLoopback(host: string): boolean {
   return host === "127.0.0.1" || host === "localhost" || host === "::1";
@@ -314,8 +318,10 @@ With --single it writes one HTML file instead, which opens without a server: eve
       );
       out.result({ output: outDir, pages, copied }, [
         outDir,
-        `${pages.length} page${pages.length === 1 ? "" : "s"}` +
-          (copied.length > 0 ? `, copied ${files(copied.length)}` : ""),
+        plural(pages.length, "page") +
+          (copied.length > 0
+            ? `, copied ${plural(copied.length, "file")}`
+            : ""),
       ]);
       return;
     }
@@ -330,7 +336,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
           output,
           ...(embedded.embedded.length > 0
             ? [
-                `embedded ${files(embedded.embedded.length)}, ${Math.round(embedded.bytes / 1024)} KB`,
+                `embedded ${plural(embedded.embedded.length, "file")}, ${Math.round(embedded.bytes / 1024)} KB`,
               ]
             : []),
         ],
@@ -342,7 +348,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
     const copied = await copyAssets(html, dirname(deckFile), dirname(output));
     out.result({ output, copied }, [
       output,
-      ...(copied.length > 0 ? [`copied ${files(copied.length)}`] : []),
+      ...(copied.length > 0 ? [`copied ${plural(copied.length, "file")}`] : []),
     ]);
   },
 };
@@ -417,25 +423,7 @@ The pictures are taken by a Chromium hinote drives over the Chrome DevTools Prot
     const outDir = resolve(stringFlag(args, "output") ?? "shots");
     const shot = await takeSnapshots(deckFile, outDir, only);
     const ok = shot.problems.length === 0;
-    const lines = [
-      ...shot.files,
-      ...shot.problems.flatMap((p) => [
-        `slide ${p.slides.join(", ")}: ${p.code}: ${p.message}`,
-        ...(p.hint ? [`  hint: ${p.hint}`] : []),
-      ]),
-      ...shot.warnings.flatMap((w) => [
-        `slide ${w.slides.join(", ")}: warning ${w.code}: ${w.message}`,
-        ...(w.hint ? [`  hint: ${w.hint}`] : []),
-      ]),
-    ];
-    if (!ok)
-      lines.push(
-        `${shot.problems.length} problem${shot.problems.length > 1 ? "s" : ""}`,
-      );
-    else if (shot.warnings.length > 0)
-      lines.push(
-        `${shot.warnings.length} warning${shot.warnings.length > 1 ? "s" : ""}`,
-      );
+    const lines = [...shot.files, ...issueLines(shot.problems, shot.warnings)];
     out.result(shot, lines, ok);
     return ok ? 0 : 1;
   },
