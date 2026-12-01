@@ -5,8 +5,9 @@ Each slide of a deck is a request, and moving to the next slide fetches it, so H
 The cookie stands in for a ticket. Nothing here takes payment.
 
 ```sh
-# at the repository root
+# at the repository root; the example imports hinote from its dist/
 bun install
+bun run build
 
 # here
 bun run dev     # http://localhost:3000
