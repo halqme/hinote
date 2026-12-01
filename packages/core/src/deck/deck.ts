@@ -135,6 +135,22 @@ function stylesheetHref(drawn: DrawnDeck): string {
   return href;
 }
 
+// The promise `make` gives for `key`, made once. One that fails is forgotten,
+// so the next call tries again.
+function cached<K, V>(
+  cache: Map<K, Promise<V>>,
+  key: K,
+  make: () => Promise<V>,
+): Promise<V> {
+  let value = cache.get(key);
+  if (!value) {
+    value = make();
+    cache.set(key, value);
+    value.catch(() => cache.delete(key));
+  }
+  return value;
+}
+
 const ASPECT = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/;
 // A short language tag: "ja", "en", "ja-JP", "zh-Hans". Not free text.
 const LANGUAGE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -186,41 +202,38 @@ function parseDocument(value: unknown): DocumentOptions {
         hint: didYouMean(key, [...DOCUMENT_KEYS]),
       });
   }
+  const string = (key: string) => {
+    const option = value[key];
+    if (option !== undefined && typeof option !== "string")
+      throw new HinoteError(`Document option "${key}" must be a string.`);
+    return option;
+  };
+  const boolean = (key: string) => {
+    const option = value[key];
+    if (option !== undefined && typeof option !== "boolean")
+      throw new HinoteError(`Document option "${key}" must be true or false.`);
+    return option;
+  };
   const options: DocumentOptions = {};
-  if (value.title !== undefined) {
-    if (typeof value.title !== "string")
-      throw new HinoteError('Document option "title" must be a string.');
-    options.title = value.title;
-  }
-  if (value.lang !== undefined) {
-    if (typeof value.lang !== "string")
-      throw new HinoteError('Document option "lang" must be a string.');
-    if (!LANGUAGE.test(value.lang))
+  const title = string("title");
+  if (title !== undefined) options.title = title;
+  const lang = string("lang");
+  if (lang !== undefined) {
+    if (!LANGUAGE.test(lang))
       throw new HinoteError(
         'Document option "lang" must be a language tag like "ja" or "ja-JP".',
       );
-    options.lang = value.lang;
+    options.lang = lang;
   }
-  if (value.aspect !== undefined) {
-    if (typeof value.aspect !== "string")
-      throw new HinoteError('Document option "aspect" must be a string.');
-    parseAspect(value.aspect);
-    if (isAspect(value.aspect)) options.aspect = value.aspect;
+  const aspect = string("aspect");
+  if (aspect !== undefined) {
+    parseAspect(aspect);
+    if (isAspect(aspect)) options.aspect = aspect;
   }
-  if (value.presenter !== undefined) {
-    if (typeof value.presenter !== "boolean")
-      throw new HinoteError(
-        'Document option "presenter" must be true or false.',
-      );
-    options.presenter = value.presenter;
-  }
-  if (value.pageNumber !== undefined) {
-    if (typeof value.pageNumber !== "boolean")
-      throw new HinoteError(
-        'Document option "pageNumber" must be true or false.',
-      );
-    options.pageNumber = value.pageNumber;
-  }
+  const presenter = boolean("presenter");
+  if (presenter !== undefined) options.presenter = presenter;
+  const pageNumber = boolean("pageNumber");
+  if (pageNumber !== undefined) options.pageNumber = pageNumber;
   return options;
 }
 
@@ -594,21 +607,15 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   // Every slide drawn for one kind of page, once: citations are numbered and
   // links resolved across the whole deck, so a slide's page needs them all.
   draw(drawing: Drawing): Promise<DrawnDeck> {
-    let drawn = this.#drawn.get(drawing);
-    if (!drawn) {
-      drawn = drawDeck(this.#input(this.slides), drawing);
-      this.#drawn.set(drawing, drawn);
-      drawn.catch(() => this.#drawn.delete(drawing));
-    }
-    return drawn;
+    return cached(this.#drawn, drawing, () =>
+      drawDeck(this.#input(this.slides), drawing),
+    );
   }
 
   #html(role: Role, index: number, base: string, sync: Sync | undefined) {
-    const key = `${role} ${index} ${base} ${sync}`;
-    let html = this.#pages.get(key);
-    if (!html) {
-      const transform = this.transform;
-      html = this.renderSlide(index, role, { base, sync }).then((rendered) => {
+    const transform = this.transform;
+    return cached(this.#pages, `${role} ${index} ${base} ${sync}`, () =>
+      this.renderSlide(index, role, { base, sync }).then((rendered) => {
         if (transform) return transform(rendered);
         // Only the hinote CLI bundles a <Script> file. Served as it is, the
         // page would carry a script that never runs.
@@ -621,11 +628,8 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
             },
           );
         return rendered;
-      });
-      this.#pages.set(key, html);
-      html.catch(() => this.#pages.delete(key));
-    }
-    return html;
+      }),
+    );
   }
 
   // Renders each slide as a page of its own, so a slide that fails can be
@@ -719,15 +723,8 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
       place,
       // Drawn once for every kind of page, so a component that is slow to
       // render, such as a diagram, runs once per slide.
-      body: (slide) => {
-        let body = this.#bodies.get(slide);
-        if (!body) {
-          body = slideBody(slide, place(slide));
-          this.#bodies.set(slide, body);
-          body.catch(() => this.#bodies.delete(slide));
-        }
-        return body;
-      },
+      body: (slide) =>
+        cached(this.#bodies, slide, () => slideBody(slide, place(slide))),
       theme: this.config.theme,
       title: this.config.document?.title,
       lang: this.config.document?.lang,
