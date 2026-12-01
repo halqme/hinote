@@ -116,13 +116,6 @@ function stepCount(slide: Element): number {
   return count;
 }
 
-// Hides the steps of one slide that come after `revealed`.
-function revealSteps(slide: ParentNode, revealed: number): void {
-  for (const el of slide.querySelectorAll<HTMLElement>("[data-hinote-step]")) {
-    el.classList.toggle("is-hidden", Number(el.dataset.hinoteStep) > revealed);
-  }
-}
-
 function childScenes(group: HTMLElement): HTMLElement[] {
   return [...group.children].filter(
     (el): el is HTMLElement =>
@@ -140,7 +133,11 @@ function sceneIndex(group: HTMLElement, revealed: number): number {
   return Math.min(scenes.length - 1, revealed - range.from + 1);
 }
 
-function showStates(slide: ParentNode, revealed: number): void {
+// Hides the steps of one slide that come after `revealed`, and the scenes
+// that are not showing then.
+function showStep(slide: ParentNode, revealed: number): void {
+  for (const el of slide.querySelectorAll<HTMLElement>("[data-hinote-step]"))
+    el.classList.toggle("is-hidden", Number(el.dataset.hinoteStep) > revealed);
   for (const group of slide.querySelectorAll<HTMLElement>(
     "[data-hinote-states]",
   )) {
@@ -205,6 +202,15 @@ function inHiddenScene(el: Element, revealed: number): boolean {
   )
     return false;
   return childScenes(group)[sceneIndex(group, revealed)] !== scene;
+}
+
+// Runs code an author wrote, so that one that throws does not stop the rest.
+function attempt(task: () => void): void {
+  try {
+    task();
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 // An <svg> root clones as an SVGElement, which is not an HTMLElement.
@@ -310,17 +316,20 @@ function isolateIds(root: Element): void {
 // cloneNode copies the canvas element and not the bitmap it shows.
 // Inherited type and color. The clone's own rules still win, because an
 // inline style on a child beats one on the clone.
+const PAINT = [
+  "color",
+  "fontStyle",
+  "fontWeight",
+  "fontSize",
+  "lineHeight",
+  "fontFamily",
+  "letterSpacing",
+  "textTransform",
+] as const;
+
 function carryPaint(source: Element, ghost: Styled): void {
   const from = getComputedStyle(source);
-  const to = ghost.style;
-  to.color = from.color;
-  to.fontStyle = from.fontStyle;
-  to.fontWeight = from.fontWeight;
-  to.fontSize = from.fontSize;
-  to.lineHeight = from.lineHeight;
-  to.fontFamily = from.fontFamily;
-  to.letterSpacing = from.letterSpacing;
-  to.textTransform = from.textTransform;
+  for (const property of PAINT) ghost.style[property] = from[property];
 }
 
 function copyCanvases(source: Element, clone: Element): void {
@@ -371,8 +380,7 @@ function boxInSlide(slide: HTMLElement, rect: DOMRect): SlideBox {
 function fillThumb(box: HTMLElement, slide: HTMLElement, revealed: number) {
   const copy = slide.cloneNode(true);
   if (!(copy instanceof HTMLElement)) return;
-  revealSteps(copy, revealed);
-  showStates(copy, revealed);
+  showStep(copy, revealed);
   box.replaceChildren(copy);
 }
 
@@ -655,19 +663,13 @@ function presenterView(
     if (!on) actions.laserOff();
   };
   setLaser(laser);
-  const toolbar: Record<string, () => void> = {
+  bindActions("#hinote-toolbar", {
     prev: actions.prev,
     next: actions.next,
     overview: () =>
       setOverview(!(overview?.classList.contains("is-open") ?? false)),
     laser: () => setLaser(!laser),
-  };
-  for (const button of document.querySelectorAll<HTMLElement>(
-    "#hinote-toolbar [data-action]",
-  )) {
-    const action = toolbar[button.dataset.action ?? ""];
-    if (action) button.addEventListener("click", action);
-  }
+  });
 
   // The preview of the next key press: the next step of this slide, or the
   // next slide, fetched now if it has not been. A later move wins.
@@ -708,6 +710,16 @@ function presenterView(
       return true;
     },
   };
+}
+
+// Each button under `selector` with a data-action that names one runs it.
+function bindActions(selector: string, actions: Record<string, () => void>) {
+  for (const button of document.querySelectorAll<HTMLElement>(
+    `${selector} [data-action]`,
+  )) {
+    const action = actions[button.dataset.action ?? ""];
+    if (action) button.addEventListener("click", action);
+  }
 }
 
 // When the page is idle, so fetching ahead does not delay what is on screen.
@@ -810,13 +822,8 @@ export function boot(): void {
   // does not stop the others.
   const listeners = new Map<string, Set<(data: unknown) => void>>();
   const emit = (name: string, data: unknown) => {
-    for (const handler of listeners.get(name) ?? []) {
-      try {
-        handler(data);
-      } catch (error) {
-        console.error(error);
-      }
-    }
+    for (const handler of listeners.get(name) ?? [])
+      attempt(() => handler(data));
   };
   let current: Position = { slide: firstIndex, step: 0 };
 
@@ -845,11 +852,7 @@ export function boot(): void {
       const key = `${active} ${step}`;
       if (key === last) return;
       last = key;
-      try {
-        handler({ active, step, steps: total });
-      } catch (error) {
-        console.error(error);
-      }
+      attempt(() => handler({ active, step, steps: total }));
     };
     observers.set(check, slide);
     check();
@@ -869,14 +872,11 @@ export function boot(): void {
   const mountIn = (slide: HTMLElement, entry: Mount) => {
     const done = cleanups.get(slide) ?? [];
     cleanups.set(slide, done);
-    for (const element of slide.querySelectorAll<HTMLElement>(entry.selector)) {
-      try {
+    for (const element of slide.querySelectorAll<HTMLElement>(entry.selector))
+      attempt(() => {
         const cleanup = entry.setup(element);
         if (typeof cleanup === "function") done.push(cleanup);
-      } catch (error) {
-        console.error(error);
-      }
-    }
+      });
   };
   const unmount = (slide: HTMLElement) => {
     for (const [check, of] of observers) {
@@ -884,13 +884,7 @@ export function boot(): void {
       check();
       observers.delete(check);
     }
-    for (const cleanup of cleanups.get(slide) ?? []) {
-      try {
-        cleanup();
-      } catch (error) {
-        console.error(error);
-      }
-    }
+    for (const cleanup of cleanups.get(slide) ?? []) attempt(cleanup);
     cleanups.delete(slide);
   };
 
@@ -1221,8 +1215,7 @@ export function boot(): void {
           slideEl,
           () => {
             if (!slideEl) return;
-            showStates(slideEl, position.step);
-            revealSteps(slideEl, position.step);
+            showStep(slideEl, position.step);
             track(position);
             afterMove(position);
           },
@@ -1231,8 +1224,7 @@ export function boot(): void {
         return;
       }
       if (slideEl) {
-        showStates(slideEl, position.step);
-        revealSteps(slideEl, position.step);
+        showStep(slideEl, position.step);
         remember(slideEl, position.step);
       }
       track(position);
@@ -1240,8 +1232,7 @@ export function boot(): void {
       return;
     }
     const entering = activeCopy(drawn);
-    revealSteps(entering, position.step);
-    showStates(entering, position.step);
+    showStep(entering, position.step);
     if (slideEl) remember(slideEl, from?.step ?? 0);
     const change = () => {
       swap(drawn, entering, position.slide);
@@ -1444,18 +1435,11 @@ export function boot(): void {
       on ? "Exit full screen (F)" : "Full screen (F)",
     );
   });
-  if (single) {
-    const move: Record<string, () => void> = {
+  if (single)
+    bindActions("#hinote-nav", {
       prev: () => created.prev(),
       next: () => created.next(),
-    };
-    for (const button of document.querySelectorAll<HTMLElement>(
-      "#hinote-nav [data-action]",
-    )) {
-      const action = move[button.dataset.action ?? ""];
-      if (action) button.addEventListener("click", action);
-    }
-  }
+    });
 
   document.addEventListener("keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
