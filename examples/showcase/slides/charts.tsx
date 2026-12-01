@@ -1,7 +1,8 @@
-import { areas, bars, Chart, dots, lines } from "@hinote/chart";
+import { areas, Chart, dots, lines } from "@hinote/chart";
 import { Card, Grid, Hinote, Step } from "hinote";
 
 import { door, Page, type Section } from "../parts.tsx";
+import visitsChart from "./visits.chart.ts";
 
 export const entry = {
   to: "charts",
@@ -62,14 +63,8 @@ charts.slide(
         label="Visits per month, sample data"
         width={900}
         height={600}
-        steps={[before, after].map((rows) =>
-          bars(rows, {
-            x: "month",
-            y: "visits",
-            domain: [0, 350],
-            yLabel: "Visits (sample data)",
-          }),
-        )}
+        steps={[before, after]}
+        chart={visitsChart}
       />
     </Page>
   ),
