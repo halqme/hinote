@@ -1,19 +1,10 @@
 {
-  // Type declarations for dist/. scripts/build-lib.ts writes the JavaScript.
-  "extends": "./tsconfig.json",
+  // What a package's tsconfig.build.json adds to its tsconfig.json, for
+  // scripts/build-package.ts: declarations for each file in src/, one for
+  // one, with `./x.ts` imports rewritten to `./x.js`.
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
-    "emitDeclarationOnly": true,
-    "rewriteRelativeImportExtensions": true,
-    "rootDir": "src",
-    "outDir": "dist"
-  },
-  "include": [
-    "src/index.ts",
-    "src/code-themes.ts",
-    "src/css-module.d.ts",
-    "src/client-global.ts"
-  ],
-  "exclude": []
+    "rewriteRelativeImportExtensions": true
+  }
 }

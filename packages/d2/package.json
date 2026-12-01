@@ -1,0 +1,44 @@
+{
+  "name": "@hinote/d2",
+  "version": "0.5.2",
+  "description": "<D2> for hinote: D2 diagrams rendered as SVG while the slide renders",
+  "keywords": [
+    "d2",
+    "diagram",
+    "hinote",
+    "hono",
+    "slides"
+  ],
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/d2"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/build-package.ts",
+    "test": "bun test",
+    "typecheck": "bun check",
+    "prepack": "bun ../../scripts/build-package.ts"
+  },
+  "dependencies": {
+    "@d2lang/d2": "^0.3.0",
+    "@hinote/shared": "workspace:^",
+    "hono": "catalog:"
+  }
+}

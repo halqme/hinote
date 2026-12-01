@@ -1,0 +1,530 @@
+/* CSS for every slide. Selectors match inside a slide; & is the slide itself. */
+
+/* Fonts from the @fontsource packages (SIL Open Font License). */
+
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  src: url("./node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  src: url("./node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  src: url("./node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  src: url("./node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+& {
+  font-weight: 380;
+  letter-spacing: -0.005em;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+}
+
+em {
+  font-style: italic;
+  color: var(--hinote-color-accent);
+}
+
+strong {
+  font-weight: 600;
+  color: var(--hinote-color-fg);
+}
+
+/* ---------- Wordmark ---------- */
+
+.brand {
+  width: fit-content;
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-size: 2.75rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.brand.is-quiet {
+  color: var(--hinote-color-muted);
+}
+
+/* ---------- Cover and last page ---------- */
+
+&.cover {
+  justify-content: flex-end;
+}
+
+.cover-body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hinote-space-unit) * 5);
+}
+
+&.cover .brand {
+  font-size: 23rem;
+  line-height: 0.8;
+  letter-spacing: -0.045em;
+  padding-bottom: calc(var(--hinote-space-unit) * 3);
+  border-bottom: 1px solid var(--hinote-color-fg);
+  width: 100%;
+}
+
+.dateline {
+  font-family: var(--hinote-font-mono);
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-muted);
+}
+
+.cover-line {
+  max-width: 30ch;
+  font-family: var(--hinote-font-heading);
+  font-size: var(--hinote-text-h3);
+  line-height: 1.1;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hinote-space-unit) * 1.5);
+  font-size: var(--hinote-text-code);
+}
+
+.shell code::before {
+  content: "$ ";
+  color: var(--hinote-color-accent);
+}
+
+/* ---------- Content pages ---------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hinote-space-unit) * 6);
+  height: 100%;
+}
+
+.head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: calc(var(--hinote-space-unit) * 1) 0
+    calc(var(--hinote-space-unit) * 2);
+}
+
+.where {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--hinote-space-unit) * 2);
+}
+
+/* The rule under the head is a <Progress>: ink as far as the talk has gone. */
+.head-rule {
+  height: 2px;
+}
+
+.head-rule .hinote-progress-bar {
+  background: var(--hinote-color-fg);
+}
+
+.section {
+  font-family: var(--hinote-font-mono);
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-muted);
+}
+
+.spread {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 640px minmax(0, 1fr);
+  gap: calc(var(--hinote-space-unit) * 10);
+  align-items: center;
+}
+
+.spread.is-wide {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--hinote-space-unit) * 5);
+}
+
+.text {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hinote-space-unit) * 4);
+}
+
+.spread.is-wide .text {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: calc(var(--hinote-space-unit) * 10);
+}
+
+.spread.is-wide .text h2 {
+  max-width: 20ch;
+}
+
+.standfirst {
+  max-width: 26ch;
+  color: var(--hinote-color-muted);
+  line-height: 1.4;
+}
+
+.spread.is-wide .standfirst {
+  max-width: 24ch;
+}
+
+.figure {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.figure > pre.highlights {
+  align-self: stretch;
+  border: none;
+  border-radius: var(--hinote-radius);
+  padding: calc(var(--hinote-space-unit) * 5);
+}
+
+.formula {
+  font-size: 2.6em;
+}
+
+/* ---------- Morph cards ---------- */
+
+.morph-title {
+  width: fit-content;
+}
+
+.morph-title.is-small {
+  font-size: var(--hinote-text-h3);
+}
+
+/* The cards are hinote's Grid and Card: the Grid lines up their rows. This
+   only sets the look and pushes the heading and text to the bottom. */
+.cards {
+  align-self: stretch;
+  grid-template-rows: 1fr auto auto;
+}
+
+.card {
+  border-radius: 0;
+}
+
+.card .hinote-card-cell {
+  padding: calc(var(--hinote-space-unit) * 1) calc(var(--hinote-space-unit) * 5);
+}
+
+.card .hinote-card-cell:first-child {
+  padding-top: calc(var(--hinote-space-unit) * 5);
+}
+
+.card .hinote-card-cell:last-child {
+  padding-bottom: calc(var(--hinote-space-unit) * 5);
+}
+
+.card h3 {
+  font-size: var(--hinote-text-h2);
+}
+
+.card p {
+  color: var(--hinote-color-muted);
+}
+
+.card-no {
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-size: var(--hinote-text-h3);
+  color: var(--hinote-color-accent);
+}
+
+.cards.is-focus {
+  flex: 1;
+}
+
+.card.is-big {
+  border-color: var(--hinote-color-fg);
+}
+
+.card.is-big h3 {
+  font-size: 11rem;
+}
+
+/* The two small cards share the third column, stacked. */
+.cards-side {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: calc(var(--hinote-space-unit) * 3);
+}
+
+/* Each takes one of the two rows here, not the rows of the Grid around it. */
+.cards-side .card {
+  grid-row: auto;
+  grid-template-rows: 1fr auto;
+}
+
+/* ---------- Step effects ---------- */
+
+.effects {
+  align-self: stretch;
+  display: grid;
+  /* minmax(0, …): a word wider than its column, as with a fallback font,
+     does not push the cards off the slide. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--hinote-space-unit) * 3);
+}
+
+.effect {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  height: 300px;
+  padding: calc(var(--hinote-space-unit) * 4);
+  border: 1px solid var(--hinote-color-border);
+  background: var(--hinote-color-surface);
+}
+
+.effect-name {
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-size: var(--hinote-text-h2);
+  line-height: 1;
+  color: var(--hinote-color-accent);
+}
+
+.effect code {
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-muted);
+}
+
+/* ---------- Contents ---------- */
+
+.toc ol {
+  gap: 0;
+}
+
+.toc .hinote-contents-entry {
+  justify-content: space-between;
+  gap: calc(var(--hinote-space-unit) * 4);
+  padding: calc(var(--hinote-space-unit) * 1.25) 0;
+  border-bottom: 1px solid var(--hinote-color-border);
+}
+
+.toc .hinote-contents-name {
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--hinote-text-h3);
+  line-height: 1;
+}
+
+.toc .hinote-contents-title {
+  max-width: 22ch;
+  font-size: var(--hinote-text-small);
+  text-align: right;
+}
+
+/* ---------- Image row ---------- */
+
+/* The column is width 100% from hinote, which would sit beside the photo and
+   overflow. It takes the space the photo leaves. */
+.page > .hinote-row {
+  flex: 1;
+  min-height: 0;
+}
+
+.page > .hinote-row > .hinote-column {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
+.photo {
+  width: 640px;
+  height: 760px;
+  flex: none;
+  object-fit: cover;
+  border: 1px solid var(--hinote-color-border);
+}
+
+/* ---------- Flow, table, series ---------- */
+
+.figure > .hinote-flow,
+.figure > .hinote-table,
+.figure > .hinote-grid {
+  align-self: stretch;
+}
+
+.flow-name {
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-size: var(--hinote-text-h2);
+  line-height: 1;
+}
+
+.flow-note {
+  color: var(--hinote-color-muted);
+}
+
+.hinote-table th {
+  font-family: var(--hinote-font-mono);
+  font-size: var(--hinote-text-small);
+  font-weight: 500;
+  color: var(--hinote-color-muted);
+}
+
+.series h3 {
+  font-size: var(--hinote-text-h3);
+  line-height: 1;
+}
+
+.series .hinote-card-footer {
+  font-family: var(--hinote-font-mono);
+}
+
+/* ---------- Counter ---------- */
+
+.counter {
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-size: 14rem;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  color: var(--hinote-color-accent);
+}
+
+.plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.plot-field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 620px;
+  background: var(--hinote-color-surface);
+  border: 1px solid var(--hinote-color-border);
+}
+
+.plot-label {
+  margin: calc(var(--hinote-space-unit) * 2) 0 0;
+  font-family: var(--hinote-font-mono);
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-muted);
+}
+
+.plot-actions {
+  display: flex;
+  gap: calc(var(--hinote-space-unit) * 2);
+  margin-top: calc(var(--hinote-space-unit) * 3);
+}
+
+.plot-actions button {
+  font-family: var(--hinote-font-mono);
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-fg);
+  background: var(--hinote-color-surface);
+  border: 1px solid var(--hinote-color-border);
+  border-radius: var(--hinote-radius);
+  padding: 0.35em 0.9em;
+  cursor: pointer;
+}
+
+.plot-actions button[aria-disabled="true"] {
+  color: var(--hinote-color-muted);
+  cursor: default;
+}
+
+/* ---------- Icons ---------- */
+
+/* The card's color is the accent, so a one-color icon, drawn in currentColor,
+   takes it. The name and the id set their own colors. */
+.marks {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--hinote-space-unit) * 3);
+}
+
+.mark {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  height: 360px;
+  padding: calc(var(--hinote-space-unit) * 4);
+  border: 1px solid var(--hinote-color-border);
+  background: var(--hinote-color-surface);
+  color: var(--hinote-color-accent);
+}
+
+.mark-name {
+  font-family: var(--hinote-font-heading);
+  font-style: italic;
+  font-size: var(--hinote-text-h3);
+  line-height: 1;
+  color: var(--hinote-color-fg);
+}
+
+.mark code {
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-muted);
+}
+
+/* An icon at 1em sits on the baseline; this lifts it onto the line of text. */
+.standfirst .icon {
+  vertical-align: -0.15em;
+}
+
+/* ---------- QR ---------- */
+
+/* No frame: the code already keeps the quiet zone a scanner needs. The gap
+   stays small so the address sits against that zone, not a second margin. */
+.scan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--hinote-space-unit) * 1);
+}
+
+.scan-url {
+  margin: 0;
+  font-family: var(--hinote-font-mono);
+  font-size: var(--hinote-text-small);
+  color: var(--hinote-color-muted);
+}

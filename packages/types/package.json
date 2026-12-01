@@ -1,0 +1,28 @@
+{
+  "name": "@hinote/types",
+  "version": "0.5.2",
+  "description": "Types shared by hinote and the @hinote/* packages",
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/types"
+  },
+  "files": [
+    "index.d.ts"
+  ],
+  "type": "module",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  }
+}

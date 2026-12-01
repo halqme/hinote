@@ -1,0 +1,47 @@
+{
+  "name": "@hinote/code",
+  "version": "0.5.2",
+  "description": "<Code> for hinote: syntax highlighting with @pierre/highlights",
+  "keywords": [
+    "hinote",
+    "hono",
+    "slides",
+    "syntax-highlighting"
+  ],
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/code"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./themes": {
+      "types": "./dist/themes.d.ts",
+      "default": "./dist/themes.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/build-package.ts",
+    "test": "bun test",
+    "typecheck": "bun check",
+    "prepack": "bun ../../scripts/build-package.ts"
+  },
+  "dependencies": {
+    "@hinote/shared": "workspace:^",
+    "@pierre/highlights": "^0.6.0",
+    "hono": "catalog:"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "@hinote/chart",
+  "version": "0.5.2",
+  "description": "<Chart> for hinote: TanStack Charts drawn while the slide renders, animated step by step",
+  "keywords": [
+    "chart",
+    "hinote",
+    "hono",
+    "slides",
+    "tanstack"
+  ],
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/chart"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "test": "bun test",
+    "typecheck": "bun check",
+    "prepack": "bun scripts/build.ts"
+  },
+  "dependencies": {
+    "@hinote/shared": "workspace:^",
+    "@tanstack/charts": "~1.5.0",
+    "hono": "catalog:"
+  },
+  "devDependencies": {
+    "rolldown": "catalog:"
+  }
+}

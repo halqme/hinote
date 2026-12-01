@@ -1,0 +1,62 @@
+{
+  "name": "hinote",
+  "version": "0.5.2",
+  "private": false,
+  "description": "Write slides with Hono and Hono/JSX: the CLI, with @hinote/core",
+  "keywords": [
+    "bun",
+    "hono",
+    "jsx",
+    "presentation",
+    "slides"
+  ],
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/hinote"
+  },
+  "bin": {
+    "hinote": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check",
+    "lint": "oxdg src --circular --fail-on-circular",
+    "format": "bun fmt",
+    "prepack": "bun ../../scripts/build-package.ts",
+    "build": "bun ../../scripts/build-package.ts"
+  },
+  "dependencies": {
+    "@hinote/core": "workspace:*",
+    "rolldown": "catalog:"
+  },
+  "peerDependencies": {
+    "hono": "catalog:"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "bun",
+      "version": ">=1.4.4",
+      "onFail": "warn"
+    }
+  }
+}

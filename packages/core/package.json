@@ -1,0 +1,59 @@
+{
+  "name": "@hinote/core",
+  "version": "0.5.2",
+  "description": "Slides as a Hono app, written in Hono/JSX",
+  "keywords": [
+    "hono",
+    "jsx",
+    "presentation",
+    "slides"
+  ],
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/core"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client-global.d.ts",
+      "default": "./dist/client-global.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check && bun x tsc -p tsconfig.client.json --noEmit",
+    "lint": "oxdg src --circular --fail-on-circular",
+    "format": "bun fmt",
+    "prepack": "bun scripts/build.ts",
+    "build": "bun scripts/build.ts"
+  },
+  "dependencies": {
+    "@hinote/shared": "workspace:^",
+    "@hinote/types": "workspace:^"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "rolldown": "catalog:"
+  },
+  "peerDependencies": {
+    "hono": "catalog:"
+  }
+}

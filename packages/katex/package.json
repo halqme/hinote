@@ -1,0 +1,44 @@
+{
+  "name": "@hinote/katex",
+  "version": "0.5.2",
+  "description": "<Math> for hinote: LaTeX rendered as MathML with KaTeX",
+  "keywords": [
+    "hinote",
+    "hono",
+    "katex",
+    "math",
+    "slides"
+  ],
+  "license": "MIT",
+  "author": "HALQME",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/halqme/hinote.git",
+    "directory": "packages/katex"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/build-package.ts",
+    "test": "bun test",
+    "typecheck": "bun check",
+    "prepack": "bun ../../scripts/build-package.ts"
+  },
+  "dependencies": {
+    "@hinote/shared": "workspace:^",
+    "hono": "catalog:",
+    "katex": "^0.19.1"
+  }
+}

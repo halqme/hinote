@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // client.ts declares the browser global for the whole program that
+  // includes it, so this one, which checks server code, leaves it out.
+  "exclude": ["node_modules", "dist", "src/client.ts"]
+}

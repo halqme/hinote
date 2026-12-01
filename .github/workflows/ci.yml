@@ -23,7 +23,11 @@ jobs:
         with:
           node-version: lts/*
       - run: bun install --frozen-lockfile
+      # Every package has the same version.
+      - run: bun scripts/version.ts
       - run: bun fmt --check
       - run: bun run typecheck
       - run: bun run lint
+      # The examples import the workspace packages as installed, from dist/.
+      - run: bun run build
       - run: bun test
