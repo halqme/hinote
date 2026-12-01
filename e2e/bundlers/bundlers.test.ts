@@ -2,22 +2,47 @@ import { expect, test } from "bun:test";
 // One deck, its <Script> file and chart modules bundled by the hinote CLI and
 // by another bundler, served and opened in a browser: the page behaves the
 // same, since the CLI bundles as any bundler does.
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
 import { Hono } from "hono";
 
+// The Chromium hinote snapshot drives, found and driven the same way.
 import {
   type CapturePage,
   findBrowser,
   withBrowser,
-} from "../src/snapshot/browser.ts";
-import { makeDeck } from "./fixtures/bundlers/deck.tsx";
-import { inTempDir, run } from "./support.ts";
+} from "../../packages/hinote/src/snapshot/browser.ts";
+import { makeDeck } from "./deck.tsx";
 
-const fixture = join(import.meta.dir, "fixtures/bundlers");
+const fixture = import.meta.dir;
 const browser = findBrowser();
+
+async function inTempDir(use: (dir: string) => Promise<void>) {
+  const dir = await mkdtemp(join(tmpdir(), "hinote-bundlers-"));
+  try {
+    await use(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// The hinote CLI as this project installed it.
+async function hinote(args: string[]) {
+  const proc = Bun.spawn(["bunx", "hinote", ...args], {
+    cwd: fixture,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stderr, code] = await Promise.all([
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { stderr, code };
+}
 
 type Seen = {
   // What the <Script> file wrote on its slide.
@@ -46,6 +71,17 @@ const BARS = `Object.fromEntries([...document.querySelectorAll(".is-active [data
     ? [...figure.querySelectorAll(".ts-chart__bar rect")].map((bar) => Math.round(bar.getBBox().height))
     : "not drawn",
 ]))`;
+
+// The bars of one chart in what BARS saw, or none.
+function heights(seen: unknown, label: string): number[] {
+  const bars: unknown =
+    typeof seen === "object" && seen !== null
+      ? Object.entries(seen).find(([key]) => key === label)?.[1]
+      : undefined;
+  return Array.isArray(bars)
+    ? bars.filter((height) => typeof height === "number")
+    : [];
+}
 
 // `at(n)` is the URL of slide n.
 async function look(page: CapturePage, at: (n: number) => string) {
@@ -147,8 +183,9 @@ test.skipIf(!browser)(
         ["build", deckFile, "-o", site],
         ["build", deckFile, "--single", "-o", single],
       ]) {
-        const built = await run(args, dir);
+        const built = await hinote(args);
         expect(built.stderr).toBe("");
+        expect(built.code).toBe(0);
       }
       // The CLI's site, the CLI's one file, and esbuild's server.
       const host = serveDirectory(site);
@@ -175,17 +212,19 @@ test.skipIf(!browser)(
         // And they work: the <Script> file ran, the page drew both charts, and
         // each step moved its own chart, the built-in one at the first and the
         // module's at the second, from the first quarter to the second.
-        const [opened, first, second] = seen.esbuild.bars as Record<
-          string,
-          number[]
-        >[];
+        const [opened, first, second] = seen.esbuild.bars;
         expect(seen.esbuild.counter).toBe("ran");
-        const grew = (from?: number[], to?: number[]) =>
-          (from ?? []).every((height, i) => (to?.[i] ?? 0) > height * 2);
-        expect(opened?.["Built-in"]).toEqual(opened?.Module);
-        expect(grew(opened?.["Built-in"], first?.["Built-in"])).toBe(true);
-        expect(first?.Module).toEqual(opened?.Module);
-        expect(grew(first?.Module, second?.Module)).toBe(true);
+        const grew = (from: number[], to: number[]) =>
+          from.length > 0 &&
+          from.every((height, i) => (to[i] ?? 0) > height * 2);
+        expect(heights(opened, "Built-in")).toEqual(heights(opened, "Module"));
+        expect(
+          grew(heights(opened, "Built-in"), heights(first, "Built-in")),
+        ).toBe(true);
+        expect(heights(first, "Module")).toEqual(heights(opened, "Module"));
+        expect(grew(heights(first, "Module"), heights(second, "Module"))).toBe(
+          true,
+        );
       } finally {
         await host.stop(true);
         await own.stop(true);

@@ -49,11 +49,6 @@
     "@hinote/core": "workspace:*",
     "rolldown": "catalog:"
   },
-  "devDependencies": {
-    "@hinote/chart": "workspace:*",
-    "@hinote/types": "workspace:*",
-    "esbuild": "^0.28.2"
-  },
   "peerDependencies": {
     "hono": "catalog:"
   },
