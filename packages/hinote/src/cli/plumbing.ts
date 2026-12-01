@@ -18,7 +18,7 @@ import {
 
 import { decode, referencedPaths, remoteUrls } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
-import { inlineScripts } from "../build/scripts.ts";
+import { bundleScripts, inlineScripts } from "../build/scripts.ts";
 import { resolveInside } from "../build/server.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { numberFlag, stringFlag } from "./args.ts";
@@ -247,7 +247,7 @@ export const render: Command = {
   summary: "Print one page of the deck as HTML",
   args: DECK_ARG,
   maxArgs: 1,
-  description: `Renders the deck and prints one page. <Script> files stay as placeholders; pipe the page through \`hinote inline\` to bundle them in.
+  description: `Renders the deck and prints one page. It imports <Script> files by their file URL, unbundled; pipe the page through \`hinote inline\` to bundle them in.
 
 static is the one-file page that build --single writes, with every slide. view and presenter are the page of one slide, --slide, as the deck answers it at /3 and /presenter/3, here without sync.`,
   flags: {
@@ -514,7 +514,7 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
             hint: "Paths are relative to the deck file, and must stay inside its directory.",
           });
       if (problems.every((p) => p.code !== "render"))
-        await inlineScripts(await deck.render()).catch((error) => {
+        await bundleScripts(await deck.render()).catch((error) => {
           if (!isHinoteError(error)) throw error;
           problems.push({ code: "script", message: error.message });
         });

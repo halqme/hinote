@@ -8,20 +8,43 @@ export type ScriptProps = {
   src: URL | string;
 };
 
-// Marks where a page needs a script. A file URL leaves a placeholder that the
-// hinote CLI (dev, build, snapshot) bundles with the deck's other <Script>
-// files, and the page loads once, after window.hinote exists. A string is an
-// ordinary module script the page loads from that URL.
+// A module script that imports a file by its file URL. Whoever bundles the
+// file, the hinote CLI or the deck's own build, names its bundle under that
+// URL in the page's import map. It is named after the file, so the page runs
+// it once, after window.hinote exists.
+export function importModule(href: string, code: string) {
+  return jsx("script", {
+    type: "module",
+    "data-hinote-script": href,
+    dangerouslySetInnerHTML: { __html: code.replace(/</g, "\\u003c") },
+  });
+}
+
+// The file URLs a page's module scripts import, each once: what the import
+// map has to name.
+export function fileImports(html: string): string[] {
+  const found = new Set<string>();
+  for (const [, href] of html.matchAll(
+    /\bimport\s*(?:[\w${}\s,*]+\bfrom\s*)?"(file:\/\/[^"]+)"/g,
+  ))
+    if (href) found.add(href);
+  return [...found];
+}
+
+// Marks where a page needs a script. A file URL is imported by that URL, so
+// whoever bundles the deck, the hinote CLI or its own build, bundles the file
+// and names the bundle in the import map. A string is an ordinary module
+// script the page loads from that URL.
 export function Script(props: ScriptProps) {
   if (props.src instanceof URL) {
     if (props.src.protocol !== "file:")
       throw new HinoteError(
         `<Script src> must be a file URL or a string, not ${props.src.href}.`,
       );
-    return jsx("script", {
-      type: "module",
-      "data-hinote-src": props.src.href,
-    });
+    return importModule(
+      props.src.href,
+      `import ${JSON.stringify(props.src.href)};`,
+    );
   }
   if (typeof props.src !== "string" || props.src === "")
     throw new HinoteError("<Script> needs src.");

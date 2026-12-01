@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { Hinote, Step } from "@hinote/core";
+import { fileImports } from "@hinote/core/internal";
 
 import described from "../src/described.chart.ts";
 import {
@@ -47,11 +48,8 @@ function entriesIn(html: string): (Entry & { module: string })[] {
   }));
 }
 
-// The <Script> placeholders the hinote CLI bundles.
-const modulesIn = (html: string) =>
-  [...html.matchAll(/<script type="module" data-hinote-src="([^"]+)">/g)].map(
-    (m) => m[1],
-  );
+// The files the page imports by file URL, which a build has to bundle.
+const modulesIn = (html: string) => fileImports(html);
 
 // The scenes the page draws for the first chart on it, one for each step,
 // from the module its entry names.
@@ -159,21 +157,29 @@ test("the page lays out each kind of chart exactly as the server drew it", async
   }
 });
 
-// In a server of your own, which bundles the module itself.
-test("src points the page at a module bundled elsewhere, and names it in the entry", async () => {
-  const html = await render(() => (
-    <Chart
-      label="Sales"
-      chart={monthly}
-      data={q1}
-      src="/assets/monthly.chart.js"
-    />
-  ));
-  expect(modulesIn(html)).toEqual([]);
+// In a server of your own, which bundles the module itself and names the
+// bundle in the deck's import map.
+test("a served page imports the chart module through the deck's import map, and is refused without it", async () => {
+  const deck = () =>
+    new Hinote().slide(() => <Chart label="Sales" chart={monthly} data={q1} />);
+  const unbundled = deck();
+  let error: unknown;
+  unbundled.onError((err, c) => {
+    error = err;
+    return c.text("failed", 500);
+  });
+  expect((await unbundled.request("/1")).status).toBe(500);
+  expect(error).toMatchObject({ code: "script-unbundled" });
+
+  const bundled = deck();
+  bundled.importMap = { [monthly.url]: "/assets/monthly.chart.js" };
+  const page = await bundled.request("/1");
+  expect(page.status).toBe(200);
+  const html = await page.text();
   expect(html).toContain(
-    '<script type="module" src="/assets/monthly.chart.js"></script>',
+    `<script type="importmap">${JSON.stringify({ imports: { [monthly.url]: "/assets/monthly.chart.js" } })}</script>`,
   );
-  expect(entriesIn(html)[0]?.module).toBe("/assets/monthly.chart.js");
+  expect(entriesIn(html)[0]?.module).toBe(monthly.url);
 });
 
 test("asks for a chart from defineChart in a chart module, which the page can load too", async () => {

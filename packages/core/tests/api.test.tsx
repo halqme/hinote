@@ -1186,7 +1186,7 @@ describe("async rendering", () => {
 });
 
 describe("Script", () => {
-  test("marks a file for the CLI to bundle, or loads a URL as is", async () => {
+  test("imports a file by its file URL for a build to bundle, or loads a URL as is", async () => {
     const file = new URL("file:///deck/chart.client.tsx");
     const html = await deckOf(
       new Hinote().slide(() => (
@@ -1197,7 +1197,7 @@ describe("Script", () => {
       )),
     ).render();
     expect(html).toContain(
-      '<script type="module" data-hinote-src="file:///deck/chart.client.tsx"></script>',
+      '<script type="module" data-hinote-script="file:///deck/chart.client.tsx">import "file:///deck/chart.client.tsx";</script>',
     );
     expect(html).toContain(
       '<script type="module" src="/js/built.js"></script>',
@@ -1215,14 +1215,12 @@ describe("Script", () => {
     }
   });
 
-  // Only the CLI bundles a file; a page that would carry a script that never
-  // runs is refused instead, with how to pass a built one.
-  test("a deck served on its own refuses a page whose <Script> file was never bundled", async () => {
-    const deck = deckOf(
-      new Hinote().slide(() => (
-        <Script src={new URL("file:///deck/poll.client.tsx")} />
-      )),
-    );
+  // A file URL is imported by that URL, which a build names in the import
+  // map. A page that would import a file nothing bundled is refused, with how
+  // to name its bundle.
+  test("a deck served on its own imports a <Script> file through its import map, and refuses a page without it", async () => {
+    const poll = new URL("file:///deck/poll.client.tsx");
+    const deck = deckOf(new Hinote().slide(() => <Script src={poll} />));
     let error: unknown;
     deck.onError((err, c) => {
       error = err;
@@ -1232,8 +1230,19 @@ describe("Script", () => {
     expect(error).toMatchObject({
       name: "HinoteError",
       code: "script-unbundled",
-      hint: expect.stringContaining('<Script src="'),
+      hint: expect.stringContaining("importMap"),
     });
+
+    deck.importMap = { [poll.href]: "/js/poll.js" };
+    const page = await deck.request("/");
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(
+      `<script type="importmap">{"imports":{"${poll.href}":"/js/poll.js"}}</script></head>`,
+    );
+    expect(html).toContain(
+      `<script type="module" data-hinote-script="${poll.href}">import "${poll.href}";</script>`,
+    );
 
     const built = deckOf(
       new Hinote().slide(() => <Script src="/js/poll.js" />),

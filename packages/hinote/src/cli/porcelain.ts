@@ -10,7 +10,7 @@ import type { DocumentOptions, Hinote } from "@hinote/core/internal";
 import { copyAssets, embedAssets } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
-import { inlineScripts, serveScripts } from "../build/scripts.ts";
+import { renderSingle, serveScripts } from "../build/scripts.ts";
 import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
@@ -196,13 +196,13 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // machine. On localhost dev turns them on; on the network only a deck that
     // says document: { presenter: true } gets them, since anyone who can reach the server
     // could read the notes and drive the slides.
-    const prepare = (loaded: Hinote<DocumentOptions>) => {
+    const prepare = async (loaded: Hinote<DocumentOptions>) => {
       loaded.live = true;
-      serveScripts(loaded);
       if (isLoopback(host)) loaded.presenter = true;
+      await serveScripts(loaded);
       return loaded;
     };
-    let deck = prepare(await loadDeckFile(deckFile));
+    let deck = await prepare(await loadDeckFile(deckFile));
     const app = createDevApp(() => deck, root);
     const server = await serve({ port, hostname: host, fetch: app.fetch });
 
@@ -241,7 +241,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       loading = loading.then(async () => {
         try {
           // Building the new deck tells open pages to reload (see deck/hub.ts).
-          deck = prepare(await loadDeckFile(deckFile));
+          deck = await prepare(await loadDeckFile(deckFile));
           out.event("reloaded", { file: deckFile }, "reloaded");
         } catch (error) {
           // Keep serving the last deck that loaded.
@@ -328,7 +328,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
       return;
     }
     const output = resolve(stringFlag(args, "output") ?? "dist/index.html");
-    const html = await inlineScripts(await deck.render());
+    const html = await renderSingle(deck);
     if (args.flags.embed) {
       const embedded = await embedAssets(html, dirname(deckFile));
       await writeOutput(output, embedded.html);

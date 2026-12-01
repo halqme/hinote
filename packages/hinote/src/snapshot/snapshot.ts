@@ -53,7 +53,7 @@ export async function takeSnapshots(
   const canvas = deck.canvas;
   // <Script> runs as it does in dev and build, so what it inserts at load is
   // in the picture and the layout report.
-  serveScripts(deck);
+  await serveScripts(deck);
   const app = createDevApp(() => deck, dirname(entry));
   const server = await serve({
     port: 0,

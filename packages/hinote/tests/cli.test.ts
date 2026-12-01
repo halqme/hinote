@@ -9,7 +9,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Hono } from "hono";
@@ -499,7 +499,7 @@ test("a <Script> .js that does not exist is its .ts or .tsx source", () =>
 
 // As any bundler builds a site's scripts: one build, with what the files
 // share in a chunk of its own.
-test("build bundles the deck's <Script> files in one build, and each page loads its own after the runtime", () =>
+test("build bundles the deck's <Script> files in one build, and each page imports its own through the import map", () =>
   inTempDir(async (dir) => {
     await writeFile(
       join(dir, "shared.ts"),
@@ -533,41 +533,48 @@ export default new Hinote()
     // Two entries and the chunk they share, which holds the shared code once.
     expect(files).toHaveLength(3);
     expect(code.filter((text) => text.includes("shared-code"))).toHaveLength(1);
-    const loaded = async (page: string) => {
-      const html = await readFile(join(dir, "site", page), "utf8");
-      expect(html).not.toContain("data-hinote-src");
-      const tags = [
-        ...html.matchAll(/<script type="module" src="([^"]+)"><\/script>/g),
-      ];
-      expect(tags).toHaveLength(1);
-      // After the runtime that defines window.hinote.
-      expect(html.indexOf(tags[0]?.[0] ?? "")).toBeGreaterThan(
-        html.indexOf("_hinote/client.js"),
-      );
-      return tags[0]?.[1];
-    };
-    // Each page names the file its slide needs, so a page that fetches the
-    // next slide loads the next file, and the same one runs once.
-    const [first, second, third] = await Promise.all(
-      ["2.html", "3.html", "4.html"].map(loaded),
+    // Every page carries the whole map, a page without scripts too: it
+    // fetches the next slides and runs theirs, and cannot add to its import
+    // map once a module has loaded.
+    const href = (name: string) =>
+      pathToFileURL(join(dir, `${name}.client.tsx`)).href;
+    const pageOf = (page: string) => readFile(join(dir, "site", page), "utf8");
+    const mapOf = (html: string) =>
+      (
+        JSON.parse(
+          /<script type="importmap">(.*?)<\/script>/.exec(html)?.[1] ?? "{}",
+        ) as { imports?: Record<string, string> }
+      ).imports ?? {};
+    const pages = await Promise.all(
+      ["index.html", "2.html", "3.html", "4.html"].map(pageOf),
     );
-    // A page without scripts maps them all too: it fetches the next slides
-    // and runs theirs, and cannot add to its import map after a module loads.
-    const start = await readFile(join(dir, "site/index.html"), "utf8");
-    const map = JSON.parse(
-      /<script type="importmap">(.*?)<\/script>/.exec(start)?.[1] ?? "{}",
-    ) as { imports?: Record<string, string> };
-    expect(Object.keys(map.imports ?? {}).sort()).toEqual(
-      ["a", "b"].map(
-        (name) => pathToFileURL(join(dir, `${name}.client.tsx`)).href,
-      ),
-    );
-    // The page loads the same file the map names, so a module imported both
-    // ways runs once.
-    expect(Object.values(map.imports ?? {})).toContain(`./${first}`);
-    expect(first).toStartWith("_hinote/scripts/a.client-");
-    expect(second).toStartWith("_hinote/scripts/b.client-");
-    expect(third).toBe(first);
+    for (const html of pages) {
+      const map = mapOf(html);
+      expect(Object.keys(map).sort()).toEqual([href("a"), href("b")]);
+      // It names the files the build wrote.
+      for (const target of Object.values(map))
+        expect(files).toContain(basename(target));
+    }
+    // Each page imports the file its slide needs, after the runtime that
+    // defines window.hinote, so a page that fetches the next slide imports
+    // the next file, and the same one runs once.
+    const imported = (html: string) =>
+      [
+        ...html.matchAll(
+          /<script type="module" data-hinote-script="[^"]+">import "([^"]+)";<\/script>/g,
+        ),
+      ].map((m) => {
+        expect(html.indexOf(m[0])).toBeGreaterThan(
+          html.indexOf("_hinote/client.js"),
+        );
+        return m[1];
+      });
+    expect(pages.map(imported)).toEqual([
+      [],
+      [href("a")],
+      [href("b")],
+      [href("a")],
+    ]);
 
     // In one file, the same files sit in the import map.
     const built = await run(
@@ -576,7 +583,9 @@ export default new Hinote()
     );
     expect(built.stderr).toBe("");
     const html = await readFile(join(dir, "out/index.html"), "utf8");
-    expect(html).not.toContain("data-hinote-src");
+    expect(Object.keys(mapOf(html))).toEqual(
+      expect.arrayContaining([href("a"), href("b")]),
+    );
     expect(inlinedCode(html).split("shared-code")).toHaveLength(2);
 
     await writeFile(join(dir, "b.client.tsx"), "export const = ;");
@@ -1080,9 +1089,12 @@ export default new Hinote()
     ).toBe(0);
     const rendered = await run(["render", "-o", "page.html"], dir);
     expect(rendered.code).toBe(0);
-    expect(await readFile(join(dir, "page.html"), "utf8")).toContain(
-      "data-hinote-src",
+    // The page imports the file by its URL, and nothing maps it yet.
+    const page = await readFile(join(dir, "page.html"), "utf8");
+    expect(page).toContain(
+      `import "${pathToFileURL(join(dir, "w.client.tsx")).href}";`,
     );
+    expect(page).not.toContain("importmap");
     const proc = Bun.spawn(["bun", cli, "inline"], {
       cwd: dir,
       stdin: Bun.file(join(dir, "page.html")),
@@ -1091,7 +1103,6 @@ export default new Hinote()
     const piped = await new Response(proc.stdout).text();
     expect(await proc.exited).toBe(0);
     expect(piped).toBe(await readFile(join(dir, "dist/index.html"), "utf8"));
-    expect(piped).not.toContain("data-hinote-src");
     expect(inlinedCode(piped)).toContain("wok");
 
     const listed = await run(["refs", "--json"], dir);

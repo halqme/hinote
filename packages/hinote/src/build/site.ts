@@ -20,7 +20,7 @@ export async function writeSite(
   deckDir: string,
   outDir: string,
 ): Promise<{ pages: string[]; copied: string[] }> {
-  const scripts = serveScripts(deck);
+  const { files } = await serveScripts(deck);
   const result = await toSSG(deck, { mkdir, writeFile }, { dir: outDir });
   if (!result.success)
     throw result.error instanceof HinoteError
@@ -29,7 +29,6 @@ export async function writeSite(
           `Could not write the site: ${result.error?.message ?? "unknown error"}`,
         );
   // The <Script> files the pages load, as a site serves its bundled scripts.
-  const { files } = await scripts();
   if (files.size > 0)
     await mkdir(join(outDir, SCRIPTS_DIR), { recursive: true });
   for (const [name, code] of files)

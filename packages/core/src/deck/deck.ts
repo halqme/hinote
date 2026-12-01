@@ -10,6 +10,7 @@ import { validator } from "hono/validator";
 import { baseHref, rootRoute, slideRoute } from "../client/location.ts";
 import type { Role } from "../client/player.ts";
 import { citationOrder, numberCitations } from "../components/cite.tsx";
+import { fileImports } from "../components/script.tsx";
 import { HinoteError } from "../errors.ts";
 import { isPlainObject } from "../guards.ts";
 import { didYouMean } from "../suggest.ts";
@@ -411,8 +412,12 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   presenter: boolean;
   // Set by `hinote dev`: pages listen for reloads even without the presenter.
   live = false;
-  // Set by the hinote CLI to bundle <Script> files into each page it serves.
-  transform?: (html: string) => Promise<string>;
+  // Where the browser finds each file a slide imports by its file URL, such
+  // as a <Script> file or a chart module, once a build of your own bundled
+  // it: { [new URL("./poll.client.ts", import.meta.url).href]:
+  // "/assets/poll.js" }. Every page carries it as its import map. The hinote
+  // CLI writes its own.
+  importMap?: Readonly<Record<string, string>>;
   readonly #slides: Slide[] = [];
   readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
@@ -582,7 +587,9 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   // The single file `hinote build --single` writes: every slide in one page
   // that opens without a server, with the slide in the hash.
   async render(): Promise<string> {
-    return singlePage(await this.draw("static"));
+    return singlePage(await this.draw("static"), {
+      importMap: this.importMap,
+    });
   }
 
   // The page of one slide, as its route answers it. `base` is the deck root
@@ -599,6 +606,7 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
       sync: options.sync,
       stylesheet: stylesheetHref(drawn),
       script: RUNTIME_HREF,
+      importMap: this.importMap,
     });
   }
 
@@ -611,18 +619,19 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   }
 
   #html(role: Role, index: number, base: string, sync: Sync | undefined) {
-    const transform = this.transform;
     return cached(this.#pages, `${role} ${index} ${base} ${sync}`, () =>
       this.renderSlide(index, role, { base, sync }).then((rendered) => {
-        if (transform) return transform(rendered);
-        // Only the hinote CLI bundles a <Script> file. Served as it is, the
-        // page would carry a script that never runs.
-        if (rendered.includes(" data-hinote-src="))
+        // A file no build named in the import map: the browser cannot load
+        // it, so the script would never run.
+        const unbundled = fileImports(rendered).filter(
+          (href) => this.importMap?.[href] === undefined,
+        );
+        if (unbundled.length > 0)
           throw new HinoteError(
-            "A slide has <Script src> with a file URL, which only the hinote CLI bundles.",
+            `A slide imports ${unbundled.join(", ")}, which the import map does not name.`,
             {
               code: "script-unbundled",
-              hint: 'In a server of your own, bundle the file yourself and pass its URL as a string: <Script src="/scripts/poll.js" />.',
+              hint: 'Bundle the file for the browser and name its bundle under that URL: deck.importMap = { [new URL("./poll.client.ts", import.meta.url).href]: "/assets/poll.js" }. The hinote CLI does this itself.',
             },
           );
         return rendered;

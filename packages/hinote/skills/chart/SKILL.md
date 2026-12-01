@@ -113,7 +113,6 @@ import sales from "./sales.chart.ts";
 - `width` and `height` are canvas pixels, 1600 by 720 unless given.
 - `scale` enlarges the chart over TanStack's own size, 2.5 unless given, so its 11px labels read as small slide text. Lines and dots grow with it.
 - `animate={false}` keeps the SVG the server drew and adds no script.
-- `src` is for a server of your own; see below.
 - The first series takes the theme's accent color.
 
 ## How it runs
@@ -122,4 +121,4 @@ import sales from "./sales.chart.ts";
 - Each chart's small inline script imports its module, `bars` and the like included, which `@hinote/chart` ships as a chart module of its own, and hands it each step's data. When the chart's slide is shown, TanStack's host (`mountChartRenderer` with `@tanstack/charts/motion`) draws it again in place of the SVG, grows it in, and moves it to each step's data; off its slide it is the server's SVG again. Motion honors `prefers-reduced-motion`.
 - Labels are measured the same way on the server and in the page, so the chart the page draws lies exactly where the server's was.
 - The hinote CLI bundles the chart modules with the deck's other `<Script>` files, with only the parts of TanStack Charts they import, and what they share once: about 50 KB gzipped for a bar chart.
-- In a server of your own, which the CLI does not bundle for, bundle each chart module for the browser yourself, `@hinote/chart/described` for `bars` and the like, with code splitting so the modules share TanStack Charts, and pass each one's URL as `src`, as with `<Script>`. The chart's script imports that URL. Without `src`, the deck refuses the page with `script-unbundled`.
+- In a server of your own, which the CLI does not bundle for, bundle each chart module for the browser yourself, `@hinote/chart/described` for `bars` and the like, with code splitting so the modules share TanStack Charts, and name each bundle in the deck's import map under the module's URL: `deck.importMap = { [sales.url]: "/assets/sales.js", [described.url]: "/assets/described.js" }`, with `described` imported from `@hinote/chart/described`. Without it, the deck refuses the page with `script-unbundled`.

@@ -8,6 +8,7 @@ export { defaultTheme, mergeTheme } from "./deck/theme.ts";
 export { transitionName } from "./deck/transition.ts";
 export { stepsIn } from "./components/step.tsx";
 export { voidElements } from "./components/morph.tsx";
+export { fileImports } from "./components/script.tsx";
 export { HinoteError, isHinoteError } from "./errors.ts";
 export { isPlainObject } from "./guards.ts";
 export { closest } from "./suggest.ts";
