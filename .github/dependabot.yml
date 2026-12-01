@@ -1,6 +1,8 @@
 # Every update, for the packages and for the CI actions, comes in one pull
-# request a week. bench/ is left out: it pins each tool at the version the
-# comparison measured.
+# request a week. The bun entry covers the workspace, packages/* and
+# examples/*, and the ranges in the root's workspaces.catalog. bench/ is
+# left out: Slidev, Marp, and hono-decks stay at the versions the comparison
+# measured, and the hinote decks install hinote from this checkout or npm.
 version: 2
 
 multi-ecosystem-groups:
