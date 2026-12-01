@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "jsxImportSource": "hono/jsx/dom"
-  },
-  "include": ["**/*.client.ts", "**/*.client.tsx"],
-  "exclude": ["node_modules"]
-}

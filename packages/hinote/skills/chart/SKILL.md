@@ -102,7 +102,7 @@ import sales from "./sales.chart.ts";
 
 - `chart` takes the module, and `data` its data, or `steps` one set of data for each step.
 - Import `defineChart`, the marks, and the scales from `@hinote/chart`: everything `@tanstack/charts` exports, plus `scaleBand`, `scaleLinear`, `scaleOrdinal`, `scalePoint`, and `scaleUtc`. The deck does not install `@tanstack/charts` itself, so the server and the page use the same version.
-- The page loads the module as a `<Script>`, so it runs in the browser: keep server-only code, such as reading files, in the slide, and pass the result as data.
+- The page imports the module too, as it does a client module, so it runs in the browser: keep server-only code, such as reading files, in the slide, and pass the result as data.
 - The data reaches the page as JSON, so it holds strings, numbers, booleans, arrays, and plain objects. Turn dates into numbers or strings, and back inside `define` if a scale needs them.
 - For steps, give marks a `key` that stays the same, and fix the axes with a configured scale (`scaleLinear().domain([0, 300])`): a scale given as a factory fits each step's own data.
 - A definition passed as `chart` directly is refused, with the module form as the hint: the page could not draw it again.
@@ -120,5 +120,5 @@ import sales from "./sales.chart.ts";
 - The server draws the last step as SVG: what the slide shows with every step out, in a printout, a snapshot, the presenter's previews, or a page without scripts. Each step after the first is a step of the slide, numbered with its `<Step>`s in document order.
 - Each chart's small inline script imports its module, `bars` and the like included, which `@hinote/chart` ships as a chart module of its own, and hands it each step's data. When the chart's slide is shown, TanStack's host (`mountChartRenderer` with `@tanstack/charts/motion`) draws it again in place of the SVG, grows it in, and moves it to each step's data; off its slide it is the server's SVG again. Motion honors `prefers-reduced-motion`.
 - Labels are measured the same way on the server and in the page, so the chart the page draws lies exactly where the server's was.
-- The hinote CLI bundles the chart modules with the deck's other `<Script>` files, with only the parts of TanStack Charts they import, and what they share once: about 50 KB gzipped for a bar chart.
+- The hinote CLI bundles the chart modules with the deck's client modules, with only the parts of TanStack Charts they import, and what they share once: about 50 KB gzipped for a bar chart.
 - In a server of your own, which the CLI does not bundle for, bundle each chart module for the browser yourself, `@hinote/chart/described` for `bars` and the like, with code splitting so the modules share TanStack Charts, and name each bundle in the deck's import map under the module's URL: `deck.importMap = { [sales.url]: "/assets/sales.js", [described.url]: "/assets/described.js" }`, with `described` imported from `@hinote/chart/described`. Without it, the deck refuses the page with `script-unbundled`.

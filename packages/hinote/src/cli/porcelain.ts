@@ -58,7 +58,7 @@ export const init: Command = {
   maxArgs: 1,
   description: `Writes deck.tsx, style.css, tsconfig.json, and package.json into the directory (the current one by default), then installs with the package manager that ran hinote: bunx runs bun install, npx runs npm install. It never overwrites a file. Where a package.json already exists it is left alone, nothing is installed, and the packages to add are printed.
 
---diff writes nothing. It compares an existing project with what this version of init writes: tsconfig.json and tsconfig.client.json line by line, and the package ranges in package.json. deck.tsx and style.css are yours, so it leaves them out. Take what you want from the report by hand.`,
+--diff writes nothing. It compares an existing project with what this version of init writes: tsconfig.json line by line, and the package ranges in package.json. deck.tsx and style.css are yours, so it leaves them out. Take what you want from the report by hand.`,
   flags: {
     install: {
       type: "boolean",

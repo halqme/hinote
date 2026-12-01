@@ -9,12 +9,15 @@ import { fileURLToPath } from "node:url";
 import described from "@hinote/chart/described";
 import { build } from "esbuild";
 
+import counter from "./counter.client.ts";
+import sales from "./sales.chart.ts";
+
 const dist = fileURLToPath(new URL("./dist", import.meta.url));
 
-// Each file a slide imports, by the URL it imports it by.
+// Each module a slide puts on the page, by the URL the page imports it by.
 const files = {
-  counter: new URL("./counter.client.ts", import.meta.url).href,
-  sales: new URL("./sales.chart.ts", import.meta.url).href,
+  counter: counter.url,
+  sales: sales.url,
   described: described.url,
 };
 

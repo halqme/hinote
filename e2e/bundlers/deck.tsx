@@ -3,6 +3,7 @@
 import { bars, Chart } from "@hinote/chart";
 import { Hinote, Script } from "@hinote/core";
 
+import counter from "./counter.client.ts";
 import sales from "./sales.chart.ts";
 
 const q1 = [
@@ -19,7 +20,7 @@ export default new Hinote()
   .slide(
     <section>
       <p class="counter">waiting</p>
-      <Script src={new URL("./counter.client.ts", import.meta.url)} />
+      <Script module={counter} />
     </section>,
   )
   .slide(

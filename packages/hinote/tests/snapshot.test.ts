@@ -534,23 +534,27 @@ test.skipIf(!browser)(
     await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "insert.client.ts"),
-        `const slide = document.querySelectorAll("#deck .slide")[0]!;
-const marker = document.createElement("div");
-marker.style.cssText = "width:200px;height:200px;background:#ff00aa";
-const edge = document.createElement("div");
-edge.textContent = "past the edge";
-edge.style.cssText = "position:absolute;left:1900px;top:400px;width:80px";
-slide.append(marker, edge);
+        `import { clientModule } from ${JSON.stringify(api)};
+export default clientModule(import.meta.url, () => {
+  const slide = document.querySelectorAll("#deck .slide")[0]!;
+  const marker = document.createElement("div");
+  marker.style.cssText = "width:200px;height:200px;background:#ff00aa";
+  const edge = document.createElement("div");
+  edge.textContent = "past the edge";
+  edge.style.cssText = "position:absolute;left:1900px;top:400px;width:80px";
+  slide.append(marker, edge);
+});
 `,
       );
       await writeFile(
         join(dir, "deck.tsx"),
         `import { Hinote, Script } from ${JSON.stringify(api)}
+import insert from "./insert.client.ts"
 export default new Hinote()
 .slide(() => (
     <div>
       <p>filled in by a script</p>
-      <Script src={new URL("./insert.client.ts", import.meta.url)} />
+      <Script module={insert} />
     </div>
   ))
 .slide(() => <p>no script here</p>);

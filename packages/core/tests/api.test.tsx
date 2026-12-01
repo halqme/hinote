@@ -7,6 +7,7 @@ import {
   Card,
   Center,
   Cite,
+  clientModule,
   Column,
   Contents,
   Flow,
@@ -1186,31 +1187,41 @@ describe("async rendering", () => {
 });
 
 describe("Script", () => {
-  test("imports a file by its file URL for a build to bundle, or loads a URL as is", async () => {
-    const file = new URL("file:///deck/chart.client.tsx");
+  const poll = clientModule("file:///deck/poll.client.ts", (hinote) => {
+    hinote.send("poll");
+  });
+
+  test("imports a client module by its file URL and runs its setup once, or loads a built script as is", async () => {
+    let ran = false;
+    const quiet = clientModule("file:///deck/quiet.client.ts", () => {
+      ran = true;
+    });
     const html = await deckOf(
       new Hinote().slide(() => (
         <div>
-          <Script src={file} />
+          <Script module={poll} />
+          <Script module={quiet} />
           <Script src="/js/built.js" />
         </div>
       )),
     ).render();
     expect(html).toContain(
-      '<script type="module" data-hinote-script="file:///deck/chart.client.tsx">import "file:///deck/chart.client.tsx";</script>',
+      '<script type="module" data-hinote-script="file:///deck/poll.client.ts">import client from "file:///deck/poll.client.ts";client.setup(hinote);</script>',
     );
     expect(html).toContain(
       '<script type="module" src="/js/built.js"></script>',
     );
+    // The server only reads where the module is; its code runs in the page.
+    expect(ran).toBe(false);
   });
 
   // The browser would request the source as it is and fail.
-  test("rejects a string src that names a source file, and says to pass a URL", async () => {
+  test("rejects a string src that names a source file, and says to write a client module", async () => {
     for (const src of ["./widget.client.tsx", "./w.ts", "./w.jsx"]) {
       const slide = new Hinote().slide(() => <Script src={src} />);
       await expect(deckOf(slide).render()).rejects.toMatchObject({
         code: "script-src",
-        hint: expect.stringContaining("import.meta.url"),
+        hint: expect.stringContaining("clientModule(import.meta.url"),
       });
     }
   });
@@ -1218,9 +1229,8 @@ describe("Script", () => {
   // A file URL is imported by that URL, which a build names in the import
   // map. A page that would import a file nothing bundled is refused, with how
   // to name its bundle.
-  test("a deck served on its own imports a <Script> file through its import map, and refuses a page without it", async () => {
-    const poll = new URL("file:///deck/poll.client.tsx");
-    const deck = deckOf(new Hinote().slide(() => <Script src={poll} />));
+  test("a deck served on its own imports a client module through its import map, and refuses a page without it", async () => {
+    const deck = deckOf(new Hinote().slide(() => <Script module={poll} />));
     let error: unknown;
     deck.onError((err, c) => {
       error = err;
@@ -1233,15 +1243,11 @@ describe("Script", () => {
       hint: expect.stringContaining("importMap"),
     });
 
-    deck.importMap = { [poll.href]: "/js/poll.js" };
+    deck.importMap = { [poll.url]: "/js/poll.js" };
     const page = await deck.request("/");
     expect(page.status).toBe(200);
-    const html = await page.text();
-    expect(html).toContain(
-      `<script type="importmap">{"imports":{"${poll.href}":"/js/poll.js"}}</script></head>`,
-    );
-    expect(html).toContain(
-      `<script type="module" data-hinote-script="${poll.href}">import "${poll.href}";</script>`,
+    expect(await page.text()).toContain(
+      `<script type="importmap">{"imports":{"${poll.url}":"/js/poll.js"}}</script></head>`,
     );
 
     const built = deckOf(
@@ -1262,11 +1268,14 @@ describe("Script", () => {
     expect(html.endsWith(`${packaged}</body></html>`)).toBe(true);
   });
 
-  test("rejects a URL that is not a file and an empty src", async () => {
-    for (const src of [new URL("https://example.com/x.js"), ""]) {
-      const slide = new Hinote().slide(() => <Script src={src} />);
-      await expect(deckOf(slide).render()).rejects.toThrow(HinoteError);
-    }
+  test("rejects a module that is not a client module, and an empty src", async () => {
+    for (const script of [
+      () => <Script module={{} as never} />,
+      () => <Script src="" />,
+    ])
+      await expect(
+        deckOf(new Hinote().slide(script)).render(),
+      ).rejects.toMatchObject({ name: "HinoteError", code: "script-module" });
   });
 });
 

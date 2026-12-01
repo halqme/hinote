@@ -1,12 +1,20 @@
 import { jsx } from "hono/jsx";
 
 import { HinoteError } from "../errors.ts";
+import { type ClientModule, isClientModule } from "./client-module.ts";
 
-export type ScriptProps = {
-  // A file to bundle for the browser, `new URL("./chart.client.tsx",
-  // import.meta.url)`, or the URL of a script you built yourself.
-  src: URL | string;
-};
+export type ScriptProps =
+  | {
+      // A client module the slide imports:
+      // import poll from "./poll.client.ts"; <Script module={poll} />.
+      module: ClientModule;
+      src?: never;
+    }
+  | {
+      // The URL of a script you built yourself, which the page loads as it is.
+      module?: never;
+      src: string;
+    };
 
 // A module script that imports a file by its file URL. Whoever bundles the
 // file, the hinote CLI or the deck's own build, names its bundle under that
@@ -31,31 +39,38 @@ export function fileImports(html: string): string[] {
   return [...found];
 }
 
-// Marks where a page needs a script. A file URL is imported by that URL, so
-// whoever bundles the deck, the hinote CLI or its own build, bundles the file
-// and names the bundle in the import map. A string is an ordinary module
-// script the page loads from that URL.
+const MODULE_HINT =
+  "Put the code in a client module, export default clientModule(import.meta.url, (hinote) => { ... }), import it in the slide, and pass it: <Script module={poll} />.";
+
+// Puts a client module on the page: the page imports it, once, and runs its
+// setup with the page's hinote. A string src is an ordinary module script
+// the page loads from that URL, such as one you built yourself.
 export function Script(props: ScriptProps) {
-  if (props.src instanceof URL) {
-    if (props.src.protocol !== "file:")
-      throw new HinoteError(
-        `<Script src> must be a file URL or a string, not ${props.src.href}.`,
-      );
+  if (props.module !== undefined) {
+    if (!isClientModule(props.module))
+      throw new HinoteError("<Script module> must be a client module.", {
+        code: "script-module",
+        hint: MODULE_HINT,
+      });
+    const url = JSON.stringify(props.module.url);
     return importModule(
-      props.src.href,
-      `import ${JSON.stringify(props.src.href)};`,
+      props.module.url,
+      `import client from ${url};client.setup(hinote);`,
     );
   }
   if (typeof props.src !== "string" || props.src === "")
-    throw new HinoteError("<Script> needs src.");
+    throw new HinoteError(
+      "<Script> needs a module, or the src of a built script.",
+      {
+        code: "script-module",
+        hint: MODULE_HINT,
+      },
+    );
   // A browser loads a string as is, and cannot run TypeScript or JSX.
   if (/\.(?:[cm]?ts|tsx|jsx)(?:[?#].*)?$/.test(props.src))
     throw new HinoteError(
       `<Script src="${props.src}"> names a source file, which the browser cannot load.`,
-      {
-        code: "script-src",
-        hint: `Pass a file URL so hinote bundles it: <Script src={new URL("${props.src}", import.meta.url)} />`,
-      },
+      { code: "script-src", hint: MODULE_HINT },
     );
   return jsx("script", { type: "module", src: props.src });
 }

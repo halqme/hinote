@@ -1,43 +1,48 @@
 # Code in the browser
 
-Slides are HTML rendered on the server. For anything interactive, put the code in its own file and add `<Script>` to the slide.
+Slides are HTML rendered on the server. For anything interactive, put the code in a client module, a `*.client.tsx` file that exports `clientModule(import.meta.url, setup)`, import it in the slide with a relative path, and add it with `<Script module>`.
 
 ```tsx
 // slides/poll.tsx
 import { Hinote, Script } from "hinote";
 
+import poll from "../components/poll.client.tsx";
+
 export default new Hinote().slide(
   <section>
     <h2>Poll</h2>
     <div class="poll" />
-    <Script src={new URL("../components/poll.client.tsx", import.meta.url)} />
+    <Script module={poll} />
   </section>,
 );
 ```
 
 ```tsx
 // components/poll.client.tsx
-/// <reference types="hinote/client" />
-import type { Position, Role } from "hinote/client";
+/** @jsxImportSource hono/jsx/dom */
+import { clientModule, type Position } from "hinote";
 import { render } from "hono/jsx/dom";
 
-const role: Role = hinote.role;
-hinote.on("position", (position: Position) => position.slide);
-hinote.on("poll:vote", (choice) => count(choice as string));
+export default clientModule(import.meta.url, (hinote) => {
+  hinote.on("position", (position: Position) => position.slide);
+  hinote.on("poll:vote", (choice) => count(choice as string));
 
-hinote.mount(".poll", (slot) => {
-  render(
-    <button onClick={() => hinote.send("poll:vote", "a")}>A</button>,
-    slot,
-  );
+  hinote.mount(".poll", (slot) => {
+    render(
+      <button onClick={() => hinote.send("poll:vote", "a")}>A</button>,
+      slot,
+    );
+  });
 });
 ```
 
-- The file is bundled for the browser with JSX from `hono/jsx/dom` and runs once, when the first slide that uses it enters the page, however many slides use it. `hinote check` reports a file that does not bundle (`script`).
+- The server imports the module only to learn its URL; `setup` runs in the page, once, when the first slide that uses it enters, however many slides use it, with the page's `hinote`. Keep the module's top level free of browser code, such as `document`: the server reads it too.
+- The hinote CLI bundles every client module for the browser in one build and has the page import it; in a server of your own, your build does, and the deck's import map names each bundle (see `--ref serving`). `hinote check` reports a module that does not bundle (`script`).
+- `/** @jsxImportSource hono/jsx/dom */` at the top makes the file's JSX the DOM's, for TypeScript and for every bundler. A module without JSX needs nothing.
 - A page holds one slide at a time: moving to another fetches it and swaps it in. So a script finds its elements with `hinote.mount(selector, setup)`, not `document.querySelectorAll`, which would see only the slide on screen when the script ran. `setup` runs for each matching element of every slide as the slide enters, now and later. What it returns, if a function, runs as the slide leaves. A slide that enters again comes back as the server drew it, and `setup` runs again.
-- `/// <reference types="hinote/client" />` types the global `hinote`. Import `Position` and `Role` from `hinote/client`. Keep that import and the reference in the `*.client.tsx` file. A slide that imports `hinote/client` types `hinote` for every file in the program, and `hinote check` reports both that import and any `hinote.` outside a client file as `browser-global`. `init` excludes `*.client.tsx` from `tsconfig.json` and writes `tsconfig.client.json` for them.
+- `hinote` exists only in the page; `hinote check` reports a `hinote.` in a slide (`browser-global`). `Position`, `Role`, and `HinoteClient` are types from `hinote`.
 - The presenter's previews copy the slide's markup; `hinote.mount` never sees them.
-- `src` may name a `.js` file by the name it compiles to, as TypeScript imports do: when `./widget.client.js` does not exist, hinote bundles `./widget.client.ts` or `.tsx`. A package that ships its build can then write one URL that works from its source and from `dist/`.
+- `<Script src="/js/built.js" />` loads a script you built yourself as it is.
 
 ## Code that plays with its slide
 
@@ -45,15 +50,21 @@ hinote.mount(".poll", (slot) => {
 
 ```tsx
 // slides/growth.tsx
+import counter from "../components/counter.client.ts";
+
 <Play count={2} class="counter">0</Play>
-<Script src={new URL("../components/counter.client.ts", import.meta.url)} />
+<Script module={counter} />
 ```
 
 ```ts
 // components/counter.client.ts
-hinote.mount(".counter", (el) => {
-  hinote.observe(el, ({ active, step }) => {
-    el.textContent = active ? String(step * 100) : "0";
+import { clientModule } from "hinote";
+
+export default clientModule(import.meta.url, (hinote) => {
+  hinote.mount(".counter", (el) => {
+    hinote.observe(el, ({ active, step }) => {
+      el.textContent = active ? String(step * 100) : "0";
+    });
   });
 });
 ```
@@ -61,7 +72,7 @@ hinote.mount(".counter", (el) => {
 - The handler runs at once, then when `active` or `step` changes. Without `<Play>`, `step` is the slide's. It reports `active: false` one last time as its slide leaves the page, and then stops.
 - An element outside the deck, such as a copy in the presenter's previews, is never active, so `observe` needs no `#deck`.
 
-## The hinote global
+## hinote in the page
 
 |                                    |                                                                                                |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------- |

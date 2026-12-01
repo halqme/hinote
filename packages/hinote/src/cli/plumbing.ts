@@ -178,9 +178,9 @@ export function markupWarnings(html: string): MarkupWarning[] {
 // Errors any code can throw, read back with what to do about them.
 function renderHint(message: string): string | undefined {
   if (message.includes("hinote is not defined"))
-    return "hinote exists only in the browser. Use it from a *.client.tsx file. See: hinote skills get core --ref client";
+    return "hinote exists only in the page. Use the one a client module gets, clientModule(import.meta.url, (hinote) => { ... }). See: hinote skills get core --ref client";
   if (/Invalid URL/.test(message))
-    return 'new URL() with a relative path needs a base: new URL("./widget.client.tsx", import.meta.url).';
+    return 'new URL() with a relative path needs a base: new URL("./data.json", import.meta.url).';
   return undefined;
 }
 

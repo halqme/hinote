@@ -1,4 +1,4 @@
-/// <reference types="hinote/client" />
+import { clientModule } from "hinote";
 
 import {
   centersTravel,
@@ -105,107 +105,109 @@ function paint(
   label.textContent = shown.label;
 }
 
-hinote.mount(".plot", (plot) => {
-  const svg = plot.querySelector("svg");
-  const label = plot.querySelector(".plot-label");
-  if (!(svg instanceof SVGSVGElement) || !label) return undefined;
-  const run = readRun(svg);
-  if (!run) return undefined;
-  let { points, frames } = run;
-  const opening = frames[0];
-  if (opening === undefined) return undefined;
-  let shown = opening;
-  let frameId = 0;
+export default clientModule(import.meta.url, (hinote) => {
+  hinote.mount(".plot", (plot) => {
+    const svg = plot.querySelector("svg");
+    const label = plot.querySelector(".plot-label");
+    if (!(svg instanceof SVGSVGElement) || !label) return undefined;
+    const run = readRun(svg);
+    if (!run) return undefined;
+    let { points, frames } = run;
+    const opening = frames[0];
+    if (opening === undefined) return undefined;
+    let shown = opening;
+    let frameId = 0;
 
-  const go = (index: number) => {
-    cancelAnimationFrame(frameId);
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const next = frames[Math.min(index, frames.length - 1)] ?? shown;
-    const from = shown.centers;
-    const to = next.centers;
-    if (reduce || !centersTravel(from, to)) {
-      shown = next;
-      paint(svg, label, points, shown);
-      return;
-    }
-    const started = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - started) / travelMs);
-      const eased = 1 - (1 - t) ** 3;
-      shown = {
-        label: next.label,
-        clusters: next.clusters,
-        centers: to.map((center, i) => {
-          const start = from[i];
-          return {
-            x: start.x + (center.x - start.x) * eased,
-            y: start.y + (center.y - start.y) * eased,
-          };
-        }),
-      };
-      paint(svg, label, points, shown);
-      if (t < 1) frameId = requestAnimationFrame(step);
-    };
-    frameId = requestAnimationFrame(step);
-  };
-
-  let index = 0;
-  const back = plot.querySelector<HTMLButtonElement>("[data-plot='back']");
-  const next = plot.querySelector<HTMLButtonElement>("[data-plot='next']");
-  // aria-disabled, not disabled. A disabled button drops focus, and a held
-  // Enter or Space then reaches the deck and changes slides.
-  const mark = (button: HTMLButtonElement | null, off: boolean) => {
-    if (button) button.ariaDisabled = off ? "true" : "false";
-  };
-  const show = (to: number) => {
-    index = to;
-    mark(back, index <= 0);
-    mark(next, index >= frames.length - 1);
-    go(index);
-  };
-  back?.addEventListener("click", () => {
-    if (index > 0) show(index - 1);
-  });
-  next?.addEventListener("click", () => {
-    if (index < frames.length - 1) show(index + 1);
-  });
-  if (back) activateOnKey(back);
-  if (next) activateOnKey(next);
-  const shuffle = plot.querySelector<HTMLButtonElement>(
-    "[data-plot='shuffle']",
-  );
-  shuffle?.addEventListener("click", () => {
-    let drawn: Run;
-    try {
-      drawn = createRun();
-    } catch {
-      return;
-    }
-    const first = drawn.frames[0];
-    if (!first) return;
-    points = drawn.points;
-    frames = drawn.frames;
-    shown = first;
-    show(0);
-  });
-  if (shuffle) activateOnKey(shuffle);
-
-  hinote.observe(plot, ({ active }) => {
-    if (!active) {
-      // Do not paint on the way out. That write is part of the view-transition
-      // snapshot, so the exit would jump. The frame in progress stays where it
-      // was. `index` already names the frame the button committed to.
+    const go = (index: number) => {
       cancelAnimationFrame(frameId);
-      return;
-    }
-    const frame = frames[index] ?? frames[frames.length - 1];
-    if (!frame) return;
-    cancelAnimationFrame(frameId);
-    shown = frame;
-    paint(svg, label, points, shown);
+      const reduce = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      const next = frames[Math.min(index, frames.length - 1)] ?? shown;
+      const from = shown.centers;
+      const to = next.centers;
+      if (reduce || !centersTravel(from, to)) {
+        shown = next;
+        paint(svg, label, points, shown);
+        return;
+      }
+      const started = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - started) / travelMs);
+        const eased = 1 - (1 - t) ** 3;
+        shown = {
+          label: next.label,
+          clusters: next.clusters,
+          centers: to.map((center, i) => {
+            const start = from[i];
+            return {
+              x: start.x + (center.x - start.x) * eased,
+              y: start.y + (center.y - start.y) * eased,
+            };
+          }),
+        };
+        paint(svg, label, points, shown);
+        if (t < 1) frameId = requestAnimationFrame(step);
+      };
+      frameId = requestAnimationFrame(step);
+    };
+
+    let index = 0;
+    const back = plot.querySelector<HTMLButtonElement>("[data-plot='back']");
+    const next = plot.querySelector<HTMLButtonElement>("[data-plot='next']");
+    // aria-disabled, not disabled. A disabled button drops focus, and a held
+    // Enter or Space then reaches the deck and changes slides.
+    const mark = (button: HTMLButtonElement | null, off: boolean) => {
+      if (button) button.ariaDisabled = off ? "true" : "false";
+    };
+    const show = (to: number) => {
+      index = to;
+      mark(back, index <= 0);
+      mark(next, index >= frames.length - 1);
+      go(index);
+    };
+    back?.addEventListener("click", () => {
+      if (index > 0) show(index - 1);
+    });
+    next?.addEventListener("click", () => {
+      if (index < frames.length - 1) show(index + 1);
+    });
+    if (back) activateOnKey(back);
+    if (next) activateOnKey(next);
+    const shuffle = plot.querySelector<HTMLButtonElement>(
+      "[data-plot='shuffle']",
+    );
+    shuffle?.addEventListener("click", () => {
+      let drawn: Run;
+      try {
+        drawn = createRun();
+      } catch {
+        return;
+      }
+      const first = drawn.frames[0];
+      if (!first) return;
+      points = drawn.points;
+      frames = drawn.frames;
+      shown = first;
+      show(0);
+    });
+    if (shuffle) activateOnKey(shuffle);
+
+    hinote.observe(plot, ({ active }) => {
+      if (!active) {
+        // Do not paint on the way out. That write is part of the view-transition
+        // snapshot, so the exit would jump. The frame in progress stays where it
+        // was. `index` already names the frame the button committed to.
+        cancelAnimationFrame(frameId);
+        return;
+      }
+      const frame = frames[index] ?? frames[frames.length - 1];
+      if (!frame) return;
+      cancelAnimationFrame(frameId);
+      shown = frame;
+      paint(svg, label, points, shown);
+    });
+    // The slide is leaving the page, so its animation stops with it.
+    return () => cancelAnimationFrame(frameId);
   });
-  // The slide is leaving the page, so its animation stops with it.
-  return () => cancelAnimationFrame(frameId);
 });

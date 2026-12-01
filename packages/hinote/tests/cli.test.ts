@@ -406,9 +406,7 @@ test("check says how to fix a relative URL without a base, JSX passed as a slide
 export default new Hinote().slide(() => <Script src="./w.client.tsx" />)`);
     expect(script.data.problems[0]).toMatchObject({
       code: "script-src",
-      hint: expect.stringContaining(
-        'new URL("./w.client.tsx", import.meta.url)',
-      ),
+      hint: expect.stringContaining("clientModule(import.meta.url"),
     });
 
     const shape = await check(
@@ -508,21 +506,25 @@ test("build bundles the deck's <Script> files in one build, and each page import
     for (const name of ["a", "b"])
       await writeFile(
         join(dir, `${name}.client.tsx`),
-        `import { render } from "hono/jsx/dom";
+        `/** @jsxImportSource hono/jsx/dom */
+import { render } from "hono/jsx/dom";
+import { clientModule } from ${JSON.stringify(api)};
 import { SIGN } from "./shared.ts";
-hinote.on("position", () => {});
-for (const el of document.querySelectorAll<HTMLElement>(".slot")) render(<b>{SIGN + "-${name}"}</b>, el);`,
+export default clientModule(import.meta.url, (hinote) => {
+  hinote.on("position", () => {});
+  for (const el of document.querySelectorAll<HTMLElement>(".slot")) render(<b>{SIGN + "-${name}"}</b>, el);
+});`,
       );
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
-const a = new URL("./a.client.tsx", import.meta.url)
-const b = new URL("./b.client.tsx", import.meta.url)
+import a from "./a.client.tsx"
+import b from "./b.client.tsx"
 export default new Hinote()
 .slide(<h1>Start</h1>)
-.slide(() => <div class="slot"><Script src={a} /></div>)
-.slide(() => <div class="slot"><Script src={b} /></div>)
-.slide(() => <div class="slot"><Script src={a} /></div>)`),
+.slide(() => <div class="slot"><Script module={a} /></div>)
+.slide(() => <div class="slot"><Script module={b} /></div>)
+.slide(() => <div class="slot"><Script module={a} /></div>)`),
     );
     expect((await run(["build", "deck.tsx", "-o", "site"], dir)).code).toBe(0);
     const scripts = join(dir, "site/_hinote/scripts");
@@ -561,7 +563,7 @@ export default new Hinote()
     const imported = (html: string) =>
       [
         ...html.matchAll(
-          /<script type="module" data-hinote-script="[^"]+">import "([^"]+)";<\/script>/g,
+          /<script type="module" data-hinote-script="[^"]+">import client from "([^"]+)";client\.setup\(hinote\);<\/script>/g,
         ),
       ].map((m) => {
         expect(html.indexOf(m[0])).toBeGreaterThan(
@@ -755,7 +757,6 @@ test("init --diff reports what differs from this version's init and changes noth
     expect(clean.packages).toEqual([]);
     expect(clean.files.map((file: { status: string }) => file.status)).toEqual([
       "same",
-      "same",
     ]);
 
     const tsconfig = join(project, "tsconfig.json");
@@ -764,7 +765,6 @@ test("init --diff reports what differs from this version's init and changes noth
       '"strict": false,',
     );
     await writeFile(tsconfig, edited);
-    await rm(join(project, "tsconfig.client.json"));
     const pkg = JSON.parse(
       await readFile(join(project, "package.json"), "utf8"),
     );
@@ -785,16 +785,12 @@ test("init --diff reports what differs from this version's init and changes noth
           '+    "strict": true,',
         ]),
       },
-      { file: "tsconfig.client.json", status: "missing" },
     ]);
     expect(report.packages).toEqual([
       expect.objectContaining({ name: "hinote", have: "^0.0.1" }),
     ]);
     // It reports and writes nothing.
     expect(await readFile(tsconfig, "utf8")).toBe(edited);
-    expect(await Bun.file(join(project, "tsconfig.client.json")).exists()).toBe(
-      false,
-    );
 
     const refused = await run(["init", "talk", "--no-install"], dir);
     expect(refused.code).toBe(1);
@@ -896,16 +892,22 @@ export default new Hinote()
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
+import bad from "./bad.client.tsx"
 export default new Hinote()
-.slide(() => <div><img src="./ok.png" /><Script src={new URL("./bad.client.tsx", import.meta.url)} /></div>)`),
+.slide(() => <div><img src="./ok.png" /><Script module={bad} /></div>)`),
     );
+    // The slide imports the client module, so the deck does not load.
     const script = await run(["check", "--json"], dir);
     expect(script.code).toBe(1);
     expect(JSON.parse(script.stdout).data.problems).toEqual([
-      expect.objectContaining({ code: "script" }),
+      expect.objectContaining({ code: "deck-load" }),
     ]);
 
-    await writeFile(join(dir, "bad.client.tsx"), "console.log(1);");
+    await writeFile(
+      join(dir, "bad.client.tsx"),
+      `import { clientModule } from ${JSON.stringify(api)};
+export default clientModule(import.meta.url, () => console.log(1));`,
+    );
     const fixed = await run(["check"], dir);
     expect(fixed.code).toBe(0);
     expect(fixed.stdout).toContain("ok: 1 slides");
@@ -1077,12 +1079,17 @@ export default new Hinote({ document: { aspect: "4:3" } })
 test("build --single is render piped through inline, and refs lists what it copies", () =>
   inTempDir(async (dir) => {
     await writeFile(join(dir, "logo.svg"), "<svg/>");
-    await writeFile(join(dir, "w.client.tsx"), `document.title = "w" + "ok";`);
+    await writeFile(
+      join(dir, "w.client.tsx"),
+      `import { clientModule } from ${JSON.stringify(api)};
+export default clientModule(import.meta.url, () => { document.title = "w" + "ok"; });`,
+    );
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Script } from ${JSON.stringify(api)}
+import w from "./w.client.tsx"
 export default new Hinote()
-.slide(() => <div><img src="./logo.svg" /><img src="./gone.png" /><Script src={new URL("./w.client.tsx", import.meta.url)} /></div>)`),
+.slide(() => <div><img src="./logo.svg" /><img src="./gone.png" /><Script module={w} /></div>)`),
     );
     expect(
       (await run(["build", "--single", "-o", "dist/index.html"], dir)).code,
@@ -1092,7 +1099,7 @@ export default new Hinote()
     // The page imports the file by its URL, and nothing maps it yet.
     const page = await readFile(join(dir, "page.html"), "utf8");
     expect(page).toContain(
-      `import "${pathToFileURL(join(dir, "w.client.tsx")).href}";`,
+      `import client from "${pathToFileURL(join(dir, "w.client.tsx")).href}";`,
     );
     expect(page).not.toContain("importmap");
     const proc = Bun.spawn(["bun", cli, "inline"], {

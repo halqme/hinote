@@ -43,14 +43,18 @@ describe.skipIf(!node)("the built package under Node", () => {
       join(path, "deck.tsx"),
       `import { Script, Hinote } from "hinote";
 import style from "./style.css" with { type: "text" };
+import widget from "./widget.client.tsx";
 export default new Hinote({ css: style })
-.slide(() => <div><h1>node</h1>
-    <Script src={new URL("./widget.client.tsx", import.meta.url)} /></div>);`,
+.slide(() => <div><h1>node</h1><Script module={widget} /></div>);`,
     );
     await writeFile(
       join(path, "widget.client.tsx"),
-      `import { render } from "hono/jsx/dom";
-render(<i>{"widget-" + "on-node"}</i>, document.body);`,
+      `/** @jsxImportSource hono/jsx/dom */
+import { clientModule } from "hinote";
+import { render } from "hono/jsx/dom";
+export default clientModule(import.meta.url, () => {
+  render(<i>{"widget-" + "on-node"}</i>, document.body);
+});`,
     );
     await writeFile(join(path, "style.css"), "h1 { color: teal; }");
   }

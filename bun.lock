@@ -19,7 +19,6 @@
       "dependencies": {
         "@hinote/chart": "workspace:*",
         "@hinote/core": "workspace:*",
-        "@hinote/types": "workspace:*",
         "hinote": "workspace:*",
         "hono": "catalog:",
       },

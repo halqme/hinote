@@ -22,16 +22,16 @@ export type SourceProblem = {
 };
 
 const HANDLER_HINT =
-  'A slide is HTML drawn on the server, so a handler on it never runs. Put the behavior in a *.client.tsx file and add it with <Script src={new URL("./x.client.tsx", import.meta.url)} />.';
+  "A slide is HTML drawn on the server, so a handler on it never runs. Put the behavior in a client module, a *.client.tsx file that exports clientModule(import.meta.url, (hinote) => { ... }); import it in the slide and add it with <Script module={x} />.";
 const HOOK_HINT =
-  "A slide renders once on the server, so state never changes and effects never run. Keep state in a *.client.tsx file added with <Script>.";
+  "A slide renders once on the server, so state never changes and effects never run. Keep state in a client module (*.client.tsx) added with <Script module>.";
 // Hooks whose point is to change the page after it renders.
 const HOOKS = ["useState", "useReducer", "useEffect", "useLayoutEffect"];
 
 const FLAT_HINT =
   "Register the nested Hinote as it is, app.slide(section). It adds its slides in order, with its section, theme, transition, and CSS.";
 const BROWSER_HINT =
-  'hinote is a browser global. Use it in a *.client.tsx file that starts with /// <reference types="hinote/client" />, and put that file on the slide with <Script>. Do not import "hinote/client" from a slide: that types hinote for the whole program.';
+  "hinote exists only in the page. Use the one a client module gets: export default clientModule(import.meta.url, (hinote) => { ... }) in a *.client.tsx file, imported by the slide and added with <Script module={x} />.";
 
 function isClientFile(file: string): boolean {
   return /\.client\.tsx?$/.test(file);

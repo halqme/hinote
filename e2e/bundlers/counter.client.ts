@@ -1,6 +1,8 @@
-// An ordinary <Script> file: it marks its slide once it runs.
-declare const hinote: import("@hinote/types").HinoteClient;
+// A widget for the page: it marks its slide once it runs.
+import { clientModule } from "@hinote/core";
 
-hinote.mount(".counter", (element) => {
-  element.textContent = "ran";
+export default clientModule(import.meta.url, (hinote) => {
+  hinote.mount(".counter", (element) => {
+    element.textContent = "ran";
+  });
 });
