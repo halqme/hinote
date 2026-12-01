@@ -1,4 +1,4 @@
-// The deck bundled three ways, opened in Chrome: the hinote CLI's site, the
+// The deck bundled three ways, opened in a browser: the hinote CLI's site, the
 // CLI's one file, and the deck's own esbuild build behind its own server. The
 // CLI is meant to bundle as any bundler does, so all three behave the same.
 import { afterAll, beforeAll, expect, test } from "bun:test";
@@ -80,7 +80,7 @@ async function watch(page: Page, slide: (n: number) => string) {
   const first = await page.settled(BARS, opened);
   await page.press("ArrowRight");
   const second = await page.settled(BARS, first);
-  return { bars: [opened, first, second], errors: [...page.errors] };
+  return { bars: [opened, first, second], errors: await page.errors() };
 }
 
 // The bars of one chart in what BARS saw.
