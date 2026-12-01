@@ -6,7 +6,7 @@ import {
   PackageError,
   sourceOf,
 } from "@hinote/shared";
-import type { D2 as D2Compiler } from "@terrastruct/d2";
+import type { D2 as D2Compiler } from "@d2lang/d2";
 import { raw } from "hono/html";
 
 export { dedent } from "@hinote/shared";
@@ -53,7 +53,7 @@ function thread(d2: D2Compiler): Thread {
 }
 
 function start(): Promise<D2Compiler> {
-  compiler ??= import("@terrastruct/d2").then(async (module) => {
+  compiler ??= import("@d2lang/d2").then(async (module) => {
     const d2 = new module.D2();
     if ("ready" in d2 && d2.ready instanceof Promise) await d2.ready;
     thread(d2).unref?.();
