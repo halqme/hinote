@@ -1,11 +1,12 @@
 // Compares hinote with Slidev, Marp, and hono-decks.
 //   bun bench/run.ts            install, build, and dev start-up
 //   bun bench/run.ts --browser  also time the first render with agent-browser
-// Hinote main is this checkout, packed and installed from tarballs. Hinote
-// release is hinote@latest and @hinote/code@latest from npm, fetched by the
-// timed install. The other decks stay at the versions pinned in their
-// package.json. A run writes bench/report/. Installs use an empty Bun cache,
-// so they include downloads.
+// Every CLI runs as published, on Node. Hinote main is this checkout, packed and installed
+// from tarballs, and is built both as a site and as one file (--single).
+// Hinote release is hinote@latest and @hinote/code@latest from npm, fetched by
+// the timed install, and is built as a site only. The other decks stay at the
+// versions pinned in their package.json. A run writes bench/report/. Installs
+// use an empty Bun cache, so they include downloads.
 import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -31,8 +32,9 @@ type Tool = {
   name: string;
   dir: string;
   revision: Revision;
-  runner?: string;
   build: string[];
+  // A second build of the same install, timed and sized like build.
+  single?: { build: string[]; dir: string };
   dev: string[];
   buildDir?: string;
   deliverable?: boolean;
@@ -75,6 +77,7 @@ type Row = {
   installSeconds: number;
   buildSeconds?: number;
   output?: Output;
+  single?: { buildSeconds: number; output: Output };
   devReadySeconds?: { first: number; warm: number };
   devRenderSeconds?: { first: number; warm: number };
   resolved?: Record<string, string | undefined>;
@@ -149,7 +152,7 @@ function textCommand(command: string, args: string[], cwd = repoRoot) {
   return result.status === 0 ? result.stdout.trim() : undefined;
 }
 
-function command(tool: Tool, cwd: string, cmd: string[]): [string, string[]] {
+function command(cwd: string, cmd: string[]): [string, string[]] {
   const [bin = "", ...args] = cmd;
   if (bin === "sh") {
     return [
@@ -157,13 +160,12 @@ function command(tool: Tool, cwd: string, cmd: string[]): [string, string[]] {
       ["-c", `PATH="${join(cwd, "node_modules/.bin")}:$PATH"; ${args[1]}`],
     ];
   }
-  const path = join(cwd, "node_modules/.bin", bin);
-  return tool.runner ? [tool.runner, [path, ...args]] : [path, args];
+  return [join(cwd, "node_modules/.bin", bin), args];
 }
 
 // Marp reads Markdown from stdin when stdin is not a terminal, so close it.
 function run(tool: Tool, cwd: string, cmd: string[]) {
-  const [file, args] = command(tool, cwd, cmd);
+  const [file, args] = command(cwd, cmd);
   const result = spawnSync(file, args, {
     cwd,
     env: { ...process.env, ...tool.env },
@@ -203,7 +205,7 @@ function browse(...args: string[]) {
 }
 
 async function startUp(tool: Tool, cwd: string, browser: boolean) {
-  const [file, args] = command(tool, cwd, tool.dev);
+  const [file, args] = command(cwd, tool.dev);
   const start = now();
   const child = spawn(file, args, {
     cwd,
@@ -232,6 +234,33 @@ async function startUp(tool: Tool, cwd: string, browser: boolean) {
   }
 }
 
+// One warm-up, then the median of 5 builds from an empty output directory.
+function timeBuild(
+  tool: Tool,
+  cwd: string,
+  cmd: string[],
+  dir: string,
+  sized: boolean,
+) {
+  run(tool, cwd, cmd);
+  const builds: number[] = [];
+  for (let index = 0; index < 5; index++) {
+    rmSync(join(cwd, dir), { recursive: true, force: true });
+    const start = now();
+    run(tool, cwd, cmd);
+    builds.push(now() - start);
+  }
+  const size = sized ? sizeOf(join(cwd, dir)) : undefined;
+  return {
+    seconds: +median(builds).toFixed(2),
+    output: size && {
+      files: size.files,
+      kb: Math.round(size.bytes / 1024),
+      gzipKb: Math.round(size.gzip / 1024),
+    },
+  };
+}
+
 function readDeck(dir: string): DeckPackage {
   return JSON.parse(readFileSync(join(benchDir, dir, "package.json"), "utf8"));
 }
@@ -246,24 +275,20 @@ function readVersion(cwd: string, name: string) {
   }
 }
 
-// The Node deck is the Bun deck with a package.json of its own, so it holds
-// only that file and takes the rest from the Bun deck.
 function copyProject(dir: string, dest: string) {
-  for (const name of dir === "hinote-node" ? ["hinote", dir] : [dir]) {
-    const src = join(benchDir, name);
-    cpSync(src, dest, {
-      recursive: true,
-      filter: (path) => {
-        const top = path.slice(src.length).split("/").filter(Boolean)[0];
-        return (
-          top !== "node_modules" &&
-          top !== "dist" &&
-          top !== ".hono-decks" &&
-          top !== "bun.lock"
-        );
-      },
-    });
-  }
+  const src = join(benchDir, dir);
+  cpSync(src, dest, {
+    recursive: true,
+    filter: (path) => {
+      const top = path.slice(src.length).split("/").filter(Boolean)[0];
+      return (
+        top !== "node_modules" &&
+        top !== "dist" &&
+        top !== ".hono-decks" &&
+        top !== "bun.lock"
+      );
+    },
+  });
 }
 
 function installConsumer(cwd: string, cacheRoot: string) {
@@ -339,38 +364,35 @@ function hinoteVersions(cwd: string) {
   };
 }
 
+// --single is measured on main only: the release CLI may not take the same
+// flags.
 function tools(release: boolean): Tool[] {
-  const hinote = (
-    name: string,
-    dir: string,
-    revision: Revision,
-    runner: string,
-    port: string,
-  ) => ({
+  const hinote = (name: string, revision: Revision, port: string): Tool => ({
     name,
-    dir,
+    dir: "hinote",
     revision,
-    runner,
-    build: ["hinote", "build", "deck.tsx", "-o", "dist/index.html"],
+    build: ["hinote", "build", "deck.tsx", "-o", "dist"],
     dev: ["hinote", "dev", "deck.tsx", "--port", port],
     url: `http://127.0.0.1:${port}/`,
     versionOf: "hinote",
   });
   return [
-    hinote("hinote main (Bun)", "hinote", "main", "bun", "4501"),
-    hinote("hinote main (Node)", "hinote-node", "main", "node", "4504"),
-    ...(release
-      ? [
-          hinote("hinote release (Bun)", "hinote", "release", "bun", "4506"),
-          hinote(
-            "hinote release (Node)",
-            "hinote-node",
-            "release",
-            "node",
-            "4507",
-          ),
-        ]
-      : []),
+    {
+      ...hinote("hinote main", "main", "4501"),
+      single: {
+        build: [
+          "hinote",
+          "build",
+          "deck.tsx",
+          "--single",
+          "--embed",
+          "-o",
+          "single/index.html",
+        ],
+        dir: "single",
+      },
+    },
+    ...(release ? [hinote("hinote release", "release", "4506")] : []),
     {
       name: "hono-decks",
       dir: "hono-decks",
@@ -427,12 +449,49 @@ type Report = {
   rows: Row[];
 };
 
+function outputCell(output: Output | undefined) {
+  return output
+    ? `${output.files} files, ${output.kb} KB (${output.gzipKb} KB gzipped)`
+    : "—";
+}
+
+// The --single build shares the install and dev server of its row, so its
+// own line shows only the build and the output.
 function renderHtml(report: Report) {
   const body = report.rows
-    .map(
-      (row) =>
-        `<tr><td>${escapeHtml(row.tool)}</td><td>${escapeHtml(shown(row.version))}</td><td>${row.packages}</td><td>${row.nodeModulesMB} MB</td><td>${row.installSeconds} s</td><td>${escapeHtml(shown(row.buildSeconds, " s"))}</td><td>${escapeHtml(shown(row.devReadySeconds?.warm, " s"))}</td><td>${escapeHtml(row.output ? `${row.output.files} files, ${row.output.kb} KB (${row.output.gzipKb} KB gzipped)` : "—")}</td></tr>`,
-    )
+    .map((row) => {
+      const cells = (
+        tool: string,
+        rest: (string | number)[],
+        build: number | undefined,
+        dev: number | undefined,
+        output: Output | undefined,
+      ) =>
+        `<tr><td>${escapeHtml(tool)}</td>${rest.map((cell) => `<td>${escapeHtml(String(cell))}</td>`).join("")}<td>${escapeHtml(shown(build, " s"))}</td><td>${escapeHtml(shown(dev, " s"))}</td><td>${escapeHtml(outputCell(output))}</td></tr>`;
+      const main = cells(
+        row.tool,
+        [
+          shown(row.version),
+          row.packages,
+          `${row.nodeModulesMB} MB`,
+          `${row.installSeconds} s`,
+        ],
+        row.buildSeconds,
+        row.devReadySeconds?.warm,
+        row.output,
+      );
+      if (!row.single) return main;
+      return (
+        main +
+        cells(
+          `${row.tool} (--single)`,
+          [shown(row.version), "—", "—", "—"],
+          row.single.buildSeconds,
+          undefined,
+          row.single.output,
+        )
+      );
+    })
     .join("");
   return `<!doctype html>
 <html lang="en">
@@ -450,7 +509,7 @@ th:first-child,td:first-child{text-align:left}
 <body>
 <h1>hinote benchmark</h1>
 <p>Measured ${escapeHtml(report.measuredAt)}${report.gitCommit ? ` at <code>${escapeHtml(report.gitCommit)}</code>` : ""}. Bun ${escapeHtml(report.bun ?? "unknown")}, Node ${escapeHtml(report.node ?? "unknown")}. ${escapeHtml(report.cpu)}.</p>
-<p>Hinote main is this checkout, installed from packed tarballs. Hinote release is <code>hinote@latest</code> and <code>@hinote/code@latest</code>, downloaded by the timed install. Slidev, Marp, and hono-decks stay at the versions pinned in <code>bench/</code>. The dev server column is the warm median until the server responds.</p>
+<p>Every CLI runs as published, on Node. Hinote main is this checkout, installed from packed tarballs; its version is the commit. Hinote main is built twice: as a site, one page per slide, and with <code>--single --embed</code> as one HTML file. Hinote release is <code>hinote@latest</code> and <code>@hinote/code@latest</code>, downloaded by the timed install, built as a site. Slidev, Marp, and hono-decks stay at the versions pinned in <code>bench/</code>. The dev server column is the warm median until the server responds.</p>
 ${report.releaseSkipped ? `<p>${escapeHtml(report.releaseSkipped)}</p>` : ""}
 <table>
 <thead><tr><th>Tool</th><th>Version</th><th>Packages</th><th>node_modules</th><th>Install</th><th>Build</th><th>Dev server</th><th>Output</th></tr></thead>
@@ -470,6 +529,15 @@ async function main() {
 
   try {
     const release = await releaseReady();
+    // --exclude '*' keeps describe from naming a tag, so this is the short
+    // hash, with -dirty when the checkout has uncommitted changes.
+    const commit = textCommand("git", [
+      "describe",
+      "--always",
+      "--dirty",
+      "--exclude",
+      "*",
+    ]);
     const deckTools = tools(release);
     const packs = packCheckout(join(work, "packs"));
     const rows: Row[] = [];
@@ -495,21 +563,16 @@ async function main() {
           }
         }
       }
-      run(tool, cwd, tool.build);
-      const builds: number[] = [];
-      for (let index = 0; index < 5; index++) {
-        rmSync(join(cwd, tool.buildDir ?? "dist"), {
-          recursive: true,
-          force: true,
-        });
-        const start = now();
-        run(tool, cwd, tool.build);
-        builds.push(now() - start);
-      }
-      const output =
-        tool.deliverable === false
-          ? undefined
-          : sizeOf(join(cwd, tool.buildDir ?? "dist"));
+      const built = timeBuild(
+        tool,
+        cwd,
+        tool.build,
+        tool.buildDir ?? "dist",
+        tool.deliverable !== false,
+      );
+      const single =
+        tool.single &&
+        timeBuild(tool, cwd, tool.single.build, tool.single.dir, true);
       rmSync(join(cwd, "node_modules/.vite"), { recursive: true, force: true });
       const first = await startUp(tool, cwd, browser);
       const warm = [];
@@ -518,21 +581,23 @@ async function main() {
       const row: Row = {
         tool: tool.name,
         revision: tool.revision,
-        version: readVersion(cwd, tool.versionOf),
+        // Main's package.json may carry a version that is not published, or
+        // that names older code, so main is named by its commit.
+        version:
+          tool.revision === "main" ? commit : readVersion(cwd, tool.versionOf),
         packages: installed.packages,
         nodeModulesMB: +(diskKb(join(cwd, "node_modules")) / 1024).toFixed(1),
         installSeconds: +installed.seconds.toFixed(1),
-        buildSeconds: +median(builds).toFixed(2),
-        output: output && {
-          files: output.files,
-          kb: Math.round(output.bytes / 1024),
-          gzipKb: Math.round(output.gzip / 1024),
-        },
+        buildSeconds: built.seconds,
+        output: built.output,
+        ...(single && {
+          single: { buildSeconds: single.seconds, output: single.output! },
+        }),
         devReadySeconds: {
           first: +first.ready.toFixed(2),
           warm: +median(warm.map((sample) => sample.ready)).toFixed(2),
         },
-        ...(tool.revision !== "pinned"
+        ...(tool.revision === "release"
           ? { resolved: hinoteVersions(cwd) }
           : {}),
         ...(browser && {
