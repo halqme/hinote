@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "bun build.ts",
+    "start": "bun server.ts",
+    "build:cli": "hinote build",
     "test": "bun test"
   },
   "dependencies": {
@@ -13,6 +16,9 @@
     "hono": "catalog:"
   },
   "devDependencies": {
+    "@types/chrome-remote-interface": "^0.34.1",
+    "chrome-launcher": "^1.2.3",
+    "chrome-remote-interface": "^0.34.0",
     "esbuild": "^0.28.2"
   }
 }

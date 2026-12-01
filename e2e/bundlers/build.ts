@@ -1,0 +1,42 @@
+// The deck's own build, as an app that serves it would have: esbuild bundles
+// the files the slides import by file URL, with code splitting, into
+// dist/assets/, and dist/importmap.json names each bundle under that URL.
+//   bun run build
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import described from "@hinote/chart/described";
+import { build } from "esbuild";
+
+const dist = fileURLToPath(new URL("./dist", import.meta.url));
+
+// Each file a slide imports, by the URL it imports it by.
+const files = {
+  counter: new URL("./counter.client.ts", import.meta.url).href,
+  sales: new URL("./sales.chart.ts", import.meta.url).href,
+  described: described.url,
+};
+
+const result = await build({
+  entryPoints: Object.fromEntries(
+    Object.entries(files).map(([name, url]) => [name, fileURLToPath(url)]),
+  ),
+  bundle: true,
+  splitting: true,
+  format: "esm",
+  platform: "browser",
+  minify: true,
+  outdir: `${dist}/assets`,
+  entryNames: "[name]-[hash]",
+  metafile: true,
+});
+
+const imports: Record<string, string> = {};
+for (const [output, { entryPoint }] of Object.entries(result.metafile.outputs))
+  for (const [name, url] of Object.entries(files))
+    if (entryPoint && basename(output).startsWith(`${name}-`))
+      imports[url] = `/assets/${basename(output)}`;
+
+await mkdir(dist, { recursive: true });
+await writeFile(`${dist}/importmap.json`, JSON.stringify(imports, null, 2));
