@@ -1,7 +1,8 @@
-import { jsx, type Child } from "hono/jsx";
+import { type Child, jsx } from "hono/jsx";
+
 import clientScript from "../client/script.ts";
-import { loadCss, scopeCss, type CssSource, type StyleLayer } from "./css.ts";
 import { HinoteError } from "../errors.ts";
+import { type CssSource, loadCss, scopeCss, type StyleLayer } from "./css.ts";
 // `view` and `presenter` are the pages the deck serves, one slide each, and
 // sync through it. `static` is the single file from `hinote build --single`:
 // one audience view of every slide with no sync.
@@ -11,18 +12,18 @@ export type Page = "view" | "presenter" | "static";
 // `hinote dev` reloaded the deck. Without one, a page syncs with nothing.
 export type Sync = "server" | "broadcast" | "reload";
 import type { SlideContext, Theme } from "@hinote/types";
-import type { Slide } from "./slide.ts";
-import { numberSteps } from "../components/step.tsx";
+
 import { slideHash, slideHref } from "../client/location.ts";
-import { transitionData, type Transition } from "./transition.ts";
-import { repeatedMorph } from "../components/morph.tsx";
-import { gatherScripts } from "../components/script.tsx";
 import {
   citationOrder,
   listedSources,
   numberCitations,
 } from "../components/cite.tsx";
 import { elementHtml } from "../components/html.ts";
+import { repeatedMorph } from "../components/morph.tsx";
+import { gatherScripts } from "../components/script.tsx";
+import { numberSteps } from "../components/step.tsx";
+import type { Slide } from "./slide.ts";
 import {
   defaultTheme,
   mergeTheme,
@@ -30,6 +31,7 @@ import {
   themeCss,
   themeDeclarations,
 } from "./theme.ts";
+import { type Transition, transitionData } from "./transition.ts";
 
 // Every slide is laid out on a fixed canvas and scaled as a whole, so a slide looks
 // the same in any window. The client sets --hinote-scale to fit the canvas in #deck.

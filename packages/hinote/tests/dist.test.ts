@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   cp,
   mkdir,
@@ -9,7 +10,6 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 const repo = resolve(import.meta.dir, "..");
 // Tools shared by the workspace are installed at its root.

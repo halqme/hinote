@@ -1,9 +1,9 @@
 import {
   Center,
+  Hinote,
   Morph,
   Progress,
   SectionDots,
-  Hinote,
   type SlideContext,
 } from "hinote";
 import type { Child } from "hono/jsx";

@@ -14,8 +14,8 @@ bun add @hinote/qr
 ```
 
 ```tsx
-import { Hinote } from "hinote";
 import { Qr } from "@hinote/qr";
+import { Hinote } from "hinote";
 
 export default new Hinote().slide(
   <>

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { HinoteError, UsageError } from "../errors.ts";
 import { stringFlag } from "./args.ts";
 import type { Command } from "./command.ts";

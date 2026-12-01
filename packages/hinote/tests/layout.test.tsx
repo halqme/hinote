@@ -1,10 +1,12 @@
+import { expect, test } from "bun:test";
 // Layout as a browser lays it out: the components' CSS checked in the
 // browser that hinote snapshot uses.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, test } from "bun:test";
-import { Card, Flow, Grid, Row, Table, Hinote } from "@hinote/core";
+
+import { Card, Flow, Grid, Hinote, Row, Table } from "@hinote/core";
+
 import { findBrowser, withBrowser } from "../src/snapshot/browser.ts";
 import { inTempDir } from "./support.ts";
 

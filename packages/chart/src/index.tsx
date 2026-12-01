@@ -1,13 +1,14 @@
-import { PackageError, escapeAttribute, fnv1a } from "@hinote/shared";
+import { escapeAttribute, fnv1a, PackageError } from "@hinote/shared";
 import { createChartRuntime, renderChartSvg } from "@tanstack/charts";
 import { raw } from "hono/html";
-import { sceneJson, type Scene } from "./scene.ts";
+
+import { type Scene, sceneJson } from "./scene.ts";
 import clientScript from "./script.ts";
 import {
-  defineAll,
-  isSpec,
   type AnyChart,
+  defineAll,
   type DescribedChart,
+  isSpec,
 } from "./spec.ts";
 
 export { areas, bars, dots, lines } from "./spec.ts";

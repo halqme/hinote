@@ -1,4 +1,5 @@
 import { jsx } from "hono/jsx";
+
 import { HinoteError } from "../errors.ts";
 
 export type ScriptProps = {

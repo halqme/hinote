@@ -1,5 +1,6 @@
-import { Fragment, jsx, type Child } from "hono/jsx";
 import { raw } from "hono/html";
+import { type Child, Fragment, jsx } from "hono/jsx";
+
 import { HinoteError } from "../errors.ts";
 import { elementHtml } from "./html.ts";
 

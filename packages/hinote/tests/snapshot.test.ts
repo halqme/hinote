@@ -1,7 +1,8 @@
+import { expect, test } from "bun:test";
 import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { expect, test } from "bun:test";
+
 import { findBrowser } from "../src/snapshot/browser.ts";
 import { api, inTempDir, run } from "./support.ts";
 

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { referencedPaths, remoteUrls } from "../src/build/assets.ts";
 
 test("finds the relative files a page loads, and nothing else", () => {

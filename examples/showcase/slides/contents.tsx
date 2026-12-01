@@ -1,4 +1,5 @@
 import { Contents, Hinote } from "hinote";
+
 import { Page } from "../parts.tsx";
 
 // The index is the page after the cover, not a part you enter, so it has no door.

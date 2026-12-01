@@ -19,6 +19,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -29,6 +30,9 @@
       "default": "./dist/themes.js"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "bun ../../scripts/build-package.ts",
     "test": "bun test",
@@ -37,11 +41,7 @@
   },
   "dependencies": {
     "@hinote/shared": "workspace:^",
-    "@pierre/highlights": "^0.5.2",
+    "@pierre/highlights": "^0.6.0",
     "hono": "catalog:"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false
+  }
 }

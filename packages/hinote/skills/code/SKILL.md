@@ -14,9 +14,9 @@ bun add @hinote/code
 ```
 
 ```tsx
-import { Hinote } from "hinote";
 import { Code } from "@hinote/code";
 import { githubLight } from "@hinote/code/themes";
+import { Hinote } from "hinote";
 
 export default new Hinote()
   .slide(

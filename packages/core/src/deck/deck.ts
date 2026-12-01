@@ -1,38 +1,39 @@
-import { Hono, type Context } from "hono";
+import { fnv1a } from "@hinote/shared";
+import type { ContentsEntry, Theme } from "@hinote/types";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { JSX } from "hono/jsx/jsx-runtime";
+import { disableSSG, isSSGContext } from "hono/ssg";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
-import { contentsAt, outline } from "./contents.ts";
-import { parseCss, type CssInput, type CssSource } from "./css.ts";
-import { HinoteError } from "../errors.ts";
-import { didYouMean } from "../suggest.ts";
-import { isPlainObject } from "../guards.ts";
-import { disableSSG, isSSGContext } from "hono/ssg";
-import { syncHub } from "./hub.ts";
+
 import { baseHref, rootRoute, slideRoute } from "../client/location.ts";
 import type { Role } from "../client/player.ts";
 import { citationOrder, numberCitations } from "../components/cite.tsx";
+import { HinoteError } from "../errors.ts";
+import { isPlainObject } from "../guards.ts";
+import { didYouMean } from "../suggest.ts";
+import { contentsAt, outline } from "./contents.ts";
+import { type CssInput, type CssSource, parseCss } from "./css.ts";
+import type { StyleLayer } from "./css.ts";
+import { syncHub } from "./hub.ts";
 import {
   CLIENT_SCRIPT,
+  type DeckInput,
   drawDeck,
+  type Drawing,
+  type DrawnDeck,
   singlePage,
   slideBody,
   slidePage,
-  type DeckInput,
-  type Drawing,
-  type DrawnDeck,
   type Sync,
 } from "./render.ts";
-import type { JSX } from "hono/jsx/jsx-runtime";
 import {
   parseSlideOptions,
   type Slide,
   type SlideOptions,
   type SlideRender,
 } from "./slide.ts";
-import type { StyleLayer } from "./css.ts";
-import { fnv1a } from "@hinote/shared";
-import type { ContentsEntry, Theme } from "@hinote/types";
 import { mergeTheme, parseTheme } from "./theme.ts";
 import { parseTransition, type Transition } from "./transition.ts";
 
@@ -504,11 +505,17 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
     return this.#slides;
   }
 
-  /** A slide after those registered, as a JSX element or a function that returns one. Slides are in the order `.slide()` is called. */
+  /**
+   * A slide after those registered, as a JSX element or a function that returns
+   * one. Slides are in the order `.slide()` is called.
+   */
   slide(body: SlideBody): this;
   /** A slide with options, such as its title and notes. */
   slide(options: SlideOptions, body: SlideBody): this;
-  /** The slides of a nested Hinote, in its order, with its section, theme, transition, and CSS. */
+  /**
+   * The slides of a nested Hinote, in its order, with its section, theme,
+   * transition, and CSS.
+   */
   slide(child: Hinote): this;
   slide(...args: [unknown, unknown?]): this {
     this.#register(slidesOf(args));

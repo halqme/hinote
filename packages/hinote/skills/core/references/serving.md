@@ -24,6 +24,7 @@ A deck is a Hono app. Mount it and serve `public/` from `hinote assets`:
 ```ts
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun"; // or @hono/node-server/serve-static
+
 import deck from "./deck.tsx";
 
 const app = new Hono();

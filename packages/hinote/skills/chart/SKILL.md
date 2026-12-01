@@ -14,8 +14,8 @@ bun add @hinote/chart
 ```
 
 ```tsx
-import { Step, Hinote } from "hinote";
-import { Chart, bars } from "@hinote/chart";
+import { bars, Chart } from "@hinote/chart";
+import { Hinote, Step } from "hinote";
 
 const q1 = [
   { month: "Jan", sales: 120 },
@@ -72,8 +72,8 @@ Any other chart is TanStack's `defineChart`, with its marks and scales, all impo
 
 ```tsx
 import {
-  Chart,
   barY,
+  Chart,
   defineChart,
   ruleY,
   scaleBand,

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { Step, Hinote } from "@hinote/core";
+
+import { Hinote, Step } from "@hinote/core";
+
 import { Code, dedent } from "../src/index.tsx";
 import { githubLight } from "../src/themes.ts";
 

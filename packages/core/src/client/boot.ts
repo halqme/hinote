@@ -1,3 +1,4 @@
+import type { HinoteClient, Observed } from "./api.ts";
 // The page's runtime: fetching and showing slides, steps, sync, the presenter
 // view, and window.hinote. main.ts starts it; tests start it on a rendered page.
 //
@@ -6,7 +7,7 @@
 // whatever the server runs in front of a slide runs for every move. The single
 // file holds every slide in a <template> and takes them from there.
 import { parseHash, slideHash, slideHref } from "./location.ts";
-import type { HinoteClient, Observed } from "./api.ts";
+import { renderNotes } from "./notes.ts";
 import {
   clampPosition,
   createPlayer,
@@ -19,7 +20,6 @@ import {
   type Role,
   type SyncMessage,
 } from "./player.ts";
-import { renderNotes } from "./notes.ts";
 
 type Port = {
   post(message: SyncMessage): void;

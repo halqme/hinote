@@ -1,6 +1,7 @@
-import { Hinote } from "hinote";
 import { Code } from "@hinote/code";
-import { Page, door, type Section } from "../parts.tsx";
+import { Hinote } from "hinote";
+
+import { door, Page, type Section } from "../parts.tsx";
 
 export const entry = {
   to: "code",

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { app } from "./server.ts";
 
 const paid = "This slide was not in the free page";

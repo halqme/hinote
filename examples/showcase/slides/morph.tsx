@@ -1,5 +1,6 @@
-import { Card, Grid, Morph, Hinote } from "hinote";
-import { Page, door, type Section } from "../parts.tsx";
+import { Card, Grid, Hinote, Morph } from "hinote";
+
+import { door, Page, type Section } from "../parts.tsx";
 
 export const entry = {
   to: "morph",

@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
 import { closest } from "@hinote/core/internal";
-import { UsageError } from "./errors.ts";
+
 import { parseArgs } from "./cli/args.ts";
 import type { Command } from "./cli/command.ts";
 import { commandHelp, overview } from "./cli/help.ts";
 import { createOutput, reportError } from "./cli/output.ts";
+import { ownPackage } from "./cli/package.ts";
 import { check, inline, inspect, refs, render } from "./cli/plumbing.ts";
 import { assets, build, dev, init, snapshot } from "./cli/porcelain.ts";
 import { skills } from "./cli/skills.ts";
-import { ownPackage } from "./cli/package.ts";
+import { UsageError } from "./errors.ts";
 
 export const COMMANDS: readonly Command[] = [
   init,

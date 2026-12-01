@@ -1,6 +1,7 @@
+import { expect, test } from "bun:test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "bun:test";
+
 import { problemsInSource } from "../src/cli/conventions.ts";
 import { cli, deckSource, inTempDir } from "./support.ts";
 

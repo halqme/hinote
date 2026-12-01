@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import { Hono } from "hono";
+
+import { HinoteError } from "../src/errors.ts";
 import {
   Card,
   Center,
@@ -8,22 +11,21 @@ import {
   Contents,
   Flow,
   Grid,
+  Hinote,
   Link,
   Morph,
+  Play,
   Progress,
-  States,
   References,
   Row,
+  Script,
   SectionBar,
   SectionDots,
-  Script,
-  Play,
+  States,
   Step,
   Table,
-  Hinote,
   themes,
 } from "../src/index.ts";
-import { HinoteError } from "../src/errors.ts";
 
 function textSlide(text: string) {
   return new Hinote().slide(() => <p>{text}</p>);

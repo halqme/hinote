@@ -1,6 +1,7 @@
-import { Card, Grid, Step, Hinote } from "hinote";
-import { Chart, areas, bars, dots, lines } from "@hinote/chart";
-import { Page, door, type Section } from "../parts.tsx";
+import { areas, bars, Chart, dots, lines } from "@hinote/chart";
+import { Card, Grid, Hinote, Step } from "hinote";
+
+import { door, Page, type Section } from "../parts.tsx";
 
 export const entry = {
   to: "charts",

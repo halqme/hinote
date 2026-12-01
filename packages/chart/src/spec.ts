@@ -2,10 +2,10 @@ import {
   areaY,
   barY,
   defineChart,
+  type DomChartDefinition,
   dot,
   lineY,
   stack,
-  type DomChartDefinition,
 } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";

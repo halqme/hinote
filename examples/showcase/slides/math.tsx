@@ -1,6 +1,7 @@
-import { Hinote } from "hinote";
 import { Math } from "@hinote/katex";
-import { Page, door, type Section } from "../parts.tsx";
+import { Hinote } from "hinote";
+
+import { door, Page, type Section } from "../parts.tsx";
 
 export const entry = {
   to: "math",

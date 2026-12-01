@@ -20,11 +20,15 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "bun ../../scripts/build-package.ts",
@@ -38,12 +42,8 @@
     "@iconify/utils": "^3.1.7",
     "hono": "catalog:"
   },
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
   "devDependencies": {
     "@iconify-json/flat-color-icons": "^1.2.3",
-    "@iconify-json/lucide": "^1.2.159"
+    "@iconify-json/lucide": "^1.2.162"
   }
 }

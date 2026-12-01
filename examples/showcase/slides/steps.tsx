@@ -1,6 +1,7 @@
-import { Play, Script, Step, Hinote } from "hinote";
+import { Hinote, Play, Script, Step } from "hinote";
+
 import { createRun, marks, plotSize } from "../components/kmeans.ts";
-import { Page, door, type Section } from "../parts.tsx";
+import { door, Page, type Section } from "../parts.tsx";
 
 export const entry = {
   to: "steps",

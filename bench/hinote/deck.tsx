@@ -1,5 +1,6 @@
-import { Center, Column, Row, Step, Hinote } from "hinote";
 import { Code } from "@hinote/code";
+import { Center, Column, Hinote, Row, Step } from "hinote";
+
 import { Math } from "./math.tsx";
 
 export default new Hinote()

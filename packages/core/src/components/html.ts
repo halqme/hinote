@@ -1,4 +1,5 @@
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
+
 import { HinoteError } from "../errors.ts";
 
 // Hono/JSX renders to a string, or to a promise of one when a component is

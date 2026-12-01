@@ -1,6 +1,6 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
 import { expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
 
 const repo = resolve(import.meta.dir, "..");
 // Tools shared by the workspace are installed at its root.

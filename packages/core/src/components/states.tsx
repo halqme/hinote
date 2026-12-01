@@ -1,8 +1,9 @@
-import { Fragment, jsx, type Child } from "hono/jsx";
 import { raw } from "hono/html";
+import { type Child, Fragment, jsx } from "hono/jsx";
+
 import { HinoteError } from "../errors.ts";
-import { containsProgression } from "./morph.tsx";
 import { elementHtml } from "./html.ts";
+import { containsProgression } from "./morph.tsx";
 
 export type StatesProps = {
   // One arrangement per child. The first is showing; each later child is the

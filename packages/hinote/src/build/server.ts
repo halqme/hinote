@@ -1,6 +1,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
+
 import { Hono } from "hono";
 import { getMimeType } from "hono/utils/mime";
 

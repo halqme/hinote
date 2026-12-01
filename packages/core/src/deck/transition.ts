@@ -1,6 +1,6 @@
 import { HinoteError } from "../errors.ts";
-import { closest, didYouMean } from "../suggest.ts";
 import { isPlainObject } from "../guards.ts";
+import { closest, didYouMean } from "../suggest.ts";
 
 // How the next slide enters. Steps inside a slide never animate this way.
 // Forward moves go left or up; going back runs them the other way.

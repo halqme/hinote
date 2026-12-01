@@ -1,4 +1,5 @@
-import { Fragment, type Child } from "hono/jsx";
+import { type Child, Fragment } from "hono/jsx";
+
 import { HinoteError } from "../errors.ts";
 import { Morph, type MorphProps } from "./morph.tsx";
 import { States, type StatesProps } from "./states.tsx";

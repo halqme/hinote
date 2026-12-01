@@ -1,7 +1,8 @@
 import type { Theme } from "@hinote/types";
+
 import { HinoteError } from "../errors.ts";
-import { didYouMean } from "../suggest.ts";
 import { isPlainObject } from "../guards.ts";
+import { didYouMean } from "../suggest.ts";
 
 // Group to CSS variable prefix: `colors.bg` is `--hinote-color-bg`.
 const GROUPS = {

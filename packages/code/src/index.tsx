@@ -1,11 +1,11 @@
-import type { Lang, Theme as CodeTheme, ThemeFamily } from "@pierre/highlights";
-import { pierreDark } from "@pierre/highlights/themes";
 import {
-  PackageError,
   dedent,
   escapeAttribute,
+  PackageError,
   sourceOf,
 } from "@hinote/shared";
+import type { Lang, Theme as CodeTheme, ThemeFamily } from "@pierre/highlights";
+import { pierreDark } from "@pierre/highlights/themes";
 import { raw } from "hono/html";
 
 export { dedent } from "@hinote/shared";

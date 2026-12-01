@@ -14,8 +14,8 @@ bun add @hinote/katex
 ```
 
 ```tsx
-import { Hinote } from "hinote";
 import { Math } from "@hinote/katex";
+import { Hinote } from "hinote";
 
 export default new Hinote().slide(
   <>

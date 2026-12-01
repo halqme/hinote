@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import { Hinote } from "@hinote/core";
+
 import { Mermaid } from "../src/index.tsx";
 
 async function render(...nodes: (() => unknown)[]) {

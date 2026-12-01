@@ -1,4 +1,5 @@
-import { jsx, type Child, type JSX } from "hono/jsx";
+import { type Child, type JSX, jsx } from "hono/jsx";
+
 import { HinoteError } from "../errors.ts";
 
 // An HTML element's name.

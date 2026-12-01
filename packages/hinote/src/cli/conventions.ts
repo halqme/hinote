@@ -4,14 +4,15 @@
 // `.slide()` or writes JSX to build new slides from data.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
+
 import {
   child,
   identifier,
   list,
+  type Node,
   parseProgram,
   text,
   walk,
-  type Node,
 } from "../build/ast.ts";
 
 export type SourceProblem = {

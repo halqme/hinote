@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
-import { Step, Hinote } from "@hinote/core";
+
+import { Hinote, Step } from "@hinote/core";
+
 import {
-  Chart,
   areas,
-  barY,
   bars,
+  barY,
+  Chart,
   createChartRuntime,
   defineChart,
   dots,

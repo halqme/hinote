@@ -1,6 +1,7 @@
 // Where the talk is, drawn from the deck's sections: the sections in a row,
 // a dot for each slide of the current section, and a bar through the deck.
 import type { ContentsEntry, SlideContext } from "@hinote/types";
+
 import { Link } from "./link.tsx";
 
 export type IndicatorProps = {

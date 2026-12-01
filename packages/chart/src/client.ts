@@ -2,6 +2,7 @@
 // from the scenes the server put next to it.
 import type { HinoteClient } from "@hinote/types";
 import { motion } from "@tanstack/charts/motion";
+
 import { revive } from "./scene.ts";
 
 // The page defines it before any script it bundles runs.

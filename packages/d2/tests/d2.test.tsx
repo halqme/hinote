@@ -1,6 +1,8 @@
-import { resolve } from "node:path";
 import { expect, test } from "bun:test";
+import { resolve } from "node:path";
+
 import { Hinote } from "@hinote/core";
+
 import { D2 } from "../src/index.tsx";
 
 async function render(...nodes: (() => unknown)[]) {
@@ -19,10 +21,7 @@ test("draws D2 as an inline SVG at twice D2's size", async () => {
   expect(html).not.toContain("<?xml");
   const [, w, h, width, height] =
     /viewBox="0 0 (\d+) (\d+)" width="(\d+)" height="(\d+)"/.exec(html) ?? [];
-  expect([Number(width), Number(height)]).toEqual([
-    Number(w) * 2,
-    Number(h) * 2,
-  ]);
+  expect([Number(width), Number(height)]).toEqual([Number(w) * 2, Number(h) * 2]);
   expect(html).toContain(">client<");
   expect(html).toContain(">request<");
 });
@@ -36,9 +35,7 @@ test("the slide shows through the diagram unless background asks for the theme's
     const plain = await render(() => <D2 code="a -> b" sketch={sketch} />);
     expect(firstShape(plain)).not.toContain("fill-N7");
     expect(plain).toContain(">a<");
-    const kept = await render(() => (
-      <D2 code="a -> b" sketch={sketch} theme={200} background />
-    ));
+    const kept = await render(() => <D2 code="a -> b" sketch={sketch} theme={200} background />);
     expect(firstShape(kept)).toMatch(/^<rect [^>]*class=" fill-N7"/);
   }
 });
@@ -52,9 +49,7 @@ test("gives each diagram its own ids, the same on every render", async () => {
       () => <D2 code="a -> b" theme={200} />,
     );
   const first = await deck();
-  const classes = [...first.matchAll(/class="(d2-\d+) d2-svg"/g)].map(
-    (match) => match[1],
-  );
+  const classes = [...first.matchAll(/class="(d2-\d+) d2-svg"/g)].map((match) => match[1]);
   expect(classes).toHaveLength(2);
   expect(classes[0]).not.toBe(classes[1]);
   expect(await deck()).toBe(first);
@@ -72,14 +67,14 @@ test("draws diagrams on slides rendered at the same time", async () => {
 
 // hinote reports it by name, like its own errors.
 test("rejects source that is not D2 as HinoteError, with the line", async () => {
-  await expect(render(() => <D2 code="a -> {" />)).rejects.toMatchObject({
+  expect(render(() => <D2 code="a -> {" />)).rejects.toMatchObject({
     name: "HinoteError",
     code: "d2",
     message: expect.stringContaining(
       "<D2> is not valid D2: line 1:1: connection missing destination",
     ),
   });
-  await expect(render(() => <D2 />)).rejects.toMatchObject({
+  expect(render(() => <D2 />)).rejects.toMatchObject({
     name: "HinoteError",
   });
 });

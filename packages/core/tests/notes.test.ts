@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { parseNotes } from "../src/client/notes.ts";
 
 test("notes without markup are paragraphs that keep their line breaks", () => {

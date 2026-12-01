@@ -3,16 +3,18 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
 import {
   type DocumentOptions,
   type Hinote,
   isDeck,
   isPlainObject,
 } from "@hinote/core/internal";
-import { HinoteError, isHinoteError } from "../errors.ts";
 import type { Plugin } from "rolldown";
+
+import { HinoteError, isHinoteError } from "../errors.ts";
+import { child, identifier, type Node, parseProgram, walk } from "./ast.ts";
 import { bundle } from "./runtime.ts";
-import { child, identifier, parseProgram, walk, type Node } from "./ast.ts";
 
 // Bundle the deck so hinote and hono resolve from this package. The bundle is a
 // second copy of hinote, so the deck is recognized by shape, not by class.

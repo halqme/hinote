@@ -9,6 +9,9 @@
     "url": "git+https://github.com/halqme/hinote.git",
     "directory": "packages/types"
   },
+  "files": [
+    "index.d.ts"
+  ],
   "type": "module",
   "types": "./index.d.ts",
   "exports": {
@@ -16,13 +19,10 @@
       "types": "./index.d.ts"
     }
   },
-  "files": [
-    "index.d.ts"
-  ],
-  "scripts": {
-    "typecheck": "bun check"
-  },
   "publishConfig": {
     "access": "public"
+  },
+  "scripts": {
+    "typecheck": "bun check"
   }
 }

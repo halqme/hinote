@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+
 import {
-  PackageError,
   dedent,
   escapeAttribute,
+  PackageError,
   sourceOf,
 } from "@hinote/shared";
 import type { D2 as D2Compiler } from "@terrastruct/d2";

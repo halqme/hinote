@@ -4,22 +4,24 @@ import { spawn } from "node:child_process";
 import { watch } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
-import { copyAssets, embedAssets } from "../build/assets.ts";
+
 import type { DocumentOptions, Hinote } from "@hinote/core/internal";
-import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
-import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
+
+import { copyAssets, embedAssets } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
-import { takeSnapshots } from "../snapshot/snapshot.ts";
 import { serve } from "../build/runtime.ts";
 import { inlineScripts, scriptInliner } from "../build/scripts.ts";
 import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
+import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
+import { takeSnapshots } from "../snapshot/snapshot.ts";
 import { numberFlag, stringFlag } from "./args.ts";
 import type { Command } from "./command.ts";
+import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
 import {
   DECK_ARG,
-  OUTPUT_FLAG,
   issueLines,
+  OUTPUT_FLAG,
   plural,
   writeOutput,
 } from "./plumbing.ts";

@@ -3,19 +3,21 @@
 // problems; safe-area crossings are warnings.
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import { poll, withBrowser, type CapturePage } from "./browser.ts";
-import {
-  measureSlide,
-  revealAllExpression,
-  type LayoutIssue,
-  type LayoutReport,
-} from "./layout.ts";
+
 import type { Canvas } from "@hinote/core/internal";
-import { HinoteError, UsageError } from "../errors.ts";
+
 import { loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
 import { scriptInliner } from "../build/scripts.ts";
 import { createDevApp } from "../build/server.ts";
+import { HinoteError, UsageError } from "../errors.ts";
+import { type CapturePage, poll, withBrowser } from "./browser.ts";
+import {
+  type LayoutIssue,
+  type LayoutReport,
+  measureSlide,
+  revealAllExpression,
+} from "./layout.ts";
 
 const STAGE = ".hinote-stage";
 

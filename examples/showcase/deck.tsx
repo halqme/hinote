@@ -1,19 +1,21 @@
 import { Hinote } from "hinote";
-import style from "./style.css" with { type: "text" };
+
 import { theme } from "./parts.tsx";
-import cover from "./slides/cover.tsx";
-import contents from "./slides/contents.tsx";
-import layout from "./slides/layout.tsx";
-import code from "./slides/code.tsx";
 import charts from "./slides/charts.tsx";
+import code from "./slides/code.tsx";
+import contents from "./slides/contents.tsx";
+import cover from "./slides/cover.tsx";
 import diagrams from "./slides/diagrams.tsx";
-import sequences from "./slides/sequences.tsx";
-import math from "./slides/math.tsx";
-import icons from "./slides/icons.tsx";
-import qr from "./slides/qr.tsx";
-import morph from "./slides/morph.tsx";
-import steps from "./slides/steps.tsx";
 import end from "./slides/end.tsx";
+import icons from "./slides/icons.tsx";
+import layout from "./slides/layout.tsx";
+import math from "./slides/math.tsx";
+import morph from "./slides/morph.tsx";
+import qr from "./slides/qr.tsx";
+import sequences from "./slides/sequences.tsx";
+import steps from "./slides/steps.tsx";
+
+import style from "./style.css" with { type: "text" };
 
 // Settings and order. The contents page lists the sections in this order.
 const app = new Hinote({

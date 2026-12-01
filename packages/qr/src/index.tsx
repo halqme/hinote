@@ -1,7 +1,7 @@
+import { fnv1a, PackageError } from "@hinote/shared";
 import type { ContrastCheck } from "@hinote/types";
-import { PackageError, fnv1a } from "@hinote/shared";
 import { raw } from "hono/html";
-import { QrCodeDataType, encode } from "uqr";
+import { encode, QrCodeDataType } from "uqr";
 
 export type QrShape = "square" | "rounded" | "dot";
 

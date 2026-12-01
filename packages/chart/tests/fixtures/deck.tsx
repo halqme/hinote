@@ -1,8 +1,9 @@
-import { Step, Hinote } from "@hinote/core";
+import { Hinote, Step } from "@hinote/core";
+
 import {
-  Chart,
-  barY,
   bars,
+  barY,
+  Chart,
   defineChart,
   lines,
   scaleBand,

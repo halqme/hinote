@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+
 import { rolldown } from "rolldown";
 
 // The code that animates the charts on a page, bundled from client.ts with

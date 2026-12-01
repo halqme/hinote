@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
+
 import { Hinote } from "@hinote/core";
+
 import { addCollection, Icon } from "../src/index.tsx";
 
 async function render(node: () => unknown) {

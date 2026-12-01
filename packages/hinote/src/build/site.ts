@@ -1,9 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { relative } from "node:path";
-import { toSSG } from "hono/ssg";
+
 import type { DocumentOptions, Hinote } from "@hinote/core/internal";
-import { copyAssets } from "./assets.ts";
+import { toSSG } from "hono/ssg";
+
 import { HinoteError } from "../errors.ts";
+import { copyAssets } from "./assets.ts";
 import { scriptInliner } from "./scripts.ts";
 
 // Writes every page the deck answers, by asking the deck for each of its

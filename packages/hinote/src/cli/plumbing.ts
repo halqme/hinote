@@ -2,31 +2,33 @@
 // deck or HTML, and writes text or HTML that the next step can take, so an
 // agent can run them one at a time to see where something goes wrong.
 import { existsSync } from "node:fs";
-import { text as readText } from "node:stream/consumers";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { decode, referencedPaths, remoteUrls } from "../build/assets.ts";
+import { text as readText } from "node:stream/consumers";
+
 import {
-  contrastWarningsForTheme,
-  markupContrastWarnings,
-  type ContrastWarning,
-} from "./contrast.ts";
-import {
+  defaultTheme,
   type DocumentOptions,
   type Hinote,
-  defaultTheme,
   mergeTheme,
   stepsIn,
   transitionName,
   voidElements,
 } from "@hinote/core/internal";
-import { conventionProblems } from "./conventions.ts";
-import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
+
+import { decode, referencedPaths, remoteUrls } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { inlineScripts } from "../build/scripts.ts";
 import { resolveInside } from "../build/server.ts";
+import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { numberFlag, stringFlag } from "./args.ts";
 import type { Command } from "./command.ts";
+import {
+  type ContrastWarning,
+  contrastWarningsForTheme,
+  markupContrastWarnings,
+} from "./contrast.ts";
+import { conventionProblems } from "./conventions.ts";
 
 export const DECK_ARG = "[deck.tsx]";
 

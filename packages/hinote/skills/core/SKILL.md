@@ -22,9 +22,11 @@ Every command takes `--json` and `--help`. Errors come as `{"ok":false,"error":{
 ```tsx
 // deck.tsx
 import { Hinote } from "hinote";
-import style from "./style.css" with { type: "text" };
+
 import agenda from "./slides/agenda.tsx";
 import results from "./slides/results.tsx";
+
+import style from "./style.css" with { type: "text" };
 
 const app = new Hinote({
   document: { title: "Talk", aspect: "16:9" },

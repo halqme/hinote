@@ -7,6 +7,7 @@
 // a devDependency such as rolldown, which bundles browser code from source,
 // stays an import rather than being copied into dist/.
 import { join, resolve } from "node:path";
+
 import { build } from "tsdown";
 
 export async function buildPackage(dir: string, outDir = join(dir, "dist")) {

@@ -3,6 +3,7 @@
 //   bun run build
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+
 import { buildPackage } from "../../../scripts/build-package.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));

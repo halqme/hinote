@@ -1,0 +1,4 @@
+[fmt]
+sortPackageJson = true
+jsdoc = true
+sortImports = true

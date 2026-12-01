@@ -14,8 +14,8 @@ bun add @hinote/d2
 ```
 
 ```tsx
-import { Hinote } from "hinote";
 import { D2 } from "@hinote/d2";
+import { Hinote } from "hinote";
 
 export default new Hinote()
   .slide(

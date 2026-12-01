@@ -4,7 +4,7 @@ Slides are HTML rendered on the server. For anything interactive, put the code i
 
 ```tsx
 // slides/poll.tsx
-import { Script, Hinote } from "hinote";
+import { Hinote, Script } from "hinote";
 
 export default new Hinote().slide(
   <section>

@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+
+import { themes } from "@hinote/core";
+import { defaultTheme, mergeTheme } from "@hinote/core/internal";
+
 import {
   CONTRAST_MIN,
   contrastRatio,
@@ -6,8 +10,6 @@ import {
   markupContrastWarnings,
   parseCssColor,
 } from "../src/cli/contrast.ts";
-import { themes } from "@hinote/core";
-import { defaultTheme, mergeTheme } from "@hinote/core/internal";
 
 test("parseCssColor reads #rgb, #rrggbb, and opaque rgb()", () => {
   expect(parseCssColor("#abc")).toEqual({ r: 0xaa, g: 0xbb, b: 0xcc });

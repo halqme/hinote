@@ -14,8 +14,8 @@ bun add @hinote/mermaid
 ```
 
 ```tsx
-import { Hinote } from "hinote";
 import { Mermaid } from "@hinote/mermaid";
+import { Hinote } from "hinote";
 
 export default new Hinote()
   .slide(

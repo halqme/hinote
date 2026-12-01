@@ -3,10 +3,10 @@
   "version": "0.5.2",
   "description": "<D2> for hinote: D2 diagrams rendered as SVG while the slide renders",
   "keywords": [
-    "hinote",
-    "hono",
     "d2",
     "diagram",
+    "hinote",
+    "hono",
     "slides"
   ],
   "license": "MIT",
@@ -20,11 +20,15 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "bun ../../scripts/build-package.ts",
@@ -33,12 +37,8 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
+    "@d2lang/d2": "^0.3.0",
     "@hinote/shared": "workspace:^",
-    "@terrastruct/d2": "^0.1.33",
     "hono": "catalog:"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false
+  }
 }

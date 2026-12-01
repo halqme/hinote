@@ -1,3 +1,4 @@
+import { expect, test } from "bun:test";
 import {
   chmod,
   copyFile,
@@ -9,8 +10,9 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
-import { expect, test } from "bun:test";
+
 import { Hono } from "hono";
+
 import { loadDeckFile } from "../src/build/load.ts";
 import { scriptPath } from "../src/build/scripts.ts";
 import { createDevApp, resolveInside } from "../src/build/server.ts";

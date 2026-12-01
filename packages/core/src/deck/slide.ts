@@ -2,17 +2,18 @@
 // stays free of deck.ts, since a deck renders slides.
 import type { SlideContext, Theme } from "@hinote/types";
 import type { Child } from "hono/jsx";
-import {
-  parseCss,
-  type CssInput,
-  type CssSource,
-  type StyleLayer,
-} from "./css.ts";
+
 import { SLIDE_ID } from "../components/link.tsx";
 import { HinoteError } from "../errors.ts";
 import { didYouMean } from "../suggest.ts";
-import { parseTransition, type Transition } from "./transition.ts";
+import {
+  type CssInput,
+  type CssSource,
+  parseCss,
+  type StyleLayer,
+} from "./css.ts";
 import { cssValue, parseTheme } from "./theme.ts";
+import { parseTransition, type Transition } from "./transition.ts";
 
 // A render function may be async, and so may the components it uses.
 export type SlideRender = (slide: SlideContext) => Child | Promise<Child>;

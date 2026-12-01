@@ -16,8 +16,8 @@ bun add @hinote/icon @iconify-json/mdi @iconify-json/logos
 ```
 
 ```tsx
-import { Hinote } from "hinote";
 import { Icon } from "@hinote/icon";
+import { Hinote } from "hinote";
 
 export default new Hinote().slide(
   <>

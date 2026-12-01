@@ -3,18 +3,20 @@
 // snapshot` uses this for both the PNGs and the overflow / clipped /
 // safe-area report. CDP is all hinote speaks: any browser that answers it
 // can take the pictures.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
+  type Dirent,
   existsSync,
   mkdtempSync,
   readdirSync,
   rmSync,
-  type Dirent,
 } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
+
 import { type Canvas, isPlainObject } from "@hinote/core/internal";
+
 import { HinoteError } from "../errors.ts";
 
 export type CapturePage = {

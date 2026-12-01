@@ -3,9 +3,9 @@
 import {
   centersTravel,
   createRun,
+  type Frame,
   links,
   marks,
-  type Frame,
   type Point,
   type Run,
 } from "./kmeans.ts";

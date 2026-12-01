@@ -1,5 +1,6 @@
-import { Column, Flow, Row, Table, Hinote } from "hinote";
-import { Head, Page, door, type Section } from "../parts.tsx";
+import { Column, Flow, Hinote, Row, Table } from "hinote";
+
+import { door, Head, Page, type Section } from "../parts.tsx";
 
 export const entry = {
   to: "layout",

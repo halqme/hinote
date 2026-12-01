@@ -20,11 +20,15 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "bun ../../scripts/build-package.ts",
@@ -37,10 +41,6 @@
     "hono": "catalog:",
     "uqr": "^0.1.3"
   },
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "jsqr": "^1.4.0"

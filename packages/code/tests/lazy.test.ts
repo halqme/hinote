@@ -1,5 +1,5 @@
-import { resolve } from "node:path";
 import { expect, test } from "bun:test";
+import { resolve } from "node:path";
 
 // Some hosts refuse to compile WebAssembly at run time. A deck that imports
 // @hinote/code but shows no code must still render there; only <Code> needs

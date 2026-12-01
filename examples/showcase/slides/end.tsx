@@ -1,4 +1,5 @@
 import { Hinote } from "hinote";
+
 import { Brand } from "../parts.tsx";
 
 export default new Hinote().slide(

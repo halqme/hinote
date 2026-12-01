@@ -1,5 +1,6 @@
 import { raw } from "hono/html";
-import { jsx, type Child } from "hono/jsx";
+import { type Child, jsx } from "hono/jsx";
+
 import { HinoteError } from "../errors.ts";
 
 export type CiteProps = {

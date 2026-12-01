@@ -1,21 +1,23 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
 // The page runtime in a DOM: keys, steps, the URL, the presenter's toolbar
 // and laser, and window.hinote. Each test gets a fresh happy-dom window and a
 // page rendered by the deck, then starts the runtime on it.
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { boot } from "../src/client/boot.ts";
+
 import type { HinoteClient } from "../src/client/api.ts";
+import { boot } from "../src/client/boot.ts";
 import { baseHref } from "../src/client/location.ts";
+import type { Sync } from "../src/deck/render.ts";
 import {
+  type DocumentOptions,
+  Hinote,
   Link,
   Morph,
   Play,
   States,
   Step,
-  Hinote,
-  type DocumentOptions,
 } from "../src/index.ts";
-import type { Sync } from "../src/deck/render.ts";
 
 // The page defines this. Importing @hinote/core/client would type it for every file
 // in the program, so the test declares it for itself.

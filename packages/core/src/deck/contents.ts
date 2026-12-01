@@ -1,6 +1,7 @@
 // The sections of a flattened deck, as <Contents> and SlideContext.contents
 // show them.
 import type { ContentsEntry } from "@hinote/types";
+
 import type { Slide } from "./slide.ts";
 
 type Section = {
