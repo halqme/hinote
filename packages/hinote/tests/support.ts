@@ -46,3 +46,19 @@ export async function inTempDir<T>(
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+// The code of each file a one-file page carries in its import map, once.
+export function inlinedCode(html: string): string {
+  const map = /<script type="importmap">(.*?)<\/script>/s.exec(html)?.[1];
+  const imports: Record<string, string> = map
+    ? (JSON.parse(map) as { imports: Record<string, string> }).imports
+    : {};
+  return [...new Set(Object.values(imports))]
+    .map((url) =>
+      Buffer.from(
+        url.replace(/^data:text\/javascript;base64,/, ""),
+        "base64",
+      ).toString(),
+    )
+    .join("\n");
+}

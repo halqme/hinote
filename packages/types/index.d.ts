@@ -122,10 +122,12 @@ export type HinoteClient = {
 
 // What a component writes into a slide for the hinote CLI, so a package can
 // write it without importing hinote:
-// - `<script type="module" data-hinote-src="file:///...">` is bundled and
-//   inlined once per page, after window.hinote exists (what <Script> writes).
-//   The page runs each script once, when the first slide that carries it
-//   enters, so a script sets up its elements with hinote.mount.
+// - `<script type="module" data-hinote-src="file:///...">` is bundled with
+//   the deck's other such files, in one build, and loaded after window.hinote
+//   exists (what <Script> writes). An import map names each by that file URL,
+//   so code in the page can import the module the server imported. The page
+//   runs each script once, when the first slide that carries it enters, so a
+//   script sets up its elements with hinote.mount.
 //   Only the CLI bundles it; a deck served without it refuses the page.
 // - `<script type="module" data-hinote-script="name">code</script>` is code a
 //   package built itself. The page keeps the first of each name, at the end

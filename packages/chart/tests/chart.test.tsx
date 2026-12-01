@@ -35,19 +35,16 @@ const q2 = [
   { month: "Mar", sales: 90 },
 ];
 
-// Each chart's own script, run as the page runs it: what it hands the page.
-function entriesIn(html: string): Entry[] {
-  const entries = new Map<string, Entry>();
-  for (const [, code] of html.matchAll(
-    /<script type="module" data-hinote-script="@hinote\/chart:hc[0-9a-f]{8}">([\s\S]*?)<\/script>/g,
-  ))
-    // oxlint-disable-next-line typescript/no-implied-eval
-    new Function("globalThis", "dispatchEvent", "CustomEvent", code ?? "")(
-      { hinoteCharts: entries },
-      () => true,
-      CustomEvent,
-    );
-  return [...entries.values()];
+// Each chart's own script: the module it imports, and the data it hands it.
+function entriesIn(html: string): (Entry & { module: string })[] {
+  return [
+    ...html.matchAll(
+      /<script type="module" data-hinote-script="@hinote\/chart:hc[0-9a-f]{8}">import chart from ("[^"]*");chart\.draw\("hc[0-9a-f]{8}", (.*?)\);<\/script>/g,
+    ),
+  ].map(([, module, entry]) => ({
+    ...(JSON.parse(entry ?? "{}") as Entry),
+    module: JSON.parse(module ?? '""') as string,
+  }));
 }
 
 // The <Script> placeholders the hinote CLI bundles.

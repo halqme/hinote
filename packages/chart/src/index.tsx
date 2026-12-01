@@ -156,13 +156,12 @@ export function Chart<D>(props: ChartProps<D>) {
   const { module, steps } = planOf(props);
   // Drawn small and enlarged by the viewBox, so text and lines grow with it.
   const size = { width: width / scale, height: height / scale };
-  const entry: Entry = {
-    module: props.src ?? module.url,
-    steps: [...steps],
-    size,
-  };
+  const entry: Entry = { steps: [...steps], size };
+  // The module as the page imports it: the URL of its bundle, or its file,
+  // which whoever bundles the deck's <Script> files maps to theirs.
+  const specifier = props.src ?? module.url;
   const json = safeJson(entry);
-  const id = idOf(json + props.label);
+  const id = idOf(specifier + json + props.label);
   const svg = svgOf(module, steps.at(-1), size, {
     ariaLabel: props.label,
     ariaDescription: props.description,
@@ -175,14 +174,15 @@ export function Chart<D>(props: ChartProps<D>) {
     steps.length > 1 ? ` data-hinote-play="auto:${steps.length - 1}"` : "";
   const figure = `<div class="hinote-chart${className}" data-hinote-chart="${id}"${reserved} style="width:${width}px;height:${height}px;--ts-chart-1:var(--hinote-color-accent)">${svg}</div>`;
   if (props.animate === false) return raw(figure);
-  // The module as <Script> writes it, which the hinote CLI bundles, or the
-  // URL of the bundle given as src. Then the chart's own entry, which the
-  // page keeps under its name (the markup from @hinote/types).
+  // The module as <Script> writes it, for whoever bundles the deck's scripts
+  // to bundle, or the URL of the bundle given as src. Then the chart's own
+  // script, which imports the module and hands it the data; the page keeps it
+  // under its name (the markup from @hinote/types).
   const script = props.src
     ? `<script type="module" src="${escapeAttribute(props.src)}"></script>`
     : `<script type="module" data-hinote-src="${escapeAttribute(module.url)}"></script>`;
-  const register = `(globalThis.hinoteCharts ??= new Map()).set(${JSON.stringify(id)}, ${json});dispatchEvent(new CustomEvent("hinote-chart", { detail: ${JSON.stringify(id)} }));`;
+  const draw = `import chart from ${safeJson(specifier)};chart.draw(${JSON.stringify(id)}, ${json});`;
   return raw(
-    `${figure}${script}<script type="module" data-hinote-script="@hinote/chart:${id}">${register}</script>`,
+    `${figure}${script}<script type="module" data-hinote-script="@hinote/chart:${id}">${draw}</script>`,
   );
 }

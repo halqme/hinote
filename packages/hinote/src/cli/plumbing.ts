@@ -300,7 +300,7 @@ export const inline: Command = {
   summary: "Bundle the <Script> files of a page into it",
   args: "[page.html | -]",
   maxArgs: 1,
-  description: `Reads a page from the file, or from stdin, bundles each <Script> file it names for the browser, and prints the page with the code inline.`,
+  description: `Reads a page from the file, or from stdin, bundles the <Script> files it names for the browser, and prints the page with the bundled files inside it, in an import map.`,
   flags: { output: OUTPUT_FLAG("Write the page to a file instead of stdout.") },
   examples: [
     "hinote render | hinote inline > deck.html",

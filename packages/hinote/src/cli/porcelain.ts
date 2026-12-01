@@ -10,7 +10,7 @@ import type { DocumentOptions, Hinote } from "@hinote/core/internal";
 import { copyAssets, embedAssets } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
-import { inlineScripts, scriptInliner } from "../build/scripts.ts";
+import { inlineScripts, serveScripts } from "../build/scripts.ts";
 import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
@@ -198,7 +198,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // could read the notes and drive the slides.
     const prepare = (loaded: Hinote<DocumentOptions>) => {
       loaded.live = true;
-      loaded.transform = scriptInliner();
+      serveScripts(loaded);
       if (isLoopback(host)) loaded.presenter = true;
       return loaded;
     };

@@ -117,9 +117,13 @@ render(<i>{"widget-" + "on-node"}</i>, document.body);`,
     expect(await Bun.file(join(app, "out/_hinote/deck.css")).text()).toContain(
       "h1 { color: teal; }",
     );
-    // <Script> bundled for the browser.
-    expect(html).toContain("widget-");
+    // <Script> bundled for the browser, into a file the page loads.
     expect(html).not.toContain("data-hinote-src");
+    const script = /<script type="module" src="([^"]+)">/.exec(html)?.[1];
+    expect(script).toStartWith("_hinote/scripts/");
+    expect(await Bun.file(join(app, "out", script ?? "")).text()).toContain(
+      "widget-",
+    );
     const single = hinote(app, [
       "build",
       "deck.tsx",
