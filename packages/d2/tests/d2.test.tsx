@@ -21,7 +21,10 @@ test("draws D2 as an inline SVG at twice D2's size", async () => {
   expect(html).not.toContain("<?xml");
   const [, w, h, width, height] =
     /viewBox="0 0 (\d+) (\d+)" width="(\d+)" height="(\d+)"/.exec(html) ?? [];
-  expect([Number(width), Number(height)]).toEqual([Number(w) * 2, Number(h) * 2]);
+  expect([Number(width), Number(height)]).toEqual([
+    Number(w) * 2,
+    Number(h) * 2,
+  ]);
   expect(html).toContain(">client<");
   expect(html).toContain(">request<");
 });
@@ -35,7 +38,9 @@ test("the slide shows through the diagram unless background asks for the theme's
     const plain = await render(() => <D2 code="a -> b" sketch={sketch} />);
     expect(firstShape(plain)).not.toContain("fill-N7");
     expect(plain).toContain(">a<");
-    const kept = await render(() => <D2 code="a -> b" sketch={sketch} theme={200} background />);
+    const kept = await render(() => (
+      <D2 code="a -> b" sketch={sketch} theme={200} background />
+    ));
     expect(firstShape(kept)).toMatch(/^<rect [^>]*class=" fill-N7"/);
   }
 });
@@ -49,7 +54,9 @@ test("gives each diagram its own ids, the same on every render", async () => {
       () => <D2 code="a -> b" theme={200} />,
     );
   const first = await deck();
-  const classes = [...first.matchAll(/class="(d2-\d+) d2-svg"/g)].map((match) => match[1]);
+  const classes = [...first.matchAll(/class="(d2-\d+) d2-svg"/g)].map(
+    (match) => match[1],
+  );
   expect(classes).toHaveLength(2);
   expect(classes[0]).not.toBe(classes[1]);
   expect(await deck()).toBe(first);

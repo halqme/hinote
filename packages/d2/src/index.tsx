@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 
+import type { D2 as D2Compiler } from "@d2lang/d2";
 import {
   dedent,
   escapeAttribute,
   PackageError,
   sourceOf,
 } from "@hinote/shared";
-import type { D2 as D2Compiler } from "@d2lang/d2";
 import { raw } from "hono/html";
 
 export { dedent } from "@hinote/shared";
