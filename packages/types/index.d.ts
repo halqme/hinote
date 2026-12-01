@@ -134,7 +134,7 @@ export type HinoteClient = {
 // - `data-hinote-effect` on a step moves it into place as it fades in.
 // - `data-hinote-space="drop"` on a step gives its box back while hidden (<Step space={false}>).
 // - `data-hinote-play="auto:N"` reserves the next N steps for the element
-//   (<Play>, and <Chart> when it has more than one scene); hinote.observe
+//   (<Play>, and <Chart> when it has more than one step); hinote.observe
 //   reports them.
 // - `data-hinote-morph="name"` moves the element into the one with the same
 //   name on the slide shown next (<Morph>). `data-hinote-from` names the box

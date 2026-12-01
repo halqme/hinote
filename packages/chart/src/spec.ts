@@ -130,10 +130,7 @@ function categories(specs: readonly DescribedChart[]): string[] {
   return [...seen];
 }
 
-function define(
-  item: DescribedChart,
-  shared: { y: [number, number]; x: string[] | undefined; numericX: boolean },
-): AnyChart {
+function define(item: DescribedChart, shared: Shared): AnyChart {
   const { kind, rows, options } = item;
   const color = options.color;
   // A mark keeps its key from step to step, so it moves rather than leaving
@@ -192,21 +189,47 @@ function numericDomain(
   return [Math.min(...values), Math.max(...values)];
 }
 
-// Defines every step's chart. Described steps share their axes; a chart from
-// defineChart is used as it is.
-export function defineAll(
-  items: readonly (DescribedChart | AnyChart)[],
-): AnyChart[] {
-  const specs = items.filter(isSpec);
+type Shared = {
+  y: [number, number];
+  x: string[] | undefined;
+  numericX: boolean;
+};
+
+// One step of a described chart as data: what it draws, only the fields it
+// draws, and the axes every step shares. JSON carries it to the page.
+export type DescribedStep = {
+  kind: Kind;
+  rows: Row[];
+  options: BarOptions<Row>;
+  shared: Shared;
+};
+
+// The steps of a described chart, sharing their axes.
+export function describedSteps(
+  specs: readonly DescribedChart[],
+): DescribedStep[] {
   const numericX =
     specs.length > 0 &&
     specs.every(({ rows, options }) =>
       rows.every((row) => typeof row[options.x] === "number"),
     );
-  const shared = {
-    y: extent(specs),
-    x: specs.length > 0 ? categories(specs) : undefined,
-    numericX,
-  };
-  return items.map((item) => (isSpec(item) ? define(item, shared) : item));
+  const shared = { y: extent(specs), x: categories(specs), numericX };
+  return specs.map(({ kind, rows, options }) => {
+    const fields = [options.x, options.y, options.color].filter(
+      (field): field is string => field !== undefined,
+    );
+    return {
+      kind,
+      rows: rows.map((row) =>
+        Object.fromEntries(fields.map((field) => [field, row[field]])),
+      ),
+      options,
+      shared,
+    };
+  });
+}
+
+// The chart for one described step, on the server and in the page alike.
+export function described(step: DescribedStep): AnyChart {
+  return define(spec(step.kind, step.rows, step.options), step.shared);
 }
