@@ -48,7 +48,7 @@ export const growth = new Hinote().slide(
 );
 ```
 
-The data, the chart, and its steps are all in the slide. The page gets only what the server computed from them, so nothing in the slide has to run in the browser.
+The data, the chart, and its steps are all in the slide. The server draws the chart, and the page draws it again from the same data to animate it.
 
 ## Charts
 
@@ -66,40 +66,46 @@ The data, the chart, and its steps are all in the slide. The page gets only what
 - Without `domain`, the axes span the data of every step, so the marks move against axes that hold still. A mark keeps its place by its `x` (and `color`), so a bar grows or shrinks instead of leaving and entering.
 - `areas` stacks its series.
 
-## defineChart
+## Chart modules
 
-Any other chart is TanStack's `defineChart`, with its marks and scales, all imported from `@hinote/chart`. Pass it as `chart`, or one for each step:
+Any other chart is TanStack's `defineChart`, in a chart module: a file that the server and the page both import. It exports `chartModule(import.meta.url, define)`, where `define` makes the chart from its data:
 
-```tsx
+```ts
+// sales.chart.ts
 import {
   barY,
-  Chart,
+  chartModule,
   defineChart,
   ruleY,
   scaleBand,
   scaleLinear,
 } from "@hinote/chart";
 
-const target = 200;
+export type Sale = { month: string; sales: number };
 
-<Chart
-  label="Sales against the target"
-  chart={defineChart({
-    marks: [
-      barY(q1, { x: "month", y: "sales", key: "month" }),
-      ruleY([target]),
-    ],
+export default chartModule(import.meta.url, (rows: readonly Sale[]) =>
+  defineChart({
+    marks: [barY(rows, { x: "month", y: "sales", key: "month" }), ruleY([200])],
     scales: {
       x: { scale: scaleBand },
       y: { scale: scaleLinear().domain([0, 300]), grid: true },
     },
-  })}
-/>;
+  }),
+);
 ```
 
-- Everything `@tanstack/charts` exports comes from `@hinote/chart`, with `scaleBand`, `scaleLinear`, `scaleOrdinal`, `scalePoint`, and `scaleUtc`. The deck does not install `@tanstack/charts` itself, so the definition and the drawing use the same version.
-- A defined chart is drawn as it is. For steps, give marks a `key` that stays the same, and fix the axes with a configured scale (`scaleLinear().domain([0, 300])`): a scale given as a factory fits each step's own data.
-- Functions in the definition (formatters, scales) run on the server. Motion settings in it do not reach the page, which animates with TanStack's default motion.
+```tsx
+import sales from "./sales.chart.ts";
+
+<Chart label="Sales against the target" chart={sales} steps={[q1, q2]} />;
+```
+
+- `chart` takes the module, and `data` its data, or `steps` one set of data for each step.
+- Import `defineChart`, the marks, and the scales from `@hinote/chart`: everything `@tanstack/charts` exports, plus `scaleBand`, `scaleLinear`, `scaleOrdinal`, `scalePoint`, and `scaleUtc`. The deck does not install `@tanstack/charts` itself, so the server and the page use the same version.
+- The page loads the module as a `<Script>`, so it runs in the browser: keep server-only code, such as reading files, in the slide, and pass the result as data.
+- The data reaches the page as JSON, so it holds strings, numbers, booleans, arrays, and plain objects. Turn dates into numbers or strings, and back inside `define` if a scale needs them.
+- For steps, give marks a `key` that stays the same, and fix the axes with a configured scale (`scaleLinear().domain([0, 300])`): a scale given as a factory fits each step's own data.
+- A definition passed as `chart` directly is refused, with the module form as the hint: the page could not draw it again.
 
 ## Props
 
@@ -107,13 +113,13 @@ const target = 200;
 - `width` and `height` are canvas pixels, 1600 by 720 unless given.
 - `scale` enlarges the chart over TanStack's own size, 2.5 unless given, so its 11px labels read as small slide text. Lines and dots grow with it.
 - `animate={false}` keeps the SVG the server drew and adds no script.
+- `src` is for a server of your own; see below.
 - The first series takes the theme's accent color.
 
 ## How it runs
 
-- The server computes each step's scene, the shapes of the chart, and draws the last as SVG: what the slide shows with every step out, in a printout, a snapshot, or a page without scripts. Each step after the first is a step of the slide, numbered with its `<Step>`s in document order.
-- The page animates between the scenes with `@tanstack/charts/motion`, only while the chart's slide is shown, and honors `prefers-reduced-motion`. Off its slide, and in the presenter's previews, it is the server's SVG.
-- Motion is TanStack's default. A definition's own motion settings, which are functions, stay on the server.
-- The package ships the animating code already bundled, so charts move with the hinote CLI and in a server of your own alike.
-- The page carries the motion renderer once, however many charts it has (about 24 KB gzipped), and each chart's scenes as JSON, some 10 to 30 KB for a small chart with a few steps.
-- Scenes are TanStack's own data, whose shape it does not promise between versions, so this package pins `@tanstack/charts` to `~1.5`.
+- The server draws the last step as SVG: what the slide shows with every step out, in a printout, a snapshot, the presenter's previews, or a page without scripts. Each step after the first is a step of the slide, numbered with its `<Step>`s in document order.
+- The page loads the chart module, `bars` and the like included, which `@hinote/chart` ships as a chart module of its own, and gets each step's data in a small inline script. When the chart's slide is shown, TanStack's host (`mountChartRenderer` with `@tanstack/charts/motion`) draws it again in place of the SVG, grows it in, and moves it to each step's data; off its slide it is the server's SVG again. Motion honors `prefers-reduced-motion`.
+- Labels are measured the same way on the server and in the page, so the chart the page draws lies exactly where the server's was.
+- The hinote CLI bundles each chart module once per page, with only the parts of TanStack Charts it imports: about 50 KB gzipped for a bar chart. Each module is bundled on its own, so two modules carry two copies.
+- In a server of your own, which the CLI does not bundle for, bundle each chart module for the browser yourself, `@hinote/chart/described` for `bars` and the like, and pass its URL as `src`, as with `<Script>`. Without it, the deck refuses the page with `script-unbundled`.

@@ -2,17 +2,15 @@ import { escapeAttribute, fnv1a, PackageError } from "@hinote/shared";
 import { createChartRuntime, renderChartSvg } from "@tanstack/charts";
 import { raw } from "hono/html";
 
-import { type Scene, sceneJson } from "./scene.ts";
-import clientScript from "./script.ts";
-import {
-  type AnyChart,
-  defineAll,
-  type DescribedChart,
-  isSpec,
-} from "./spec.ts";
+import describedModule from "./described.chart.ts";
+import { measureText } from "./measure.ts";
+import { type ChartModule, type Entry, isChartModule } from "./module.ts";
+import { type DescribedChart, describedSteps, isSpec } from "./spec.ts";
 
 export { areas, bars, dots, lines } from "./spec.ts";
-// Everything to write a chart by hand, from the one copy of TanStack Charts
+export { chartModule } from "./module.ts";
+export type { ChartModule } from "./module.ts";
+// Everything to write a chart module, from the one copy of TanStack Charts
 // this package draws with: defineChart, the marks, and the scales.
 export * from "@tanstack/charts";
 export { scaleBand } from "@tanstack/charts/scales/band";
@@ -22,9 +20,7 @@ export { scalePoint } from "@tanstack/charts/scales/point";
 export { scaleUtc } from "@tanstack/charts/scales/time";
 export type { BarOptions, DescribedChart, SeriesOptions } from "./spec.ts";
 
-type ChartInput = DescribedChart | AnyChart;
-
-export type ChartProps = {
+type Common = {
   // What the chart shows, for screen readers.
   label: string;
   description?: string;
@@ -37,28 +33,46 @@ export type ChartProps = {
   scale?: number;
   // false leaves the SVG as the server drew it and adds no script.
   animate?: boolean;
+  // In a server of your own, the URL of the chart module as you bundled it
+  // for the browser. The hinote CLI bundles it without this.
+  src?: string;
   class?: string;
-} & (
-  | {
-      // One chart: from bars(), lines(), areas(), dots(), or defineChart.
-      chart: ChartInput;
-      steps?: never;
-    }
-  | {
-      // One chart for each step, the first shown before any. Each after the
-      // first is a step of the slide, numbered with its <Step>s.
-      steps: readonly ChartInput[];
-      chart?: never;
-    }
-);
+};
+
+export type ChartProps<D = unknown> = Common &
+  (
+    | {
+        // A chart module, with its data.
+        chart: ChartModule<D>;
+        data: D;
+        steps?: never;
+      }
+    | {
+        // A chart module with one set of data for each step, the first
+        // shown before any. Each after the first is a step of the slide,
+        // numbered with its <Step>s.
+        chart: ChartModule<D>;
+        steps: readonly D[];
+        data?: never;
+      }
+    | {
+        // One chart from bars(), lines(), areas(), or dots().
+        chart: DescribedChart;
+        data?: never;
+        steps?: never;
+      }
+    | {
+        // One for each step. They share their axes, so the marks move
+        // against axes that hold still.
+        steps: readonly DescribedChart[];
+        chart?: never;
+        data?: never;
+      }
+  );
 
 const WIDTH = 1600;
 const HEIGHT = 720;
 const SCALE = 2.5;
-
-// The code that animates every chart on the page, bundled with its
-// dependencies. The HTML parser ends a script at "</script".
-const CLIENT = clientScript.replace(/<\/script/gi, "\\u003c/script");
 
 function positive(name: string, value: number): number {
   if (!(value > 0) || !Number.isFinite(value))
@@ -73,14 +87,46 @@ function positive(name: string, value: number): number {
 // slide share one page.
 const idOf = (text: string) => `hc${fnv1a(text).toString(16).padStart(8, "0")}`;
 
-function scenesOf(
-  charts: readonly AnyChart[],
-  width: number,
-  height: number,
-): Scene[] {
+// Safe inside a <script>: no "<" survives to end it.
+const safeJson = (value: unknown) =>
+  JSON.stringify(value).replace(/</g, "\\u003c");
+
+// The module that defines the chart, and the data of each step.
+function planOf<D>(props: ChartProps<D>): {
+  module: ChartModule<any>;
+  steps: readonly unknown[];
+} {
+  if (isChartModule(props.chart)) {
+    const steps = props.steps ?? (props.data === undefined ? [] : [props.data]);
+    if (steps.length === 0)
+      throw new PackageError(
+        "<Chart chart={module}> needs data={...} or steps={[...]}.",
+        "chart",
+      );
+    return { module: props.chart, steps };
+  }
+  const items = props.steps ?? (props.chart ? [props.chart] : []);
+  if (items.length === 0 || !items.every(isSpec))
+    throw new PackageError(
+      "<Chart> needs chart={bars(rows, { x, y })}, steps={[...]}, or a chart module with data.",
+      "chart",
+      "Write any other chart in a module the page can load too: export default chartModule(import.meta.url, (rows) => defineChart({ ... })), then <Chart chart={sales} data={rows} />.",
+    );
+  return { module: describedModule, steps: describedSteps(items) };
+}
+
+function svgOf(
+  module: ChartModule<any>,
+  data: unknown,
+  size: { width: number; height: number },
+  options: { ariaLabel: string; ariaDescription?: string; idPrefix: string },
+): string {
   const runtime = createChartRuntime();
   try {
-    return charts.map((chart) => runtime.render(chart, { width, height }));
+    return renderChartSvg(
+      runtime.render(module.define(data), size, { measureText }),
+      options,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new PackageError(
@@ -92,56 +138,51 @@ function scenesOf(
   }
 }
 
-// The first series takes the theme's accent; the rest keep TanStack's palette.
 // Drawn while the slide renders: the page has the finished chart before any
-// script runs, and a printout or snapshot shows it whole. The server draws
-// the last step, which is what the slide shows with every step out.
-export function Chart(props: ChartProps) {
+// script runs, and a printout, a snapshot, or the presenter's preview shows
+// it whole. The server draws the last step, which is what the slide shows
+// with every step out. In the page, the chart module draws it again from the
+// same data. The first series takes the theme's accent; the rest keep
+// TanStack's palette.
+export function Chart<D>(props: ChartProps<D>) {
   if (typeof props.label !== "string" || props.label === "")
     throw new PackageError(
       "<Chart> needs a label that says what it shows.",
       "chart",
     );
-  const inputs = props.steps ?? (props.chart ? [props.chart] : []);
-  if (
-    inputs.length === 0 ||
-    !inputs.every((item) => isSpec(item) || typeof item === "object")
-  )
-    throw new PackageError(
-      "<Chart> needs chart={bars(rows, { x, y })}, a chart from defineChart, or steps={[...]}.",
-      "chart",
-    );
   const width = positive("width", props.width ?? WIDTH);
   const height = positive("height", props.height ?? HEIGHT);
   const scale = positive("scale", props.scale ?? SCALE);
+  const { module, steps } = planOf(props);
   // Drawn small and enlarged by the viewBox, so text and lines grow with it.
-  const scenes = scenesOf(defineAll(inputs), width / scale, height / scale);
-  const json = sceneJson(scenes);
+  const size = { width: width / scale, height: height / scale };
+  const entry: Entry = {
+    module: props.src ?? module.url,
+    steps: [...steps],
+    size,
+  };
+  const json = safeJson(entry);
   const id = idOf(json + props.label);
-  const last = scenes.at(-1);
-  const svg = last
-    ? renderChartSvg(last, {
-        ariaLabel: props.label,
-        ariaDescription: props.description,
-        idPrefix: id,
-      })
-    : "";
+  const svg = svgOf(module, steps.at(-1), size, {
+    ariaLabel: props.label,
+    ariaDescription: props.description,
+    idPrefix: id,
+  });
   const className = props.class ? ` ${escapeAttribute(props.class)}` : "";
-  // The same reservation as <Play>. Each chart after the first takes the next
-  // step, and hinote.observe counts those for this element.
-  const steps =
-    scenes.length > 1 ? ` data-hinote-play="auto:${scenes.length - 1}"` : "";
-  const data =
-    props.animate === false
-      ? ""
-      : `<script type="application/json">${json}</script>`;
-  // hinote keeps one of these for the page, however many charts carry it
-  // (the markup from @hinote/types), so charts animate in any server.
-  const script =
-    props.animate === false
-      ? ""
-      : `<script type="module" data-hinote-script="@hinote/chart">${CLIENT}</script>`;
+  // The same reservation as <Play>. Each step after the first takes the
+  // next step of the slide, and hinote.observe counts those for this element.
+  const reserved =
+    steps.length > 1 ? ` data-hinote-play="auto:${steps.length - 1}"` : "";
+  const figure = `<div class="hinote-chart${className}" data-hinote-chart="${id}"${reserved} style="width:${width}px;height:${height}px;--ts-chart-1:var(--hinote-color-accent)">${svg}</div>`;
+  if (props.animate === false) return raw(figure);
+  // The module as <Script> writes it, which the hinote CLI bundles, or the
+  // URL of the bundle given as src. Then the chart's own entry, which the
+  // page keeps under its name (the markup from @hinote/types).
+  const script = props.src
+    ? `<script type="module" src="${escapeAttribute(props.src)}"></script>`
+    : `<script type="module" data-hinote-src="${escapeAttribute(module.url)}"></script>`;
+  const register = `(globalThis.hinoteCharts ??= new Map()).set(${JSON.stringify(id)}, ${json});dispatchEvent(new CustomEvent("hinote-chart", { detail: ${JSON.stringify(id)} }));`;
   return raw(
-    `<div class="hinote-chart${className}" data-hinote-chart="${id}"${steps} style="width:${width}px;height:${height}px;--ts-chart-1:var(--hinote-color-accent)">${svg}${data}</div>${script}`,
+    `${figure}${script}<script type="module" data-hinote-script="@hinote/chart:${id}">${register}</script>`,
   );
 }

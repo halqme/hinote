@@ -59,7 +59,7 @@ Run `hinote assets` again after adding images. Bun, Node with `@hono/node-server
 
 A server or app that never runs the CLI can depend on `@hinote/core` instead of `hinote`. It is the same library, which `hinote` re-exports, without the CLI and its bundler: the deck goes through whatever the project already builds with. Import from `@hinote/core` and `@hinote/core/client` in place of `hinote` and `hinote/client`.
 
-`<Script>` with a file URL is bundled only by the hinote CLI. In a server of your own, bundle the file with your own bundler and pass its URL as a string `src`; a page that still has a file URL answers 500 with a `script-unbundled` error instead of serving a script that never runs. The scripts packages add, such as the one that animates `@hinote/chart`, come built and run in any server.
+`<Script>` with a file URL is bundled only by the hinote CLI. In a server of your own, bundle the file with your own bundler and pass its URL as a string `src`; a page that still has a file URL answers 500 with a `script-unbundled` error instead of serving a script that never runs. A chart module of `@hinote/chart` is such a file too: bundle it and pass its URL to `<Chart src>`, as its guide says.
 
 ## Presenting with dev
 

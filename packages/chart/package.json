@@ -1,7 +1,7 @@
 {
   "name": "@hinote/chart",
   "version": "0.5.2",
-  "description": "<Chart> for hinote: TanStack Charts drawn while the slide renders, animated step by step",
+  "description": "<Chart> for hinote: TanStack Charts drawn while the slide renders, and again in the page to animate step by step",
   "keywords": [
     "chart",
     "hinote",
@@ -25,23 +25,24 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./described": {
+      "types": "./dist/described.chart.d.ts",
+      "default": "./dist/described.chart.js"
     }
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "bun scripts/build.ts",
+    "build": "bun ../../scripts/build-package.ts",
     "test": "bun test",
     "typecheck": "bun check",
-    "prepack": "bun scripts/build.ts"
+    "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
     "@hinote/shared": "workspace:^",
-    "@tanstack/charts": "~1.5.0",
+    "@tanstack/charts": "^1.5.0",
     "hono": "catalog:"
-  },
-  "devDependencies": {
-    "rolldown": "catalog:"
   }
 }

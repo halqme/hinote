@@ -38,8 +38,8 @@ export function Script(props: ScriptProps) {
 }
 
 // A package can put browser code it built itself into a slide as
-// `<script type="module" data-hinote-script="name">`, such as the code that
-// animates @hinote/chart. However many slides carry one, the page runs it
+// `<script type="module" data-hinote-script="name">`, such as the data
+// @hinote/chart hands each chart. However many slides carry one, the page runs it
 // once: the first of each name moves to the end of <body>, after the
 // runtime that defines window.hinote, and the rest are dropped.
 const PACKAGED =

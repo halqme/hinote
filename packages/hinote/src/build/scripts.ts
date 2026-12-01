@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { HinoteError } from "../errors.ts";
+import { sourceMeta } from "./load.ts";
 import { bundle } from "./runtime.ts";
 
 const PLACEHOLDER =
@@ -63,7 +64,10 @@ async function inlineModule(href: string): Promise<string> {
   const path = scriptPath(fileURLToPath(href.replace(/&amp;/g, "&")));
   let code: string;
   try {
-    code = await bundle(path, [], "browser");
+    // import.meta names each file as it does in the deck, so a module the
+    // server and the page both run, such as a chart's, knows itself by the
+    // same URL in each.
+    code = await bundle(path, [sourceMeta], "browser");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new HinoteError(`Could not bundle <Script> ${path}: ${message}`);

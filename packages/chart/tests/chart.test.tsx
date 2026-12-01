@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { Hinote, Step } from "@hinote/core";
 
+import described from "../src/described.chart.ts";
 import {
   areas,
   bars,
@@ -11,10 +12,13 @@ import {
   defineChart,
   dots,
   lines,
+  renderChartSvg,
   scaleBand,
   scaleLinear,
 } from "../src/index.tsx";
-import { revive, sceneJson } from "../src/scene.ts";
+import { measureText } from "../src/measure.ts";
+import type { Entry } from "../src/module.ts";
+import monthly from "./fixtures/monthly.chart.ts";
 
 async function render(...nodes: (() => unknown)[]) {
   const app = new Hinote();
@@ -31,15 +35,43 @@ const q2 = [
   { month: "Mar", sales: 90 },
 ];
 
-function scenesIn(
-  html: string,
-): { scales: { y: { domain: number[] }; x: { domain: string[] } } }[] {
-  return JSON.parse(
-    /<script type="application\/json">(.*?)<\/script>/s.exec(html)?.[1] ?? "[]",
-  );
+// Each chart's own script, run as the page runs it: what it hands the page.
+function entriesIn(html: string): Entry[] {
+  const entries = new Map<string, Entry>();
+  for (const [, code] of html.matchAll(
+    /<script type="module" data-hinote-script="@hinote\/chart:hc[0-9a-f]{8}">([\s\S]*?)<\/script>/g,
+  ))
+    // oxlint-disable-next-line typescript/no-implied-eval
+    new Function("globalThis", "dispatchEvent", "CustomEvent", code ?? "")(
+      { hinoteCharts: entries },
+      () => true,
+      CustomEvent,
+    );
+  return [...entries.values()];
 }
 
-test("draws the chart on the server, enlarged, with its scenes and the script that animates them", async () => {
+// The <Script> placeholders the hinote CLI bundles.
+const modulesIn = (html: string) =>
+  [...html.matchAll(/<script type="module" data-hinote-src="([^"]+)">/g)].map(
+    (m) => m[1],
+  );
+
+// The scenes the page draws for the first chart on it, one for each step,
+// from the module its entry names.
+function pageScenes(html: string) {
+  const [entry] = entriesIn(html);
+  if (!entry) return [];
+  const module = [described, monthly].find((m) => m.url === entry.module);
+  if (!module) throw new Error(`No module ${entry.module}`);
+  const runtime = createChartRuntime();
+  const scenes = entry.steps.map((data) =>
+    runtime.render(module.define(data as never), entry.size, { measureText }),
+  );
+  runtime.destroy();
+  return scenes;
+}
+
+test("draws the chart on the server, enlarged, and has the page load the module that draws it again", async () => {
   const html = await render(() => (
     <Chart
       label="Sales"
@@ -54,35 +86,9 @@ test("draws the chart on the server, enlarged, with its scenes and the script th
   // Drawn at 320 x 160 and shown at 800 x 400: labels 2.5 times TanStack's.
   expect(html).toContain('viewBox="0 0 320 160"');
   expect(html).toContain('aria-label="Sales"');
-  expect(scenesIn(html)).toHaveLength(1);
-  expect(chartScripts(html)).toHaveLength(1);
-});
-
-// The code that animates charts, as the page carries it.
-const chartScripts = (html: string) => [
-  ...html.matchAll(
-    /<script type="module" data-hinote-script="@hinote\/chart">([\s\S]*?)<\/script>/g,
-  ),
-];
-
-test("the page carries the animating code once, after hinote's runtime, with nothing left to bundle or import", async () => {
-  const chart = () => (
-    <Chart label="Sales" chart={bars(q1, { x: "month", y: "sales" })} />
-  );
-  const html = await render(chart, chart, chart);
-  const scripts = chartScripts(html);
-  expect(scripts).toHaveLength(1);
-  const [script] = scripts;
-  const code = script?.[1] ?? "";
-  // After the inline runtime that defines window.hinote, at the end of <body>.
-  expect(html.indexOf(script?.[0] ?? "")).toBeGreaterThan(
-    html.lastIndexOf("<script>"),
-  );
-  expect(
-    html.slice(html.indexOf(script?.[0] ?? "")).replace(script?.[0] ?? "", ""),
-  ).toBe("</body></html>");
-  expect(code).not.toMatch(/\bimport\s*[{(*"']|\bfrom\s*["']/);
-  expect(html).not.toContain("data-hinote-src");
+  expect(modulesIn(html)).toEqual([described.url]);
+  expect(entriesIn(html).map((entry) => entry.module)).toEqual([described.url]);
+  expect(pageScenes(html)).toHaveLength(1);
 });
 
 // The server draws the last chart: what the slide shows with every step out,
@@ -115,23 +121,79 @@ test("gives described steps the same axes, spanning every step", async () => {
       steps={[q1, q2].map((rows) => bars(rows, { x: "month", y: "sales" }))}
     />
   ));
-  const [first, second] = scenesIn(html);
-  expect(first?.scales.y.domain).toEqual(second?.scales.y.domain);
-  expect(first?.scales.y.domain[1]).toBeGreaterThanOrEqual(540);
-  expect(first?.scales.x.domain).toEqual(["Jan", "Feb", "Mar"]);
+  const [first, second] = pageScenes(html);
+  expect(first?.scales.y?.domain).toEqual(second?.scales.y?.domain ?? []);
+  expect(Number(first?.scales.y?.domain[1])).toBeGreaterThanOrEqual(540);
+  expect(first?.scales.x?.domain).toEqual(["Jan", "Feb", "Mar"]);
 });
 
-test("draws a chart from defineChart as it is", async () => {
+test("draws a chart module's last step on the server, and hands the page its module and each step's data", async () => {
+  const html = await render(() => (
+    <Chart label="Sales" chart={monthly} steps={[q1, q2]} />
+  ));
+  expect(html).toMatch(/<svg[\s\S]*>Mar<[\s\S]*<\/svg>/);
+  expect(html).toContain('data-hinote-play="1-1"');
+  expect(modulesIn(html)).toEqual([monthly.url]);
+  expect(entriesIn(html)).toEqual([
+    expect.objectContaining({ module: monthly.url, steps: [q1, q2] }),
+  ]);
+});
+
+// Nothing moves when the page takes the chart over from the server's SVG.
+test("the page lays out each kind of chart exactly as the server drew it", async () => {
+  for (const node of [
+    () => <Chart label="Sales" chart={monthly} steps={[q1, q2]} />,
+    () => (
+      <Chart
+        label="Sales"
+        steps={[q1, q2].map((rows) => bars(rows, { x: "month", y: "sales" }))}
+      />
+    ),
+  ]) {
+    const html = await render(node);
+    const id = /data-hinote-chart="(hc[0-9a-f]{8})"/.exec(html)?.[1] ?? "";
+    const server = /<svg[\s\S]*?<\/svg>/.exec(html)?.[0];
+    const page = pageScenes(html).at(-1);
+    expect(page).toBeDefined();
+    if (page)
+      expect(renderChartSvg(page, { ariaLabel: "Sales", idPrefix: id })).toBe(
+        server ?? "",
+      );
+  }
+});
+
+// In a server of your own, which bundles the module itself.
+test("src points the page at a module bundled elsewhere, and names it in the entry", async () => {
+  const html = await render(() => (
+    <Chart
+      label="Sales"
+      chart={monthly}
+      data={q1}
+      src="/assets/monthly.chart.js"
+    />
+  ));
+  expect(modulesIn(html)).toEqual([]);
+  expect(html).toContain(
+    '<script type="module" src="/assets/monthly.chart.js"></script>',
+  );
+  expect(entriesIn(html)[0]?.module).toBe("/assets/monthly.chart.js");
+});
+
+test("asks for a chart from defineChart in a chart module, which the page can load too", async () => {
   const chart = defineChart({
     marks: [barY([{ id: "a", k: "Raw", v: 3 }], { x: "k", y: "v", key: "id" })],
     scales: { x: { scale: scaleBand }, y: { scale: scaleLinear } },
   });
-  expect(await render(() => <Chart label="Raw" chart={chart} />)).toContain(
-    ">Raw<",
-  );
+  await expect(
+    render(() => <Chart label="Raw" chart={chart as never} />),
+  ).rejects.toMatchObject({
+    name: "HinoteError",
+    code: "chart",
+    hint: expect.stringContaining("chartModule(import.meta.url"),
+  });
 });
 
-test("animate={false} leaves the SVG and adds no scenes or script", async () => {
+test("animate={false} leaves the SVG and adds no script", async () => {
   const html = await render(() => (
     <Chart
       label="Squares"
@@ -146,8 +208,8 @@ test("animate={false} leaves the SVG and adds no scenes or script", async () => 
     />
   ));
   expect(html).toContain("<svg");
-  expect(html).not.toContain(`<script type="application/json">`);
-  expect(chartScripts(html)).toHaveLength(0);
+  expect(modulesIn(html)).toEqual([]);
+  expect(entriesIn(html)).toEqual([]);
 });
 
 test("gives each chart its own ids, the same on every render", async () => {
@@ -165,40 +227,13 @@ test("gives each chart its own ids, the same on every render", async () => {
   expect(await deck()).toBe(first);
 });
 
-// The page animates scenes that went through JSON. TanStack does not promise
-// their shape, so this checks that the scales the page rebuilds still place
-// values where the server's did.
-test("rebuilds each scale's map from a scene that went through JSON", () => {
-  const runtime = createChartRuntime();
-  const chart = defineChart({
-    marks: [barY(q2, { x: "month", y: "sales", key: "month" })],
-    scales: {
-      x: { scale: scaleBand },
-      y: { scale: scaleLinear().domain([0, 600]) },
-    },
-  });
-  const scene = runtime.render(chart, { width: 640, height: 320 });
-  const [copy] = revive(sceneJson([scene]));
-  for (const value of [0, 150, 600])
-    expect(copy?.scales.y?.map(value)).toBeCloseTo(
-      scene.scales.y?.map(value) ?? NaN,
-      5,
-    );
-  for (const value of ["Jan", "Mar"])
-    expect(copy?.scales.x?.map(value)).toBeCloseTo(
-      scene.scales.x?.map(value) ?? NaN,
-      5,
-    );
-  expect(sceneJson([scene])).not.toContain("<");
-  runtime.destroy();
-});
-
 // hinote reports it by name, like its own errors.
 test("rejects a chart with no label, nothing to draw, or a bad size as HinoteError", async () => {
   const chart = bars(q1, { x: "month", y: "sales" });
   for (const node of [
     () => <Chart label="" chart={chart} />,
     () => <Chart label="x" steps={[] as never} />,
+    () => <Chart label="x" chart={monthly} data={undefined as never} />,
     () => <Chart label="x" chart={chart} width={0} />,
     () => <Chart label="x" chart={chart} scale={-1} />,
   ])
@@ -206,26 +241,6 @@ test("rejects a chart with no label, nothing to draw, or a bad size as HinoteErr
       name: "HinoteError",
       code: "chart",
     });
-});
-
-test("rebuilt numeric scales carry on past the end ticks", () => {
-  const [copy] = revive(
-    JSON.stringify([
-      {
-        scales: {
-          y: {
-            ticks: [
-              { value: 0, position: 100 },
-              { value: 10, position: 0 },
-            ],
-          },
-        },
-        colors: {},
-      },
-    ]),
-  );
-  expect(copy?.scales.y?.map(20)).toBe(-100);
-  expect(copy?.scales.y?.map(-10)).toBe(200);
 });
 
 test("draws each kind of described chart, with series in colors", async () => {

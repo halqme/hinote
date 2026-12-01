@@ -1,14 +1,7 @@
 import { Hinote, Step } from "@hinote/core";
 
-import {
-  bars,
-  barY,
-  Chart,
-  defineChart,
-  lines,
-  scaleBand,
-  scaleLinear,
-} from "../../src/index.tsx";
+import { bars, Chart, lines } from "../../src/index.tsx";
+import monthly from "./monthly.chart.ts";
 
 const q1 = [
   { month: "Jan", sales: 120 },
@@ -47,14 +40,6 @@ export default new Hinote()
   .slide(
     <section>
       <h2>Raw</h2>
-      <Chart
-        label="Raw"
-        chart={defineChart({
-          marks: [
-            barY([{ id: "a", k: "A", v: 3 }], { x: "k", y: "v", key: "id" }),
-          ],
-          scales: { x: { scale: scaleBand }, y: { scale: scaleLinear } },
-        })}
-      />
+      <Chart label="Raw" chart={monthly} data={q1} />
     </section>,
   );
