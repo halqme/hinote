@@ -1,24 +1,12 @@
-import {
-  chmod,
-  mkdtemp,
-  mkdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "bun:test";
 import { findBrowser } from "../src/snapshot/browser.ts";
+import { inTempDir, tempDir } from "./support.ts";
 
 const cli = resolve(import.meta.dir, "../src/cli.ts");
 const api = resolve(import.meta.dir, "../../core/src/index.ts");
-
-async function tempDir() {
-  const scratch = join(import.meta.dir, "../.tmp");
-  await mkdir(scratch, { recursive: true });
-  return mkdtemp(join(scratch, "hinote-"));
-}
 
 async function run(
   args: string[],
@@ -45,23 +33,18 @@ export default new Hinote()
 .slide(() => <p>two</p>);
 `;
 
-test("--slides that are not slide numbers, or not in the deck, are usage errors", async () => {
-  const dir = await tempDir();
-  try {
+test("--slides that are not slide numbers, or not in the deck, are usage errors", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "deck.tsx"), deck);
     for (const slides of ["", "0", "2,x", "1-2", "3", "1,3"]) {
       const bad = await run(["snapshot", "--slides", slides, "--json"], dir);
       expect(bad.code).toBe(2);
       expect(JSON.parse(bad.stdout).error.code).toBe("usage");
     }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("HINOTE_CHROME that is not a file is an error", async () => {
-  const dir = await tempDir();
-  try {
+test("HINOTE_CHROME that is not a file is an error", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "deck.tsx"), deck);
     const missing = await run(["snapshot", "--json"], dir, {
       HINOTE_CHROME: join(dir, "no-chrome"),
@@ -71,10 +54,7 @@ test("HINOTE_CHROME that is not a file is an error", async () => {
       code: "browser",
       message: expect.stringContaining("HINOTE_CHROME"),
     });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 test("when chrome dies on start, the error hint carries its stderr", async () => {
   const dir = await tempDir();

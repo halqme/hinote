@@ -1,19 +1,14 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, test } from "bun:test";
 import { problemsInSource } from "../src/cli/conventions.ts";
+import { inTempDir } from "./support.ts";
 
 const cli = resolve(import.meta.dir, "../src/cli.ts");
 const api = resolve(import.meta.dir, "../../core/src/index.ts");
 
 function source(body: string): string {
   return `import { Hinote } from ${JSON.stringify(api)}\n${body}\n`;
-}
-
-async function tempDir() {
-  const scratch = join(import.meta.dir, "../.tmp");
-  await mkdir(scratch, { recursive: true });
-  return mkdtemp(join(scratch, "hinote-"));
 }
 
 test("a deck flattened into slides is reported, and a render is not", () => {
@@ -188,9 +183,8 @@ export default new Hinote().slide(() => <p onclick="x">a</p>);`),
   expect(quiet).toEqual([]);
 });
 
-test("check exits 1 with the code and the hint, and follows a local import", async () => {
-  const dir = await tempDir();
-  try {
+test("check exits 1 with the code and the hint, and follows a local import", () =>
+  inTempDir(async (dir) => {
     await mkdir(join(dir, "sections"));
     await writeFile(
       join(dir, "sections/open.tsx"),
@@ -224,7 +218,4 @@ ${source(`export default new Hinote().slide(open);`)}`,
       }),
     ]);
     expect(report.data.problems[1].message).toContain("sections/open.tsx");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));

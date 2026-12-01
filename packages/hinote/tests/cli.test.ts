@@ -1,7 +1,6 @@
 import {
   chmod,
   copyFile,
-  mkdtemp,
   mkdir,
   readdir,
   readFile,
@@ -15,16 +14,11 @@ import { Hono } from "hono";
 import { loadDeckFile } from "../src/build/load.ts";
 import { scriptPath } from "../src/build/scripts.ts";
 import { createDevApp, resolveInside } from "../src/build/server.ts";
+import { inTempDir, tempDir } from "./support.ts";
 
 const cli = resolve(import.meta.dir, "../src/cli.ts");
 const api = resolve(import.meta.dir, "../../core/src/index.ts");
 const repo = resolve(import.meta.dir, "..");
-
-async function tempDir() {
-  const scratch = join(import.meta.dir, "../.tmp");
-  await mkdir(scratch, { recursive: true });
-  return mkdtemp(join(scratch, "hinote-"));
-}
 
 function deckSource(body: string): string {
   return `import { Hinote } from ${JSON.stringify(api)}\n${body}\n`;
@@ -49,22 +43,17 @@ async function run(
   return { stdout, stderr, code };
 }
 
-test("a misspelled command suggests the one meant", async () => {
-  const dir = await tempDir();
-  try {
+test("a misspelled command suggests the one meant", () =>
+  inTempDir(async (dir) => {
     const typo = await run(["biuld"], dir);
     expect(typo.code).toBe(2);
     expect(typo.stderr).toContain("Did you mean build?");
     const far = await run(["zzzzzz"], dir);
     expect(far.stderr).not.toContain("Did you mean");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("loads a changed deck again instead of the cached module", async () => {
-  const dir = await tempDir();
-  try {
+test("loads a changed deck again instead of the cached module", () =>
+  inTempDir(async (dir) => {
     const file = join(dir, "deck.tsx");
     await writeFile(
       file,
@@ -79,16 +68,12 @@ test("loads a changed deck again instead of the cached module", async () => {
     expect(first).toContain("one");
     expect(first).not.toContain(">two<");
     expect(second).toContain("two");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // A package that loads a worker or WebAssembly from next to itself finds it
 // through import.meta.url.
-test("import.meta in a package the deck imports points at the package", async () => {
-  const dir = await tempDir();
-  try {
+test("import.meta in a package the deck imports points at the package", () =>
+  inTempDir(async (dir) => {
     const pkg = join(dir, "node_modules/near-file");
     await mkdir(pkg, { recursive: true });
     await writeFile(
@@ -109,14 +94,10 @@ export const word = readFileSync(new URL("./word.txt", import.meta.url), "utf8")
     );
     const html = await (await loadDeckFile(join(dir, "deck.tsx"))).render();
     expect(html).toContain("<p>from the package</p>");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("import.meta in deck files points at the files, not the bundle", async () => {
-  const dir = await tempDir();
-  try {
+test("import.meta in deck files points at the files, not the bundle", () =>
+  inTempDir(async (dir) => {
     await mkdir(join(dir, "slides"));
     await mkdir(join(dir, "data"));
     await writeFile(join(dir, "data/talk.json"), '{"title":"from data"}');
@@ -138,10 +119,7 @@ export default new Hinote().slide(() => <div><Title /><p>{import.meta.dir}</p></
     const html = await (await loadDeckFile(join(dir, "deck.tsx"))).render();
     expect(html).toContain("<h1>from data</h1>");
     expect(html).toContain(`<p>${join(dir, "slides")}</p>`);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 test("CSS imported as text reaches the page, under hinote and in a server of your own", async () => {
   const dir = await tempDir();
@@ -217,20 +195,15 @@ test("CSS imported as an object says how to import it as text", async () => {
   );
 });
 
-test("a default export that is not a deck is refused", async () => {
-  const dir = await tempDir();
-  try {
+test("a default export that is not a deck is refused", () =>
+  inTempDir(async (dir) => {
     const file = join(dir, "deck.tsx");
     await writeFile(file, deckSource(`export default <p>x</p>`));
     await expect(loadDeckFile(file)).rejects.toThrow("must be a Hinote");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("build --single writes one html file and leaves nothing behind on failure", async () => {
-  const dir = await tempDir();
-  try {
+test("build --single writes one html file and leaves nothing behind on failure", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(
@@ -277,14 +250,10 @@ test("build --single writes one html file and leaves nothing behind on failure",
     // A command used wrongly exits 2, apart from a deck that fails (1).
     expect(rejected.code).toBe(2);
     expect(await Bun.file(join(dir, "nope.html")).exists()).toBe(false);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("build copies the files the page refers to, and only those", async () => {
-  const dir = await tempDir();
-  try {
+test("build copies the files the page refers to, and only those", () =>
+  inTempDir(async (dir) => {
     await mkdir(join(dir, "images"));
     await writeFile(join(dir, "images/logo.svg"), "<svg/>");
     await writeFile(join(dir, "images/unused.svg"), "<svg/>");
@@ -315,14 +284,10 @@ test("build copies the files the page refers to, and only those", async () => {
     expect(beside.code).toBe(0);
     expect(beside.stdout).not.toContain("copied");
     expect(await readFile(join(dir, "images/logo.svg"), "utf8")).toBe("<svg/>");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("assets copies only the files the slides refer to", async () => {
-  const dir = await tempDir();
-  try {
+test("assets copies only the files the slides refer to", () =>
+  inTempDir(async (dir) => {
     await mkdir(join(dir, "images"));
     await writeFile(join(dir, "images/logo.svg"), "<svg/>");
     await writeFile(join(dir, "bg.png"), "png");
@@ -340,14 +305,10 @@ test("assets copies only the files the slides refer to", async () => {
     // No pages and no source: just what the slides load.
     expect(await Bun.file(join(dir, "public/index.html")).exists()).toBe(false);
     expect(await Bun.file(join(dir, "public/deck.tsx")).exists()).toBe(false);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("build writes a page for each route, which a static host serves under any path", async () => {
-  const dir = await tempDir();
-  try {
+test("build writes a page for each route, which a static host serves under any path", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "logo.svg"), "<svg/>");
     await writeFile(
       join(dir, "deck.tsx"),
@@ -415,16 +376,12 @@ test("build writes a page for each route, which a static host serves under any p
     // Only one file can carry the files inside it.
     const embed = await run(["build", "deck.tsx", "--embed", "-o", "e"], dir);
     expect(embed.code).toBe(2);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // The bundler's reason is the useful part: an import that does not exist,
 // a package that is not installed.
-test("a deck that does not bundle is reported with the bundler's reason", async () => {
-  const dir = await tempDir();
-  try {
+test("a deck that does not bundle is reported with the bundler's reason", () =>
+  inTempDir(async (dir) => {
     for (const [source, reason] of [
       [`import { Nope } from ${JSON.stringify(api)}`, "Nope"],
       [`import { Nope } from "@hinote/not-installed"`, "@hinote/not-installed"],
@@ -439,15 +396,11 @@ export default new Hinote().slide(() => <Nope />)`),
       expect(problem.code).toBe("deck-load");
       expect(problem.message).toContain(reason);
     }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // Mistakes that render, or fail with a bare message, reported with what to do.
-test("check says how to fix a relative URL without a base, JSX passed as a slide, and a step in a list", async () => {
-  const dir = await tempDir();
-  try {
+test("check says how to fix a relative URL without a base, JSX passed as a slide, and a step in a list", () =>
+  inTempDir(async (dir) => {
     const check = async (body: string) => {
       await writeFile(join(dir, "deck.tsx"), deckSource(body));
       return JSON.parse(
@@ -488,15 +441,11 @@ export default new Hinote()
     expect(list.data.warnings).toEqual([
       expect.objectContaining({ code: "step-in-list", slides: [1] }),
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // One file to attach or send: what the slides load goes into the HTML.
-test("build --embed puts the files the slides load into the HTML, and copies none", async () => {
-  const dir = await tempDir();
-  try {
+test("build --embed puts the files the slides load into the HTML, and copies none", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "a.png"), "png-a");
     await writeFile(join(dir, "b.svg"), "<svg/>");
     await writeFile(
@@ -524,15 +473,11 @@ test("build --embed puts the files the slides load into the HTML, and copies non
     // A file that is not there stays as written; check reports it.
     expect(html).toContain('src="./gone.png"');
     expect(await readdir(join(dir, "out"))).toEqual(["talk.html"]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // The built page opens without a server, but not these files without a network.
-test("check warns about files a slide loads from the network, and not about links", async () => {
-  const dir = await tempDir();
-  try {
+test("check warns about files a slide loads from the network, and not about links", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`export default new Hinote()
@@ -548,15 +493,11 @@ test("check warns about files a slide loads from the network, and not about link
         message: expect.stringContaining("https://example.com/a.png"),
       }),
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // So a package can name its client by its built name, from src/ and dist/.
-test("a <Script> .js that does not exist is its .ts or .tsx source", async () => {
-  const dir = await tempDir();
-  try {
+test("a <Script> .js that does not exist is its .ts or .tsx source", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "a.client.ts"), "");
     await writeFile(join(dir, "b.client.tsx"), "");
     await writeFile(join(dir, "c.client.js"), "");
@@ -568,14 +509,10 @@ test("a <Script> .js that does not exist is its .ts or .tsx source", async () =>
     // A .js that exists is used as it is.
     expect(scriptPath(join(dir, "c.client.js"))).toBe(join(dir, "c.client.js"));
     expect(scriptPath(join(dir, "gone.js"))).toBe(join(dir, "gone.js"));
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("build bundles each <Script> file once and inlines it after the runtime", async () => {
-  const dir = await tempDir();
-  try {
+test("build bundles each <Script> file once and inlines it after the runtime", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "chart.client.tsx"),
       `import { render } from "hono/jsx/dom";
@@ -627,14 +564,10 @@ export default new Hinote()
     expect(broken.code).toBe(1);
     expect(broken.stderr).toContain("chart.client.tsx");
     expect(await Bun.file(join(dir, "broken/index.html")).exists()).toBe(false);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("init writes a deck that renders, and never overwrites", async () => {
-  const dir = await tempDir();
-  try {
+test("init writes a deck that renders, and never overwrites", () =>
+  inTempDir(async (dir) => {
     const project = join(dir, "talk");
     const created = await run(["init", "talk", "--no-install"], dir);
     expect(created.code).toBe(0);
@@ -687,10 +620,7 @@ test("init writes a deck that renders, and never overwrites", async () => {
     expect(await readFile(join(own, "package.json"), "utf8")).toBe("{}\n");
     expect(await Bun.file(join(own, "deck.tsx")).exists()).toBe(true);
     expect(await Bun.file(join(own, "ran-npm")).exists()).toBe(false);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 test("dev explains a port that is already in use", async () => {
   const dir = await tempDir();
@@ -783,9 +713,8 @@ async function fakePackageManager(dir: string, name: string, code: number) {
   };
 }
 
-test("init --diff reports what differs from this version's init and changes nothing", async () => {
-  const dir = await tempDir();
-  try {
+test("init --diff reports what differs from this version's init and changes nothing", () =>
+  inTempDir(async (dir) => {
     const project = join(dir, "talk");
     await run(["init", "talk", "--no-install"], dir);
     const same = await run(["init", "--diff", "talk", "--json"], dir);
@@ -838,14 +767,10 @@ test("init --diff reports what differs from this version's init and changes noth
     const refused = await run(["init", "talk", "--no-install"], dir);
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain("hinote init --diff");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("init installs with the package manager that started it", async () => {
-  const dir = await tempDir();
-  try {
+test("init installs with the package manager that started it", () =>
+  inTempDir(async (dir) => {
     const installed = await run(
       ["init", "talk"],
       dir,
@@ -877,14 +802,10 @@ test("init installs with the package manager that started it", async () => {
       npm_config_user_agent: "bun/1.4.4 npm/? node/v24.3.0",
     });
     expect(bun.stdout).toContain("bun install && bunx hinote dev");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("hinote alone and help describe every command; mistakes exit 2 with a hint", async () => {
-  const dir = await tempDir();
-  try {
+test("hinote alone and help describe every command; mistakes exit 2 with a hint", () =>
+  inTempDir(async (dir) => {
     const bare = await run([], dir);
     expect(bare.code).toBe(0);
     // Agents are pointed at the skill first.
@@ -917,14 +838,10 @@ test("hinote alone and help describe every command; mistakes exit 2 with a hint"
       command: "build",
       error: { code: "usage", hint: "Run: hinote help build" },
     });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("check names each broken slide and exits 1; a sound deck exits 0", async () => {
-  const dir = await tempDir();
-  try {
+test("check names each broken slide and exits 1; a sound deck exits 0", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "ok.png"), "png");
     await writeFile(join(dir, "bad.client.tsx"), "export const = ;");
     await writeFile(
@@ -966,14 +883,10 @@ export default new Hinote()
     expect(JSON.parse(missing.stdout).data.problems[0].code).toBe(
       "deck-not-found",
     );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("check warns on colors a component was given that are too close", async () => {
-  const dir = await tempDir();
-  try {
+test("check warns on colors a component was given that are too close", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`const weak = JSON.stringify({ name: "<Qr>", fg: ["#999"], bg: "#fff", min: 4.5 })
@@ -992,14 +905,10 @@ export default new Hinote()
         hint: expect.any(String),
       },
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("check warns on weak theme contrast and keeps exit 0", async () => {
-  const dir = await tempDir();
-  try {
+test("check warns on weak theme contrast and keeps exit 0", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`export default new Hinote()
@@ -1063,16 +972,12 @@ export default new Hinote({
     expect(skipBody.ok).toBe(true);
     expect(skipBody.data.problems).toEqual([]);
     expect(skipBody.data.warnings).toEqual([]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // The outline of the talk: which nested deck each slide is in, and the id a
 // <Link> uses, in the JSON and as indentation in the text.
-test("inspect shows each slide's sections and id, and indents the text by section", async () => {
-  const dir = await tempDir();
-  try {
+test("inspect shows each slide's sections and id, and indents the text by section", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`export default new Hinote()
@@ -1103,14 +1008,10 @@ test("inspect shows each slide's sections and id, and indents the text by sectio
       "      3  Deep",
       "  4  Close",
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("inspect reports each slide's title, steps, notes, and files", async () => {
-  const dir = await tempDir();
-  try {
+test("inspect reports each slide's title, steps, notes, and files", () =>
+  inTempDir(async (dir) => {
     await writeFile(
       join(dir, "deck.tsx"),
       deckSource(`import { Step } from ${JSON.stringify(api)}
@@ -1139,14 +1040,10 @@ export default new Hinote({ document: { aspect: "4:3" } })
       ["Agenda today", 2, undefined, []],
       [undefined, 0, undefined, ["./pic.png"]],
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("build --single is render piped through inline, and refs lists what it copies", async () => {
-  const dir = await tempDir();
-  try {
+test("build --single is render piped through inline, and refs lists what it copies", () =>
+  inTempDir(async (dir) => {
     await writeFile(join(dir, "logo.svg"), "<svg/>");
     await writeFile(join(dir, "w.client.tsx"), `document.title = "w" + "ok";`);
     await writeFile(
@@ -1179,14 +1076,10 @@ export default new Hinote()
       { path: "./logo.svg", exists: true },
       { path: "./gone.png", exists: false },
     ]);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("skills prints the guide and its references, and names what exists when asked for what does not", async () => {
-  const dir = await tempDir();
-  try {
+test("skills prints the guide and its references, and names what exists when asked for what does not", () =>
+  inTempDir(async (dir) => {
     const list = JSON.parse((await run(["skills", "--json"], dir)).stdout);
     const core = list.data.find((s: { name: string }) => s.name === "core");
     expect(core.references.length).toBeGreaterThan(0);
@@ -1209,16 +1102,12 @@ test("skills prints the guide and its references, and names what exists when ask
       code: "skill-not-found",
       hint: expect.stringContaining("core"),
     });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 // An agent learns what a package does before the deck has it, and hears when
 // the deck has a version the guide was not written for.
-test("skills has a guide for each package, and says when the deck has another version of it", async () => {
-  const dir = await tempDir();
-  try {
+test("skills has a guide for each package, and says when the deck has another version of it", () =>
+  inTempDir(async (dir) => {
     const list = JSON.parse((await run(["skills", "--json"], dir)).stdout);
     const names = list.data.map((s: { name: string }) => s.name);
     // Every @hinote/* component package has its guide here; @hinote/shared is
@@ -1262,10 +1151,7 @@ test("skills has a guide for each package, and says when the deck has another ve
       (await run(["skills", "get", "chart", "--json"], dir)).stdout,
     );
     expect(json.data.warning).toContain("0.0.1");
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 test(
   "dev serves slides, presenter mode, and files inside the deck directory",
@@ -1355,9 +1241,8 @@ test(
   { timeout: 15_000 },
 );
 
-test("static paths cannot escape the deck directory", async () => {
-  const dir = await tempDir();
-  try {
+test("static paths cannot escape the deck directory", () =>
+  inTempDir(async (dir) => {
     const root = join(dir, "public");
     await mkdir(root);
     await writeFile(join(dir, "secret.txt"), "secret");
@@ -1401,10 +1286,7 @@ test("static paths cannot escape the deck directory", async () => {
       const url = `http://local/${encodeURIComponent(name)}`;
       expect(await (await app.request(url)).text()).toBe(name);
     }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+  }));
 
 async function realpathFile(file: string): Promise<string> {
   const { realpath } = await import("node:fs/promises");
