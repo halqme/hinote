@@ -1,4 +1,4 @@
-import { jsx } from "hono/jsx";
+import { jsx, type Child } from "hono/jsx";
 import clientScript from "../client/script.ts";
 import { loadCss, scopeCss, type CssSource, type StyleLayer } from "./css.ts";
 import { HinoteError } from "../errors.ts";
@@ -246,6 +246,21 @@ function slideStyle(slide: Slide): Record<string, string> {
 // and the overview. Notes stay in the side column. The toolbar sits under the slide.
 // The indicator's marks, one per slide, are left to the client too, so the
 // page does not grow with the deck.
+const underlined = (text: string) => jsx("u", {}, text);
+
+function toolButton(action: string, title: string, ...label: Child[]) {
+  return jsx(
+    "button",
+    {
+      type: "button",
+      "data-action": action,
+      title,
+      ...(action === "laser" ? { "aria-pressed": "false" } : {}),
+    },
+    ...label,
+  );
+}
+
 function presenterPanel(slideCount: number, notes: string) {
   const where = slideCount > 0 ? `Slide 1 of ${slideCount}` : undefined;
   return [
@@ -269,38 +284,23 @@ function presenterPanel(slideCount: number, notes: string) {
     jsx(
       "div",
       { id: "hinote-toolbar", role: "toolbar", "aria-label": "Presenter" },
-      jsx(
-        "button",
-        { type: "button", "data-action": "prev", title: "Previous (P, ←)" },
-        jsx("u", {}, "←"),
+      toolButton(
+        "prev",
+        "Previous (P, ←)",
+        underlined("←"),
         " ",
-        jsx("u", {}, "P"),
+        underlined("P"),
         "rev",
       ),
-      jsx(
-        "button",
-        { type: "button", "data-action": "next", title: "Next (N, →)" },
-        jsx("u", {}, "N"),
+      toolButton(
+        "next",
+        "Next (N, →)",
+        underlined("N"),
         "ext ",
-        jsx("u", {}, "→"),
+        underlined("→"),
       ),
-      jsx(
-        "button",
-        { type: "button", "data-action": "overview", title: "Overview (O)" },
-        jsx("u", {}, "O"),
-        "verview",
-      ),
-      jsx(
-        "button",
-        {
-          type: "button",
-          "data-action": "laser",
-          "aria-pressed": "false",
-          title: "Laser pointer (L)",
-        },
-        jsx("u", {}, "L"),
-        "aser",
-      ),
+      toolButton("overview", "Overview (O)", underlined("O"), "verview"),
+      toolButton("laser", "Laser pointer (L)", underlined("L"), "aser"),
     ),
     jsx("div", { id: "hinote-overview" }),
   ];

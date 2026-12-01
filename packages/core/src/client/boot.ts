@@ -1056,24 +1056,8 @@ export function boot(): void {
     }
     ghost.setAttribute("data-hinote-ghost", "");
     ghost.setAttribute("aria-hidden", "true");
-    ghost.style.position = "absolute";
-    ghost.style.boxSizing = "border-box";
-    ghost.style.left = `${box.x}px`;
-    ghost.style.top = `${box.y}px`;
-    ghost.style.right = "auto";
-    ghost.style.bottom = "auto";
-    ghost.style.width = `${box.width}px`;
-    ghost.style.height = `${box.height}px`;
-    ghost.style.minWidth = "0";
-    ghost.style.maxWidth = "none";
-    ghost.style.minHeight = "0";
-    ghost.style.maxHeight = "none";
-    ghost.style.margin = "0";
-    ghost.style.transform = "none";
-    ghost.style.translate = "none";
-    ghost.style.scale = "none";
-    ghost.style.rotate = "none";
-    ghost.style.pointerEvents = "none";
+    // Appended, so a style the copied element already has stays, and these win.
+    ghost.style.cssText += `;position:absolute;box-sizing:border-box;left:${box.x}px;top:${box.y}px;right:auto;bottom:auto;width:${box.width}px;height:${box.height}px;min-width:0;max-width:none;min-height:0;max-height:none;margin:0;transform:none;translate:none;scale:none;rotate:none;pointer-events:none`;
     ghost.style.removeProperty("view-transition-name");
     for (const node of ghost.querySelectorAll("*"))
       if (isStyled(node)) node.style.removeProperty("view-transition-name");
