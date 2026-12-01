@@ -13,46 +13,26 @@ const MODULE = Symbol.for("hinote-chart-module");
 
 export type ChartModule<D> = {
   readonly [MODULE]: true;
-  // The module's own URL, as import.meta.url gives it on either side.
+  // The module's own URL, as import.meta.url gives it on the server.
   readonly url: string;
   readonly define: (data: D) => DomChartDefinition<any>;
+  // In the page: draws the chart <Chart> rendered as `id` from each step's
+  // data, which its own inline script passes after importing this module.
+  readonly draw: (id: string, entry: Entry) => void;
 };
 
 export function isChartModule(value: unknown): value is ChartModule<unknown> {
   return typeof value === "object" && value !== null && MODULE in value;
 }
 
-// What each chart's own inline script hands the page.
+// What each chart's inline script hands its module.
 export type Entry = {
-  // The URL of the module that defines it.
-  module: string;
   steps: unknown[];
   size: { width: number; height: number };
 };
 
-declare global {
-  // oxlint-disable-next-line no-var
-  var hinoteCharts: Map<string, Entry> | undefined;
-}
-
-// The page defines it before any script it bundles runs.
-declare const hinote: HinoteClient | undefined;
-
-// A chart's entry and its module may run in either order.
-function entryOf(id: string): Promise<Entry> {
-  const entry = globalThis.hinoteCharts?.get(id);
-  if (entry) return Promise.resolve(entry);
-  return new Promise((resolve) => {
-    const listen = (event: Event) => {
-      const found = globalThis.hinoteCharts?.get(id);
-      if (!(event instanceof CustomEvent) || event.detail !== id || !found)
-        return;
-      removeEventListener("hinote-chart", listen);
-      resolve(found);
-    };
-    addEventListener("hinote-chart", listen);
-  });
-}
+// The page defines it before any module script runs.
+declare const hinote: HinoteClient;
 
 // When the slide is left the chart goes back to the server's SVG, so it
 // grows in again next time and prints whole.
@@ -60,12 +40,11 @@ function entryOf(id: string): Promise<Entry> {
 // the module's function was written for.
 type Define = (data: never) => DomChartDefinition<any>;
 
-function draw(
+function drawFigure(
   figure: HTMLElement,
   id: string,
   entry: Entry,
   define: Define,
-  page: HinoteClient,
 ): void {
   const svg = figure.querySelector("svg");
   if (!svg) return;
@@ -85,7 +64,7 @@ function draw(
   };
   let chart: ReturnType<typeof mountChartRenderer> | undefined;
   let container: HTMLElement | undefined;
-  page.observe(figure, ({ active, step }) => {
+  hinote.observe(figure, ({ active, step }) => {
     if (!active) {
       chart?.destroy();
       chart = undefined;
@@ -107,26 +86,21 @@ function draw(
   });
 }
 
-// In the page, draws every chart whose entry names this module.
-function watch(url: string, define: Define, page: HinoteClient): void {
-  page.mount("[data-hinote-chart]", (figure) => {
-    const id = figure.dataset.hinoteChart;
-    if (!id) return;
-    void entryOf(id).then((entry) => {
-      if (new URL(entry.module, location.href).href === url)
-        draw(figure, id, entry, define, page);
-    });
-  });
-}
-
 // `export default chartModule(import.meta.url, (rows: Row[]) =>
-// defineChart({ ... }))`. import.meta.url names the file on the server and
-// in the page alike, which is how the page finds the charts it draws.
+// defineChart({ ... }))`. The server imports it to draw the chart, and
+// <Chart> has the page import the same file to draw it again.
 export function chartModule<D>(
   url: string,
   define: (data: D) => DomChartDefinition<any>,
 ): ChartModule<D> {
-  if (typeof document !== "undefined" && typeof hinote !== "undefined")
-    watch(url, define, hinote);
-  return { [MODULE]: true, url, define };
+  return {
+    [MODULE]: true,
+    url,
+    define,
+    draw: (id, entry) => {
+      hinote.mount(`[data-hinote-chart="${id}"]`, (figure) =>
+        drawFigure(figure, id, entry, define),
+      );
+    },
+  };
 }

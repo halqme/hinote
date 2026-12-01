@@ -4,7 +4,8 @@
   "workspaces": {
     "packages": [
       "packages/*",
-      "examples/*"
+      "examples/*",
+      "e2e/*"
     ],
     "catalog": {
       "hono": "^4.13.23",

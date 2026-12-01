@@ -1,0 +1,22 @@
+{
+  "name": "hinote-e2e-bundlers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "start": "bun server.ts",
+    "build:cli": "hinote build",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@hinote/chart": "workspace:*",
+    "@hinote/core": "workspace:*",
+    "hinote": "workspace:*",
+    "hono": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "agent-browser": "^0.45.0",
+    "esbuild": "^0.28.2"
+  }
+}

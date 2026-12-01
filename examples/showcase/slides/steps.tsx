@@ -1,5 +1,7 @@
 import { Hinote, Play, Script, Step } from "hinote";
 
+import counter from "../components/counter.client.ts";
+import kmeans from "../components/kmeans.client.ts";
 import { createRun, marks, plotSize } from "../components/kmeans.ts";
 import { door, Page, type Section } from "../parts.tsx";
 
@@ -69,9 +71,7 @@ steps.slide(
           0
         </Play>
       </Page>
-      <Script
-        src={new URL("../components/counter.client.ts", import.meta.url)}
-      />
+      <Script module={counter} />
     </>
   ),
 );
@@ -136,9 +136,7 @@ steps.slide(
           </div>
         </div>
       </Page>
-      <Script
-        src={new URL("../components/kmeans.client.ts", import.meta.url)}
-      />
+      <Script module={kmeans} />
     </>
   ),
 );

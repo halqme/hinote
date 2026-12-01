@@ -120,16 +120,18 @@ export type HinoteClient = {
   };
 };
 
-// What a component writes into a slide for the hinote CLI, so a package can
-// write it without importing hinote:
-// - `<script type="module" data-hinote-src="file:///...">` is bundled and
-//   inlined once per page, after window.hinote exists (what <Script> writes).
-//   The page runs each script once, when the first slide that carries it
-//   enters, so a script sets up its elements with hinote.mount.
-//   Only the CLI bundles it; a deck served without it refuses the page.
-// - `<script type="module" data-hinote-script="name">code</script>` is code a
-//   package built itself. The page keeps the first of each name, at the end
-//   of <body> after window.hinote exists, in any server.
+// What a component writes into a slide, so a package can write it without
+// importing hinote:
+// - `<script type="module" data-hinote-script="name">code</script>` is code
+//   for the page. The page keeps the first of each name, at the end of <body>
+//   after window.hinote exists, and runs it once, when the first slide that
+//   carries it enters, so it sets up its elements with hinote.mount.
+// - Such code may import a file by its file URL, `import "file:///..."` (what
+//   <Script> writes) or `import chart from "file:///..."` (what <Chart>
+//   writes). Whoever bundles the deck, the hinote CLI or the deck's own
+//   build, bundles each such file and names the bundle under that URL in the
+//   deck's import map; a page that imports a file the map does not name is
+//   refused.
 // - `data-hinote-step="auto"` is a step, numbered in document order (<Step>).
 // - `data-hinote-effect` on a step moves it into place as it fades in.
 // - `data-hinote-space="drop"` on a step gives its box back while hidden (<Step space={false}>).
@@ -143,7 +145,6 @@ export type HinoteClient = {
 // - `data-hinote-contrast` holds a ContrastCheck as JSON: colors the deck
 //   chose for a drawing that must stay apart, which hinote check compares.
 export type SlideMarkup = {
-  "data-hinote-src": `file:${string}`;
   "data-hinote-script": string;
   "data-hinote-step": "auto" | `${number}`;
   "data-hinote-effect": "up" | "down" | "left" | "right" | "zoom";

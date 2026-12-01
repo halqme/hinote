@@ -16,38 +16,58 @@ import { HinoteError } from "../errors.ts";
 
 export const isBun = typeof Bun !== "undefined";
 
-// Bundles `entry` and everything it imports into one ES module: for the
-// server (a deck, JSX from hono/jsx) or for the browser (a <Script> file,
-// JSX from hono/jsx/dom, minified). CSS is imported as text, as
+type RolldownOptions = Parameters<typeof import("rolldown").rolldown>[0];
+
+function rolldownOptions(
+  input: RolldownOptions["input"],
+  plugins: Plugin[],
+  browser: boolean,
+): RolldownOptions {
+  return {
+    input,
+    platform: browser ? "browser" : "node",
+    moduleTypes: { ".css": "text" },
+    transform: {
+      jsx: {
+        runtime: "automatic",
+        importSource: browser ? "hono/jsx/dom" : "hono/jsx",
+        development: false,
+      },
+    },
+    plugins,
+    logLevel: "silent",
+  };
+}
+
+// Rolldown throws one error whose `errors` lists each reason.
+function bundleError(error: unknown): HinoteError {
+  if (error instanceof HinoteError) return error;
+  const reasons =
+    isPlainObject(error) && Array.isArray(error.errors) ? error.errors : [];
+  const messages = reasons
+    .map((item: unknown) => (isPlainObject(item) ? item.message : undefined))
+    .filter((text) => typeof text === "string");
+  return new HinoteError(
+    messages.join("\n") ||
+      (error instanceof Error ? error.message : String(error)),
+  );
+}
+
+// Bundles a deck and everything it imports into one ES module, for the
+// server, with JSX from hono/jsx. CSS is imported as text, as
 // `import style from "./style.css" with { type: "text" }` asks.
 export async function bundle(
   entry: string,
   plugins: Plugin[] = [],
-  target: "server" | "browser" = "server",
 ): Promise<string> {
-  const browser = target === "browser";
   // Loaded when first needed: the commands that do not bundle start faster.
   const { rolldown } = await import("rolldown");
   try {
-    const build = await rolldown({
-      input: entry,
-      platform: browser ? "browser" : "node",
-      moduleTypes: { ".css": "text" },
-      transform: {
-        jsx: {
-          runtime: "automatic",
-          importSource: browser ? "hono/jsx/dom" : "hono/jsx",
-          development: false,
-        },
-      },
-      plugins,
-      logLevel: "silent",
-    });
+    const build = await rolldown(rolldownOptions(entry, plugins, false));
     try {
       const { output } = await build.generate({
         format: "esm",
         codeSplitting: false,
-        minify: browser,
       });
       const [chunk] = output;
       if (!chunk) throw new HinoteError("build produced no output.");
@@ -56,17 +76,54 @@ export async function bundle(
       await build.close();
     }
   } catch (error) {
-    if (error instanceof HinoteError) throw error;
-    // Rolldown throws one error whose `errors` lists each reason.
-    const reasons =
-      isPlainObject(error) && Array.isArray(error.errors) ? error.errors : [];
-    const messages = reasons
-      .map((item: unknown) => (isPlainObject(item) ? item.message : undefined))
-      .filter((text) => typeof text === "string");
-    throw new HinoteError(
-      messages.join("\n") ||
-        (error instanceof Error ? error.message : String(error)),
-    );
+    throw bundleError(error);
+  }
+}
+
+export type BrowserChunk = {
+  fileName: string;
+  code: string;
+  // The file it was built from, for an entry.
+  entry?: string;
+  // The chunks it imports, by file name.
+  imports: string[];
+};
+
+// Bundles files for the browser as any bundler does for a site: one build
+// with an entry for each file, JSX from hono/jsx/dom, minified, and what the
+// entries share split into chunks of its own, so the page loads it once.
+export async function bundleBrowser(
+  entries: readonly string[],
+): Promise<BrowserChunk[]> {
+  const { rolldown } = await import("rolldown");
+  try {
+    const build = await rolldown(rolldownOptions([...entries], [], true));
+    try {
+      const { output } = await build.generate({
+        format: "esm",
+        minify: true,
+        entryFileNames: "[name]-[hash].js",
+        chunkFileNames: "chunk-[hash].js",
+      });
+      return output.flatMap((item) =>
+        item.type === "chunk"
+          ? [
+              {
+                fileName: item.fileName,
+                code: item.code,
+                entry: item.isEntry
+                  ? (item.facadeModuleId ?? undefined)
+                  : undefined,
+                imports: [...item.imports, ...item.dynamicImports],
+              },
+            ]
+          : [],
+      );
+    } finally {
+      await build.close();
+    }
+  } catch (error) {
+    throw bundleError(error);
   }
 }
 

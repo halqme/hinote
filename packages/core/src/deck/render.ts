@@ -613,6 +613,22 @@ const META = [
   }),
 ];
 
+// The page's import map, last in <head>: after <base>, which its relative
+// URLs are resolved against, and before any module script. Every page of a
+// deck carries the whole map, since a page fetches later slides and runs their
+// scripts, and cannot add to its map once a module has loaded.
+function importMapScript(
+  imports: Readonly<Record<string, string>> | undefined,
+) {
+  if (!imports || Object.keys(imports).length === 0) return null;
+  return jsx("script", {
+    type: "importmap",
+    dangerouslySetInnerHTML: {
+      __html: JSON.stringify({ imports }).replace(/</g, "\\u003c"),
+    },
+  });
+}
+
 // One slide's page, as the deck serves it at the slide's route. It names the
 // deck root in <base href> and how many slides the deck has, from which the
 // page works out the route of each slide to fetch, and links the stylesheet
@@ -631,6 +647,7 @@ export async function slidePage(
     // The routes of the shared stylesheet and runtime, relative to the root.
     stylesheet: string;
     script: string;
+    importMap?: Readonly<Record<string, string>>;
   },
 ): Promise<string> {
   const page: Page = deck.drawing === "presenter" ? "presenter" : "view";
@@ -664,6 +681,7 @@ export async function slidePage(
       index < count - 1
         ? jsx("link", { rel: "next", href: href(index + 1) })
         : null,
+      importMapScript(options.importMap),
     ),
     jsx(
       "body",
@@ -689,7 +707,10 @@ export async function slidePage(
 // as one slide drawn by itself for `hinote check`.
 export async function singlePage(
   deck: DrawnDeck,
-  { runtime = true }: { runtime?: boolean } = {},
+  {
+    runtime = true,
+    importMap,
+  }: { runtime?: boolean; importMap?: Readonly<Record<string, string>> } = {},
 ): Promise<string> {
   const [first, ...rest] = deck.sections;
   // A nested deck's layer is written once, however many of its slides there are.
@@ -703,6 +724,7 @@ export async function singlePage(
       ...META,
       jsx("title", {}, deck.title),
       jsx("style", { dangerouslySetInnerHTML: { __html: css } }),
+      importMapScript(importMap),
     ),
     jsx(
       "body",

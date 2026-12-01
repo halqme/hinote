@@ -10,5 +10,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "exclude": ["node_modules", "dist", "**/*.client.ts", "**/*.client.tsx"]
+  "exclude": ["node_modules", "dist"]
 }

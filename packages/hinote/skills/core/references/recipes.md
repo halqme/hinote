@@ -101,29 +101,36 @@ export default new Hinote().slide(async () => {
 
 ## A chart
 
-Draw an SVG on the server from the data, or add `<Script>` for one that responds to clicks; `hinote skills` lists a package for charts that animate. The presenter can switch what every page shows with `hinote.send`:
+Draw an SVG on the server from the data, or add a client module with `<Script module>` for one that responds to clicks; `hinote skills` lists a package for charts that animate. The presenter can switch what every page shows with `hinote.send`:
 
 ```tsx
-/// <reference types="hinote/client" />
+// chart.client.tsx
+/** @jsxImportSource hono/jsx/dom */
+import { clientModule } from "hinote";
 import { render } from "hono/jsx/dom";
 
-// The slide on screen, when the event arrives.
-hinote.on("chart:mode", (mode) => {
-  for (const bar of document.querySelectorAll<HTMLElement>("[data-roast]")) {
-    const on = mode === "all" || bar.dataset.roast === mode;
-    bar.style.opacity = on ? "1" : "0.15";
-  }
-});
-
-if (hinote.role === "presenter")
-  hinote.mount(".chart-slot", (slot) => {
-    render(
-      <button type="button" onClick={() => hinote.send("chart:mode", "manual")}>
-        Manual
-      </button>,
-      slot,
-    );
+export default clientModule(import.meta.url, (hinote) => {
+  // The slide on screen, when the event arrives.
+  hinote.on("chart:mode", (mode) => {
+    for (const bar of document.querySelectorAll<HTMLElement>("[data-roast]")) {
+      const on = mode === "all" || bar.dataset.roast === mode;
+      bar.style.opacity = on ? "1" : "0.15";
+    }
   });
+
+  if (hinote.role === "presenter")
+    hinote.mount(".chart-slot", (slot) => {
+      render(
+        <button
+          type="button"
+          onClick={() => hinote.send("chart:mode", "manual")}
+        >
+          Manual
+        </button>,
+        slot,
+      );
+    });
+});
 ```
 
 ## Reveal a figure and its caption together

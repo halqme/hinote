@@ -21,7 +21,7 @@ function tsc(dir: string, project: string) {
 
 // Paths are relative to the temp project, which sits in the repo, so they
 // resolve the same source `bun` loads through the package exports.
-test("a slide cannot see hinote, and a client file can import Position and Role", async () => {
+test("a slide cannot see hinote, a client module gets it typed, and a client file can still reference the global", async () => {
   const dir = await tempDir();
   const clientTypes = relative(dir, join(repo, "src/client-global.ts"));
   const index = relative(dir, join(repo, "src/index.ts"));
@@ -44,7 +44,7 @@ test("a slide cannot see hinote, and a client file can import Position and Role"
               "@hinote/core/client": [clientTypes],
             },
           },
-          files: ["slide.tsx"],
+          files: ["slide.tsx", "poll.client.ts"],
         },
         null,
         2,
@@ -52,18 +52,29 @@ test("a slide cannot see hinote, and a client file can import Position and Role"
     );
     await writeFile(
       join(dir, "slide.tsx"),
-      `import { Hinote, type HinoteClient } from "@hinote/core";
+      `import { Hinote } from "@hinote/core";
 export default new Hinote().slide(() => <p>{hinote.role}</p>);
-export type Client = HinoteClient;
+`,
+    );
+    // In the same program as the slide: setup's argument is typed, with no
+    // global.
+    await writeFile(
+      join(dir, "poll.client.ts"),
+      `import { clientModule, type Position, type Role } from "@hinote/core";
+export default clientModule(import.meta.url, (hinote) => {
+  const role: Role = hinote.role;
+  hinote.on("position", (position: Position) => position.slide);
+  hinote.mount(".poll", (slot) => { slot.textContent = role; });
+});
 `,
     );
     const server = tsc(dir, "tsconfig.json");
     const serverText = `${server.stdout.toString()}${server.stderr.toString()}`;
     expect(server.exitCode).not.toBe(0);
-    expect(serverText).toContain("HinoteClient");
     expect(serverText).toMatch(
-      /Cannot find name 'hinote'|Cannot find name "hinote"/,
+      /slide\.tsx.*Cannot find name 'hinote'|slide\.tsx.*Cannot find name "hinote"/,
     );
+    expect(serverText).not.toContain("poll.client.ts(");
 
     await writeFile(
       join(dir, "tsconfig.client.json"),

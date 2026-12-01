@@ -18,7 +18,7 @@ import {
 
 import { decode, referencedPaths, remoteUrls } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
-import { inlineScripts } from "../build/scripts.ts";
+import { bundleScripts, inlineScripts } from "../build/scripts.ts";
 import { resolveInside } from "../build/server.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { numberFlag, stringFlag } from "./args.ts";
@@ -178,9 +178,9 @@ export function markupWarnings(html: string): MarkupWarning[] {
 // Errors any code can throw, read back with what to do about them.
 function renderHint(message: string): string | undefined {
   if (message.includes("hinote is not defined"))
-    return "hinote exists only in the browser. Use it from a *.client.tsx file. See: hinote skills get core --ref client";
+    return "hinote exists only in the page. Use the one a client module gets, clientModule(import.meta.url, (hinote) => { ... }). See: hinote skills get core --ref client";
   if (/Invalid URL/.test(message))
-    return 'new URL() with a relative path needs a base: new URL("./widget.client.tsx", import.meta.url).';
+    return 'new URL() with a relative path needs a base: new URL("./data.json", import.meta.url).';
   return undefined;
 }
 
@@ -247,7 +247,7 @@ export const render: Command = {
   summary: "Print one page of the deck as HTML",
   args: DECK_ARG,
   maxArgs: 1,
-  description: `Renders the deck and prints one page. <Script> files stay as placeholders; pipe the page through \`hinote inline\` to bundle them in.
+  description: `Renders the deck and prints one page. It imports <Script> files by their file URL, unbundled; pipe the page through \`hinote inline\` to bundle them in.
 
 static is the one-file page that build --single writes, with every slide. view and presenter are the page of one slide, --slide, as the deck answers it at /3 and /presenter/3, here without sync.`,
   flags: {
@@ -300,7 +300,7 @@ export const inline: Command = {
   summary: "Bundle the <Script> files of a page into it",
   args: "[page.html | -]",
   maxArgs: 1,
-  description: `Reads a page from the file, or from stdin, bundles each <Script> file it names for the browser, and prints the page with the code inline.`,
+  description: `Reads a page from the file, or from stdin, bundles the <Script> files it names for the browser, and prints the page with the bundled files inside it, in an import map.`,
   flags: { output: OUTPUT_FLAG("Write the page to a file instead of stdout.") },
   examples: [
     "hinote render | hinote inline > deck.html",
@@ -514,7 +514,7 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
             hint: "Paths are relative to the deck file, and must stay inside its directory.",
           });
       if (problems.every((p) => p.code !== "render"))
-        await inlineScripts(await deck.render()).catch((error) => {
+        await bundleScripts(await deck.render()).catch((error) => {
           if (!isHinoteError(error)) throw error;
           problems.push({ code: "script", message: error.message });
         });

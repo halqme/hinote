@@ -58,8 +58,9 @@ h2 {
 }
 `;
 
-// *.client.tsx is browser code. Leaving it in this program would be checked as
-// server JSX, and a reference to hinote/client would type `hinote` into slides.
+// One program for the deck and its client modules: a slide imports a client
+// module like any module. A *.client.tsx file that renders in the page
+// starts with /** @jsxImportSource hono/jsx/dom */, so its JSX is the DOM's.
 const TSCONFIG = `{
   "compilerOptions": {
     "target": "ESNext",
@@ -71,18 +72,7 @@ const TSCONFIG = `{
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true
-  },
-  "exclude": ["**/*.client.ts", "**/*.client.tsx"]
-}
-`;
-
-const TSCONFIG_CLIENT = `{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "jsxImportSource": "hono/jsx/dom"
-  },
-  "include": ["**/*.client.ts", "**/*.client.tsx"],
-  "exclude": ["node_modules"]
+  }
 }
 `;
 
@@ -151,7 +141,6 @@ export async function initProject(
     ["deck.tsx", DECK],
     ["style.css", STYLE],
     ["tsconfig.json", TSCONFIG],
-    ["tsconfig.client.json", TSCONFIG_CLIENT],
   ];
   const wrotePackage = !existsSync(join(root, "package.json"));
   if (wrotePackage)
@@ -178,10 +167,7 @@ export async function initProject(
 
 // The settings files init writes. deck.tsx and style.css are the author's
 // from the first edit, so a diff leaves them out.
-const SETTINGS: readonly [string, string][] = [
-  ["tsconfig.json", TSCONFIG],
-  ["tsconfig.client.json", TSCONFIG_CLIENT],
-];
+const SETTINGS: readonly [string, string][] = [["tsconfig.json", TSCONFIG]];
 
 export type FileDiff = {
   file: string;

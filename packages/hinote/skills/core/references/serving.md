@@ -59,7 +59,7 @@ Run `hinote assets` again after adding images. Bun, Node with `@hono/node-server
 
 A server or app that never runs the CLI can depend on `@hinote/core` instead of `hinote`. It is the same library, which `hinote` re-exports, without the CLI and its bundler: the deck goes through whatever the project already builds with. Import from `@hinote/core` and `@hinote/core/client` in place of `hinote` and `hinote/client`.
 
-`<Script>` with a file URL is bundled only by the hinote CLI. In a server of your own, bundle the file with your own bundler and pass its URL as a string `src`; a page that still has a file URL answers 500 with a `script-unbundled` error instead of serving a script that never runs. A chart module of `@hinote/chart` is such a file too: bundle it and pass its URL to `<Chart src>`, as its guide says.
+The page imports each client module, and each chart module of `@hinote/chart`, by its URL, and the page's import map says where its bundle is. The hinote CLI bundles them and writes the map itself. In a server of your own, bundle them with your own bundler, code splitting on, and name each bundle under the module's `url`: `deck.importMap = { [poll.url]: "/assets/poll.js" }`, with `poll` the module the slide imports. Every page carries the map. A page that imports a file the map does not name answers 500 with a `script-unbundled` error instead of serving a script that never runs. A string `src` is loaded as it is. A chart module of `@hinote/chart` is such a file too: bundle it and pass its URL to `<Chart src>`, as its guide says.
 
 ## Presenting with dev
 
@@ -79,13 +79,13 @@ A server or app that never runs the CLI can depend on `@hinote/core` instead of 
 
 ## One step at a time
 
-| Command                                        | What it does                                                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `hinote check`                                 | Every problem with a code and a hint; exit 1 if there is one                          |
-| `hinote inspect`                               | Each slide's title, steps, notes, and files                                           |
-| `hinote refs`                                  | The files slides refer to, and whether each exists                                    |
-| `hinote render --page view\|presenter\|static` | One page's HTML (`--slide 3` for view and presenter), `<Script>` left as placeholders |
-| `hinote inline [page.html]`                    | Bundles the `<Script>` files of a page from a file or stdin                           |
-| `hinote init --diff`                           | What differs from the settings and package ranges this version's init writes          |
+| Command                                        | What it does                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `hinote check`                                 | Every problem with a code and a hint; exit 1 if there is one                                           |
+| `hinote inspect`                               | Each slide's title, steps, notes, and files                                                            |
+| `hinote refs`                                  | The files slides refer to, and whether each exists                                                     |
+| `hinote render --page view\|presenter\|static` | One page's HTML (`--slide 3` for view and presenter), `<Script>` files imported by file URL, unbundled |
+| `hinote inline [page.html]`                    | Bundles the `<Script>` files of a page from a file or stdin                                            |
+| `hinote init --diff`                           | What differs from the settings and package ranges this version's init writes                           |
 
 `hinote skills path core` prints this guide's directory, to copy into an agent's skills.
