@@ -1,12 +1,12 @@
 // Layout as a browser lays it out: the components' CSS checked in the
 // browser that hinote snapshot uses.
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "bun:test";
 import { Card, Flow, Grid, Row, Table, Hinote } from "@hinote/core";
 import { findBrowser, withBrowser } from "../src/snapshot/browser.ts";
+import { inTempDir } from "./support.ts";
 
 const browser = findBrowser();
 
@@ -30,8 +30,7 @@ test.skipIf(!browser)(
       ))
       .render();
 
-    const dir = await mkdtemp(join(tmpdir(), "hinote-layout-"));
-    try {
+    await inTempDir(async (dir) => {
       const plainFile = join(dir, "plain.html");
       const overriddenFile = join(dir, "overridden.html");
       await writeFile(plainFile, plain);
@@ -54,9 +53,7 @@ test.skipIf(!browser)(
 
       expect(gaps.before).toBe("40px");
       expect(gaps.after).toBe("0px");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );
@@ -82,8 +79,7 @@ test.skipIf(!browser)(
       ))
       .render();
 
-    const dir = await mkdtemp(join(tmpdir(), "hinote-card-align-"));
-    try {
+    await inTempDir(async (dir) => {
       const file = join(dir, "cards.html");
       await writeFile(file, html);
       const measured = (await withBrowser(
@@ -117,9 +113,7 @@ test.skipIf(!browser)(
       expect(measured.titleHeights[0]).toBeLessThan(measured.titleHeights[1]!);
       expect(measured.heights[0]).toBe(measured.heights[1]);
       expect(measured.bodyTops[0]).toBe(measured.bodyTops[1]);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );
@@ -149,8 +143,7 @@ test.skipIf(!browser)(
         </Grid>
       ))
       .render();
-    const dir = await mkdtemp(join(tmpdir(), "hinote-card-footer-"));
-    try {
+    await inTempDir(async (dir) => {
       const file = join(dir, "cards.html");
       await writeFile(file, html);
       const measured = (await withBrowser(
@@ -172,9 +165,7 @@ test.skipIf(!browser)(
       expect(measured.footers[0]).toBe(measured.footers[1]);
       expect(new Set(measured.bodies).size).toBe(1);
       expect(new Set(measured.bottoms).size).toBe(1);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );
@@ -205,8 +196,7 @@ test.skipIf(!browser)(
       ))
       .render();
 
-    const dir = await mkdtemp(join(tmpdir(), "hinote-card-css-"));
-    try {
+    await inTempDir(async (dir) => {
       const plainFile = join(dir, "plain.html");
       const overriddenFile = join(dir, "overridden.html");
       await writeFile(plainFile, plain);
@@ -227,9 +217,7 @@ test.skipIf(!browser)(
       );
       expect(colors.before).not.toBe("rgb(255, 0, 0)");
       expect(colors.after).toBe("rgb(255, 0, 0)");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );
@@ -246,8 +234,7 @@ test.skipIf(!browser)(
           </div>
         ))
         .render();
-    const dir = await mkdtemp(join(tmpdir(), "hinote-lang-"));
-    try {
+    await inTempDir(async (dir) => {
       const langs = ["ja", "ja-JP", "en", undefined];
       const files = await Promise.all(
         langs.map(async (lang, i) => {
@@ -277,9 +264,7 @@ test.skipIf(!browser)(
         "normal,normal",
         "normal,normal",
       ]);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );
@@ -296,8 +281,7 @@ test.skipIf(!browser)(
           </Flow>
         ))
         .render();
-    const dir = await mkdtemp(join(tmpdir(), "hinote-flow-"));
-    try {
+    await inTempDir(async (dir) => {
       const plainFile = join(dir, "plain.html");
       const styledFile = join(dir, "styled.html");
       await writeFile(plainFile, await page());
@@ -327,9 +311,7 @@ test.skipIf(!browser)(
       const [newArrow, newEmphasis] = String(seen.styled).split("|");
       expect(newArrow).toBe('"⇒"');
       expect(newEmphasis).toBe("rgb(255, 0, 0)");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );
@@ -350,8 +332,7 @@ test.skipIf(!browser)(
           </Table>
         ))
         .render();
-    const dir = await mkdtemp(join(tmpdir(), "hinote-table-"));
-    try {
+    await inTempDir(async (dir) => {
       const plainFile = join(dir, "plain.html");
       const styledFile = join(dir, "styled.html");
       await writeFile(plainFile, await page());
@@ -374,9 +355,7 @@ test.skipIf(!browser)(
       );
       // 50% against the untouched 25%.
       expect(seen).toEqual({ plain: 3, styled: 2 });
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   30_000,
 );

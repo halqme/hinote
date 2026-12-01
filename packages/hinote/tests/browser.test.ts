@@ -7,6 +7,7 @@ import {
   findBrowser,
   splitChromeFlags,
 } from "../src/snapshot/browser.ts";
+import { inTempDir } from "./support.ts";
 
 async function files(root: string, paths: string[]) {
   for (const path of paths) {
@@ -17,8 +18,7 @@ async function files(root: string, paths: string[]) {
 }
 
 test("the first place that has a browser wins, and HINOTE_CHROME before all", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "hinote-places-"));
-  try {
+  await inTempDir(async (dir) => {
     await files(dir, ["bin/chrome"]);
     const places = [
       { file: join(dir, "missing/chrome") },
@@ -30,9 +30,7 @@ test("the first place that has a browser wins, and HINOTE_CHROME before all", as
       "/my/chrome",
     );
     expect(findBrowser([{ file: join(dir, "missing") }], {})).toBeUndefined();
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 // Laid out as Playwright and agent-browser keep their downloads.

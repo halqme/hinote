@@ -1,9 +1,9 @@
-import { chmod, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "bun:test";
 import { findBrowser } from "../src/snapshot/browser.ts";
-import { inTempDir, tempDir } from "./support.ts";
+import { inTempDir } from "./support.ts";
 
 const cli = resolve(import.meta.dir, "../src/cli.ts");
 const api = resolve(import.meta.dir, "../../core/src/index.ts");
@@ -57,8 +57,7 @@ test("HINOTE_CHROME that is not a file is an error", () =>
   }));
 
 test("when chrome dies on start, the error hint carries its stderr", async () => {
-  const dir = await tempDir();
-  try {
+  await inTempDir(async (dir) => {
     await writeFile(join(dir, "deck.tsx"), deck);
     const fake = join(dir, "fake-chrome");
     await writeFile(
@@ -75,9 +74,7 @@ test("when chrome dies on start, the error hint carries its stderr", async () =>
       message: expect.stringMatching(/Chrome exited|debugging port/),
       hint: expect.stringContaining("without --no-sandbox"),
     });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  });
 }, 30_000);
 
 const browser = findBrowser();
@@ -85,8 +82,7 @@ const browser = findBrowser();
 test.skipIf(!browser)(
   "snapshot writes one canvas-sized PNG per slide",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(join(dir, "deck.tsx"), deck);
       const shot = await run(["snapshot", "--json", "-o", "shots"], dir);
       expect(shot.stderr).toBe("");
@@ -104,9 +100,7 @@ test.skipIf(!browser)(
       expect(second.readUInt32BE(16)).toBe(1920);
       expect(second.readUInt32BE(20)).toBe(1080);
       expect(Buffer.compare(first, second)).not.toBe(0);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -114,8 +108,7 @@ test.skipIf(!browser)(
 test.skipIf(!browser)(
   "overflow, clipped, and safe-area land in problems and warnings",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "deck.tsx"),
         `import { Hinote, Step } from ${JSON.stringify(api)}
@@ -246,9 +239,7 @@ export default new Hinote({ document: { pageNumber: true } })
       expect(
         warnings.some((w: { slides: number[] }) => w.slides.includes(1)),
       ).toBe(false);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   120_000,
 );
@@ -256,8 +247,7 @@ export default new Hinote({ document: { pageNumber: true } })
 test.skipIf(!browser)(
   "--slides photographs and reports only those slides, named by their number",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       const edge = (label: string) =>
         `new Hinote().slide(() => <p style={{ position: "absolute", left: "1900px", margin: 0 }}>${label}</p>)`;
       await writeFile(
@@ -282,9 +272,7 @@ export default new Hinote()
       expect(
         problems.every((p: { slides: number[] }) => p.slides.join() === "3"),
       ).toBe(true);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -292,8 +280,7 @@ export default new Hinote()
 test.skipIf(!browser)(
   "a title on two lines is a title-wrap warning, and one line is not",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "deck.tsx"),
         `import { Hinote } from ${JSON.stringify(api)}
@@ -328,9 +315,7 @@ export default new Hinote()
       ]);
       const help = await run(["help", "snapshot"], dir);
       expect(help.stdout).toContain("title-wrap");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -338,8 +323,7 @@ export default new Hinote()
 test.skipIf(!browser)(
   "one character alone on a line is a lone-character warning, a short word is not",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       // Monospace letters are 1ch each, so a 5ch box holds five per line on
       // any machine; Japanese glyph widths depend on the fonts installed.
       await writeFile(
@@ -373,9 +357,7 @@ export default new Hinote()
       ]);
       const help = await run(["help", "snapshot"], dir);
       expect(help.stdout).toContain("lone-character");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -383,8 +365,7 @@ export default new Hinote()
 test.skipIf(!browser)(
   "safe-area warnings alone keep exit 0",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "deck.tsx"),
         `import { Hinote } from ${JSON.stringify(api)}
@@ -407,9 +388,7 @@ export default new Hinote()
         slides: [1],
         hint: expect.stringContaining("spacing.safe"),
       });
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -417,8 +396,7 @@ export default new Hinote()
 test.skipIf(!browser)(
   "default Flow, Grid, and Card slides report no snapshot problems",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "deck.tsx"),
         `import { Card, Flow, Grid, Hinote } from ${JSON.stringify(api)}
@@ -451,9 +429,7 @@ export default new Hinote()
       expect(body.ok).toBe(true);
       expect(body.data.problems).toEqual([]);
       expect(body.data.warnings).toEqual([]);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -535,8 +511,7 @@ function decodePngRgb(png: Buffer): Uint8Array {
 test.skipIf(!browser)(
   "PNG shows every Step fully opaque, not mid-fade",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "deck.tsx"),
         `import { Hinote, Step } from ${JSON.stringify(api)}
@@ -569,9 +544,7 @@ export default new Hinote()
       // fully opaque; mid-fade or hidden would leave far fewer / none.
       expect(nearMagentaCount(withStep)).toBeGreaterThan(10_000);
       expect(nearMagentaCount(without)).toBe(0);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
@@ -579,8 +552,7 @@ export default new Hinote()
 test.skipIf(!browser)(
   "what a Script inserts at load is in the PNG and the layout report",
   async () => {
-    const dir = await tempDir();
-    try {
+    await inTempDir(async (dir) => {
       await writeFile(
         join(dir, "insert.client.ts"),
         `const slide = document.querySelectorAll("#deck .slide")[0]!;
@@ -620,9 +592,7 @@ export default new Hinote()
       expect(nearMagentaCount(await readFile(join(dir, "shots/2.png")))).toBe(
         0,
       );
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    });
   },
   60_000,
 );
