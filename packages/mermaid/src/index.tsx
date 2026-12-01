@@ -2,6 +2,7 @@ import {
   PackageError,
   dedent,
   escapeAttribute,
+  fnv1a,
   sourceOf,
 } from "@hinote/shared";
 import { raw } from "hono/html";
@@ -48,15 +49,7 @@ function header(code: string): string {
 
 // A short, stable name for one diagram, so two diagrams on the page keep their
 // styles and markers apart and the same diagram renders the same each time.
-// FNV-1a, which needs nothing from Node and so runs on any host.
-function salt(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
+const salt = (text: string) => fnv1a(text).toString(16).padStart(8, "0");
 
 // The renderer writes its colors as CSS variables, so the diagram takes the
 // deck's theme, and a slide that changes the theme changes the diagram too.

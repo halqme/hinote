@@ -1,4 +1,4 @@
-import { PackageError, escapeAttribute } from "@hinote/shared";
+import { PackageError, escapeAttribute, fnv1a } from "@hinote/shared";
 import { createChartRuntime, renderChartSvg } from "@tanstack/charts";
 import { raw } from "hono/html";
 import { sceneJson, type Scene } from "./scene.ts";
@@ -70,12 +70,7 @@ function positive(name: string, value: number): number {
 
 // Stable across renders, distinct for distinct charts: the SVG ids of every
 // slide share one page.
-function idOf(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++)
-    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return `hc${(hash >>> 0).toString(16).padStart(8, "0")}`;
-}
+const idOf = (text: string) => `hc${fnv1a(text).toString(16).padStart(8, "0")}`;
 
 function scenesOf(
   charts: readonly AnyChart[],

@@ -1,5 +1,5 @@
 import type { ContrastCheck } from "@hinote/types";
-import { PackageError } from "@hinote/shared";
+import { PackageError, fnv1a } from "@hinote/shared";
 import { raw } from "hono/html";
 import { QrCodeDataType, encode } from "uqr";
 
@@ -137,15 +137,8 @@ function finders(size: number, shape: QrShape, m: number): string {
 }
 
 // A short, stable name for one code's gradient, so codes on one page keep
-// theirs apart and the same code renders the same each time. FNV-1a.
-function salt(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
+// theirs apart and the same code renders the same each time.
+const salt = (text: string) => fnv1a(text).toString(16).padStart(8, "0");
 
 function check(props: QrProps, tag: string): void {
   if (typeof props.value !== "string" || props.value === "")

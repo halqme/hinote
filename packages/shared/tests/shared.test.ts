@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { isHinoteError } from "@hinote/core/internal";
-import { PackageError, dedent } from "../src/index.ts";
+import { PackageError, dedent, fnv1a } from "../src/index.ts";
+
+test("fnv1a is stable and differs for different text", () => {
+  expect(fnv1a("hinote")).toBe(0x95269e06);
+  expect(fnv1a("hinote")).toBe(fnv1a("hinote"));
+  expect(fnv1a("a")).not.toBe(fnv1a("b"));
+});
 
 test("drops the indentation the surrounding JSX adds", () => {
   expect(

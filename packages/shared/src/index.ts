@@ -44,3 +44,12 @@ export function sourceOf(props: {
 export function escapeAttribute(value: string): string {
   return value.replace(/[&"<>]/g, (char) => `&#${char.charCodeAt(0)};`);
 }
+
+// FNV-1a. Short and stable, so two diagrams on one page get different ids and
+// the same diagram gets the same id every time it renders.
+export function fnv1a(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++)
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
+}
