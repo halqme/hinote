@@ -14,34 +14,9 @@ import { Hono } from "hono";
 import { loadDeckFile } from "../src/build/load.ts";
 import { scriptPath } from "../src/build/scripts.ts";
 import { createDevApp, resolveInside } from "../src/build/server.ts";
-import { inTempDir, tempDir } from "./support.ts";
+import { api, cli, deckSource, inTempDir, run, tempDir } from "./support.ts";
 
-const cli = resolve(import.meta.dir, "../src/cli.ts");
-const api = resolve(import.meta.dir, "../../core/src/index.ts");
 const repo = resolve(import.meta.dir, "..");
-
-function deckSource(body: string): string {
-  return `import { Hinote } from ${JSON.stringify(api)}\n${body}\n`;
-}
-
-async function run(
-  args: string[],
-  cwd: string,
-  env: Record<string, string> = {},
-) {
-  const proc = Bun.spawn(["bun", cli, ...args], {
-    cwd,
-    env: { ...process.env, ...env },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
-}
 
 test("a misspelled command suggests the one meant", () =>
   inTempDir(async (dir) => {

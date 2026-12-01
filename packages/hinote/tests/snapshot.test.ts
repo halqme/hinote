@@ -1,31 +1,9 @@
 import { chmod, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "bun:test";
 import { findBrowser } from "../src/snapshot/browser.ts";
-import { inTempDir } from "./support.ts";
-
-const cli = resolve(import.meta.dir, "../src/cli.ts");
-const api = resolve(import.meta.dir, "../../core/src/index.ts");
-
-async function run(
-  args: string[],
-  cwd: string,
-  env: Record<string, string | undefined> = {},
-) {
-  const proc = Bun.spawn(["bun", cli, ...args], {
-    cwd,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: { ...process.env, ...env },
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, code };
-}
+import { api, inTempDir, run } from "./support.ts";
 
 const deck = `import { Hinote } from ${JSON.stringify(api)}
 export default new Hinote()
