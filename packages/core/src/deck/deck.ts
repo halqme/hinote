@@ -16,6 +16,7 @@ import {
   CLIENT_SCRIPT,
   drawDeck,
   singlePage,
+  slideBody,
   slidePage,
   type DeckInput,
   type Drawing,
@@ -72,6 +73,13 @@ export type DeckOptions = {
 
 export type Canvas = { width: number; height: number };
 
+type DeckIndex = {
+  // Where each slide is in the whole deck.
+  indices: ReadonlyMap<Slide, number>;
+  sections: ReturnType<typeof outline>;
+  targets: ReadonlyMap<string, number>;
+};
+
 // What a slide shows: one JSX element, or a function that returns what to
 // show, for a slide that reads its SlideContext or awaits something.
 export type SlideBody = JSX.Element | SlideRender;
@@ -114,6 +122,18 @@ function version(text: string): string {
 }
 
 const RUNTIME_HREF = `${RUNTIME}?v=${version(CLIENT_SCRIPT)}`;
+
+// Hashed once per drawing, however many pages link it.
+const stylesheets = new WeakMap<DrawnDeck, string>();
+
+function stylesheetHref(drawn: DrawnDeck): string {
+  let href = stylesheets.get(drawn);
+  if (href === undefined) {
+    href = `${STYLESHEET}?v=${version(drawn.css)}`;
+    stylesheets.set(drawn, href);
+  }
+  return href;
+}
 
 const ASPECT = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/;
 // A short language tag: "ja", "en", "ja-JP", "zh-Hans". Not free text.
@@ -391,6 +411,8 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   readonly #slides: Slide[] = [];
   readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
+  readonly #bodies = new Map<Slide, Promise<string>>();
+  #index: DeckIndex | undefined;
 
   constructor(
     options: Omit<DeckOptions, "document"> & {
@@ -516,6 +538,8 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
       this.#slides.push(slide);
     }
     // Pages drawn before hold the deck as it was.
+    this.#index = undefined;
+    this.#bodies.clear();
     this.#drawn.clear();
     this.#pages.clear();
   }
@@ -562,7 +586,7 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
     return slidePage(drawn, index, {
       base: options.base ?? baseHref(route, route),
       sync: options.sync,
-      stylesheet: `${STYLESHEET}?v=${version(drawn.css)}`,
+      stylesheet: stylesheetHref(drawn),
       script: RUNTIME_HREF,
     });
   }
@@ -606,6 +630,7 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
 
   // Renders each slide as a page of its own, so a slide that fails can be
   // named (`hinote check`, `hinote inspect`). A failure is kept, not thrown.
+  // The pages are for reading, so they carry no runtime.
   async renderEach(
     drawing: Drawing = "static",
   ): Promise<({ html: string } | { error: unknown })[]> {
@@ -613,7 +638,12 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
     for (const slide of this.slides) {
       try {
         results.push({
-          html: await singlePage(await drawDeck(this.#input([slide]), drawing)),
+          html: await singlePage(
+            await drawDeck(this.#input([slide]), drawing),
+            {
+              runtime: false,
+            },
+          ),
         });
       } catch (error) {
         results.push({ error });
@@ -646,34 +676,57 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
     return targets;
   }
 
-  #input(slides: readonly Slide[]): DeckInput {
-    // Where each slide is in the whole deck, looked up once per slide. A slide
-    // registered twice is where it first is, as a link to its id would go.
+  // What a drawing of any of the slides reads from the whole deck, worked out
+  // once until another slide is registered: `renderEach` draws every slide
+  // alone, and each would otherwise walk the deck again.
+  #whole(): DeckIndex {
+    if (this.#index) return this.#index;
+    // A slide registered twice is where it first is, as a link to its id would go.
     const indices = new Map<Slide, number>();
     for (const [index, slide] of this.slides.entries())
       if (!indices.has(slide)) indices.set(slide, index);
+    return (this.#index = {
+      indices,
+      sections: outline(this.slides),
+      targets: this.#targets(),
+    });
+  }
+
+  #input(slides: readonly Slide[]): DeckInput {
+    const { indices, sections, targets } = this.#whole();
     const indexOf = (slide: Slide) => indices.get(slide) ?? -1;
     // Numbers come from the whole deck, so rendering one slide still says "2 / 12".
     const pageNumbers =
       this.config.document?.pageNumber === true
         ? slides.map((slide) => indexOf(slide) + 1)
         : undefined;
-    const sections = outline(this.slides);
+    const place = (slide: Slide) => {
+      const index = indexOf(slide);
+      // Built when a slide reads it: every slide's own contents would be
+      // the number of slides times the number of sections.
+      let contents: ContentsEntry[] | undefined;
+      return {
+        get contents() {
+          return (contents ??= contentsAt(sections, index));
+        },
+        number: index + 1,
+        total: this.slides.length,
+      };
+    };
     return {
       slides,
-      targets: this.#targets(),
-      place: (slide) => {
-        const index = indexOf(slide);
-        // Built when a slide reads it: every slide's own contents would be
-        // the number of slides times the number of sections.
-        let contents: ContentsEntry[] | undefined;
-        return {
-          get contents() {
-            return (contents ??= contentsAt(sections, index));
-          },
-          number: index + 1,
-          total: this.slides.length,
-        };
+      targets,
+      place,
+      // Drawn once for every kind of page, so a component that is slow to
+      // render, such as a diagram, runs once per slide.
+      body: (slide) => {
+        let body = this.#bodies.get(slide);
+        if (!body) {
+          body = slideBody(slide, place(slide));
+          this.#bodies.set(slide, body);
+          body.catch(() => this.#bodies.delete(slide));
+        }
+        return body;
       },
       theme: this.config.theme,
       title: this.config.document?.title,

@@ -24,29 +24,49 @@ export function scriptPath(path: string): string {
 // slide (the presenter's previews) do not run them again. Each is named after
 // its file, so a page that fetches another slide carrying the same script
 // does not run it twice.
-export async function inlineScripts(html: string): Promise<string> {
-  const files = [
-    ...new Set([...html.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "")),
-  ];
-  if (files.length === 0) return html;
-  const modules: string[] = [];
-  for (const href of files) {
-    const path = scriptPath(fileURLToPath(href.replace(/&amp;/g, "&")));
-    let code: string;
-    try {
-      code = await bundle(path, [], "browser");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new HinoteError(`Could not bundle <Script> ${path}: ${message}`);
+//
+// The inliner bundles each file once, however many pages carry it, so it
+// belongs to one loaded deck: `hinote dev` makes a new one when it loads the
+// deck again after an edit.
+export function scriptInliner(): (html: string) => Promise<string> {
+  const modules = new Map<string, Promise<string>>();
+  const module = (href: string) => {
+    let code = modules.get(href);
+    if (!code) {
+      code = inlineModule(href);
+      modules.set(href, code);
+      code.catch(() => modules.delete(href));
     }
-    // The HTML parser ends a script at "</script".
-    modules.push(
-      `<script type="module" data-hinote-script="${href}">${code.replace(/<\/script/gi, "\\u003c/script")}</script>`,
-    );
+    return code;
+  };
+  return async (html) => {
+    const files = [
+      ...new Set([...html.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "")),
+    ];
+    if (files.length === 0) return html;
+    const tail: string[] = [];
+    for (const href of files) tail.push(await module(href));
+    const page = html.replace(PLACEHOLDER, "");
+    const end = page.lastIndexOf("</body>");
+    return end < 0
+      ? page + tail.join("")
+      : page.slice(0, end) + tail.join("") + page.slice(end);
+  };
+}
+
+export function inlineScripts(html: string): Promise<string> {
+  return scriptInliner()(html);
+}
+
+async function inlineModule(href: string): Promise<string> {
+  const path = scriptPath(fileURLToPath(href.replace(/&amp;/g, "&")));
+  let code: string;
+  try {
+    code = await bundle(path, [], "browser");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new HinoteError(`Could not bundle <Script> ${path}: ${message}`);
   }
-  const page = html.replace(PLACEHOLDER, "");
-  const end = page.lastIndexOf("</body>");
-  return end < 0
-    ? page + modules.join("")
-    : page.slice(0, end) + modules.join("") + page.slice(end);
+  // The HTML parser ends a script at "</script".
+  return `<script type="module" data-hinote-script="${href}">${code.replace(/<\/script/gi, "\\u003c/script")}</script>`;
 }

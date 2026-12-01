@@ -1670,6 +1670,59 @@ describe("deck as a Hono app", () => {
       expect((await deck.request(path)).status).toBe(404);
   });
 
+  test("the single file carries the runtime, and the slides read one by one for check do not", async () => {
+    const deck = new Hinote()
+      .slide(<p>one</p>)
+      .slide(<img src="photo.png" alt="" />);
+    const inlineScripts = (html: string) =>
+      html.match(/<script>[^<]/g)?.length ?? 0;
+    expect(inlineScripts(await deck.render())).toBe(1);
+    const each = await deck.renderEach();
+    expect(each).toHaveLength(2);
+    for (const result of each) {
+      expect("html" in result).toBe(true);
+      if ("html" in result) expect(inlineScripts(result.html)).toBe(0);
+    }
+    // What a reader of those pages looks for is still there.
+    const second = each[1];
+    expect(second && "html" in second && second.html).toContain(
+      'src="photo.png"',
+    );
+  });
+
+  test("a presenter page is the same size whatever the number of slides", async () => {
+    const page = async (count: number) => {
+      const deck = new Hinote({ document: { presenter: true } });
+      for (let i = 0; i < count; i++) deck.slide(<p>slide</p>);
+      return (await deck.request("/presenter/2")).text();
+    };
+    const small = await page(3);
+    const large = await page(300);
+    // Only the slide count, written twice, has more digits.
+    expect(large.length - small.length).toBe(4);
+    expect(large).toContain('data-hinote-count="300"');
+    expect(large).toContain('aria-label="Slide 1 of 300"');
+  });
+
+  test("a slide's body runs once for its view, presenter, and single page, and again after it fails", async () => {
+    let runs = 0;
+    let fail = true;
+    const deck = new Hinote({ document: { presenter: true } })
+      .slide(() => {
+        runs++;
+        if (fail) throw new Error("not yet");
+        return <p>ready</p>;
+      })
+      .slide(<p>two</p>);
+    expect((await deck.request("/1")).status).toBe(500);
+    fail = false;
+    for (const path of ["/1", "/presenter/1", "/2", "/presenter/2"])
+      expect(await (await deck.request(path)).text()).toContain("<p>");
+    expect(await deck.render()).toContain("<p>ready</p>");
+    expect(await deck.renderSlide(0, "presenter")).toContain("<p>ready</p>");
+    expect(runs).toBe(2);
+  });
+
   test("pages share one stylesheet and runtime, and a slide's own CSS comes with its page", async () => {
     const deck = presenterDeckOf(
       textSlide("one"),

@@ -4,7 +4,7 @@ import { toSSG } from "hono/ssg";
 import type { DocumentOptions, Hinote } from "@hinote/core/internal";
 import { copyAssets } from "./assets.ts";
 import { HinoteError } from "../errors.ts";
-import { inlineScripts } from "./scripts.ts";
+import { scriptInliner } from "./scripts.ts";
 
 // Writes every page the deck answers, by asking the deck for each of its
 // routes as Hono's static site generation does: index.html for the first
@@ -17,7 +17,7 @@ export async function writeSite(
   deckDir: string,
   outDir: string,
 ): Promise<{ pages: string[]; copied: string[] }> {
-  deck.transform = inlineScripts;
+  deck.transform = scriptInliner();
   const result = await toSSG(deck, { mkdir, writeFile }, { dir: outDir });
   if (!result.success)
     throw result.error instanceof HinoteError

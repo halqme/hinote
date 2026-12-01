@@ -11,7 +11,7 @@ import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { takeSnapshots } from "../snapshot/snapshot.ts";
 import { serve } from "../build/runtime.ts";
-import { inlineScripts } from "../build/scripts.ts";
+import { inlineScripts, scriptInliner } from "../build/scripts.ts";
 import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { numberFlag, stringFlag } from "./args.ts";
@@ -192,7 +192,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // could read the notes and drive the slides.
     const prepare = (loaded: Hinote<DocumentOptions>) => {
       loaded.live = true;
-      loaded.transform = inlineScripts;
+      loaded.transform = scriptInliner();
       if (isLoopback(host)) loaded.presenter = true;
       return loaded;
     };

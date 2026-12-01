@@ -14,7 +14,7 @@ import type { Canvas } from "@hinote/core/internal";
 import { HinoteError, UsageError } from "../errors.ts";
 import { loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
-import { inlineScripts } from "../build/scripts.ts";
+import { scriptInliner } from "../build/scripts.ts";
 import { createDevApp } from "../build/server.ts";
 
 const STAGE = ".hinote-stage";
@@ -51,7 +51,7 @@ export async function takeSnapshots(
   const canvas = deck.canvas;
   // <Script> runs as it does in dev and build, so what it inserts at load is
   // in the picture and the layout report.
-  deck.transform = inlineScripts;
+  deck.transform = scriptInliner();
   const app = createDevApp(() => deck, dirname(entry));
   const server = await serve({
     port: 0,

@@ -244,6 +244,8 @@ function slideStyle(slide: Slide): Record<string, string> {
 
 // Filled in by the client: the progress indicator, the next preview, the timer,
 // and the overview. Notes stay in the side column. The toolbar sits under the slide.
+// The indicator's marks, one per slide, are left to the client too, so the
+// page does not grow with the deck.
 function presenterPanel(slideCount: number, notes: string) {
   const where = slideCount > 0 ? `Slide 1 of ${slideCount}` : undefined;
   return [
@@ -260,16 +262,7 @@ function presenterPanel(slideCount: number, notes: string) {
         ),
         jsx("p", { id: "hinote-clock" }),
       ),
-      jsx(
-        "div",
-        { id: "hinote-indicator", role: "img", "aria-label": where },
-        Array.from({ length: slideCount }, (_, index) =>
-          jsx("span", {
-            "data-state": index === 0 ? "current" : "future",
-            style: `--hinote-fill:${index === 0 ? 1 : 0}`,
-          }),
-        ),
-      ),
+      jsx("div", { id: "hinote-indicator", role: "img", "aria-label": where }),
       jsx("div", { id: "hinote-next", class: "hinote-thumb" }),
       jsx("div", { id: "hinote-notes" }, notes),
     ),
@@ -444,6 +437,8 @@ export type DeckInput = {
   // Where each slide is in the whole deck and the sections as it sees them,
   // so one slide rendered alone still lists every section.
   place: (slide: Slide) => Pick<SlideContext, "contents" | "number" | "total">;
+  // The slide's body, as `slideBody` draws it from its place.
+  body: (slide: Slide) => Promise<string>;
 };
 
 // What every page of a deck is made from, worked out once from all its slides:
@@ -478,6 +473,17 @@ function context(
   };
 }
 
+// A slide's body as HTML with its steps numbered. Every kind of page shows
+// the same body; links, citations, and notes are filled in for each.
+export async function slideBody(
+  slide: Slide,
+  place: Pick<SlideContext, "contents" | "number" | "total">,
+): Promise<string> {
+  return numberSteps(
+    await elementHtml(await slide.render(context(slide, place))),
+  );
+}
+
 export async function drawDeck(
   input: DeckInput,
   drawing: Drawing,
@@ -502,24 +508,17 @@ ${FRAME_CSS}`;
   // Slides render one after another, so an error names the first broken slide.
   const rendered: string[] = [];
   for (const [index, slide] of input.slides.entries()) {
-    const html = linkSlides(
-      numberSteps(
-        await elementHtml(
-          await slide.render(context(slide, input.place(slide))),
-        ),
-      ),
-      (target) => {
-        const to = input.targets?.get(target);
-        if (to === undefined)
-          throw new HinoteError(
-            `Slide ${index + 1} links to "${target}", but no slide has that id.`,
-            {
-              hint: `Give the slide an id: app.slide({ id: "${target}" }, ...).`,
-            },
-          );
-        return drawing === "static" ? slideHash(to) : slideHref(role, to);
-      },
-    );
+    const html = linkSlides(await input.body(slide), (target) => {
+      const to = input.targets?.get(target);
+      if (to === undefined)
+        throw new HinoteError(
+          `Slide ${index + 1} links to "${target}", but no slide has that id.`,
+          {
+            hint: `Give the slide an id: app.slide({ id: "${target}" }, ...).`,
+          },
+        );
+      return drawing === "static" ? slideHash(to) : slideHref(role, to);
+    });
     const twice = repeatedMorph(html);
     if (twice !== undefined)
       throw new HinoteError(
@@ -684,18 +683,15 @@ export async function slidePage(
 // The one file `hinote build --single` writes: every slide in one page that
 // opens without a server. The first slide is on the stage and the rest wait in
 // a <template> for the page to show; the stylesheet and runtime are inline.
-// `only` draws just those slides, for reading one slide's page by itself.
+// `runtime: false` leaves the runtime out, for a page that is only read, such
+// as one slide drawn by itself for `hinote check`.
 export async function singlePage(
   deck: DrawnDeck,
-  only?: readonly number[],
+  { runtime = true }: { runtime?: boolean } = {},
 ): Promise<string> {
-  const indices = only ?? deck.sections.map((_, index) => index);
-  const [first, ...rest] = indices.map((index) => deck.sections[index] ?? "");
+  const [first, ...rest] = deck.sections;
   // A nested deck's layer is written once, however many of its slides there are.
-  const css = [
-    deck.css,
-    ...new Set(indices.flatMap((index) => deck.slideCss[index] ?? [])),
-  ].join("\n");
+  const css = [deck.css, ...new Set(deck.slideCss.flat())].join("\n");
   const document = jsx(
     "html",
     { lang: deck.lang, "data-page": "static" },
@@ -717,7 +713,9 @@ export async function singlePage(
           })
         : null,
       audienceChrome("static"),
-      jsx("script", { dangerouslySetInnerHTML: { __html: SCRIPT } }),
+      runtime
+        ? jsx("script", { dangerouslySetInnerHTML: { __html: SCRIPT } })
+        : null,
     ),
   );
   return `<!doctype html>${gatherScripts(await elementHtml(document))}`;
