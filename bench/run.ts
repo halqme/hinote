@@ -246,20 +246,24 @@ function readVersion(cwd: string, name: string) {
   }
 }
 
+// The Node deck is the Bun deck with a package.json of its own, so it holds
+// only that file and takes the rest from the Bun deck.
 function copyProject(dir: string, dest: string) {
-  const src = join(benchDir, dir);
-  cpSync(src, dest, {
-    recursive: true,
-    filter: (path) => {
-      const top = path.slice(src.length).split("/").filter(Boolean)[0];
-      return (
-        top !== "node_modules" &&
-        top !== "dist" &&
-        top !== ".hono-decks" &&
-        top !== "bun.lock"
-      );
-    },
-  });
+  for (const name of dir === "hinote-node" ? ["hinote", dir] : [dir]) {
+    const src = join(benchDir, name);
+    cpSync(src, dest, {
+      recursive: true,
+      filter: (path) => {
+        const top = path.slice(src.length).split("/").filter(Boolean)[0];
+        return (
+          top !== "node_modules" &&
+          top !== "dist" &&
+          top !== ".hono-decks" &&
+          top !== "bun.lock"
+        );
+      },
+    });
+  }
 }
 
 function installConsumer(cwd: string, cacheRoot: string) {
