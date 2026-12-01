@@ -35,6 +35,9 @@ test("layout values, step tags, gaps, and slides that would render wrong are typ
           types: ["bun"],
           paths: {
             "@hinote/core": [relative(dir, join(repo, "src/index.ts"))],
+            "@hinote/shared": [
+              relative(dir, join(repo, "../shared/src/index.ts")),
+            ],
             "@hinote/types": [relative(dir, join(repo, "../types/index.d.ts"))],
           },
         },

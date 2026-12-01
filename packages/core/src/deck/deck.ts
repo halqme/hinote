@@ -31,6 +31,7 @@ import {
   type SlideRender,
 } from "./slide.ts";
 import type { StyleLayer } from "./css.ts";
+import { fnv1a } from "@hinote/shared";
 import type { ContentsEntry, Theme } from "@hinote/types";
 import { mergeTheme, parseTheme } from "./theme.ts";
 import { parseTransition, type Transition } from "./transition.ts";
@@ -111,17 +112,7 @@ function isSyncPost(body: unknown): body is SyncPost {
 const STYLESHEET = "_hinote/deck.css";
 const RUNTIME = "_hinote/client.js";
 
-// FNV-1a, enough to tell one version of a file from the next.
-function version(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
-}
-
-const RUNTIME_HREF = `${RUNTIME}?v=${version(CLIENT_SCRIPT)}`;
+const RUNTIME_HREF = `${RUNTIME}?v=${fnv1a(CLIENT_SCRIPT).toString(36)}`;
 
 // Hashed once per drawing, however many pages link it.
 const stylesheets = new WeakMap<DrawnDeck, string>();
@@ -129,7 +120,7 @@ const stylesheets = new WeakMap<DrawnDeck, string>();
 function stylesheetHref(drawn: DrawnDeck): string {
   let href = stylesheets.get(drawn);
   if (href === undefined) {
-    href = `${STYLESHEET}?v=${version(drawn.css)}`;
+    href = `${STYLESHEET}?v=${fnv1a(drawn.css).toString(36)}`;
     stylesheets.set(drawn, href);
   }
   return href;

@@ -16,7 +16,8 @@ const node = Bun.which("node");
 // @hinote/core has to work without a bundler: as a Hono app on Node, Deno,
 // or Workers, and inside an app that bundles it with its own tools. These
 // tests build dist/ as `prepack` does and run it with Node in a project that
-// has only what installing @hinote/core brings: no rolldown, no hinote.
+// has only what installing @hinote/core brings: @hinote/shared, no rolldown,
+// no hinote.
 describe.skipIf(!node)("the built package under Node", () => {
   let dir: string;
   let app: string;
@@ -25,21 +26,29 @@ describe.skipIf(!node)("the built package under Node", () => {
     // Outside the repository, so Node cannot find the repository's own
     // packages by walking up from the project.
     dir = await mkdtemp(join(tmpdir(), "hinote-core-dist-"));
-    // The tarball npm gets: `prepack` builds dist/, and the catalog and
-    // workspace ranges in package.json become plain versions.
-    const tarball = join(dir, "core.tgz");
-    const packed = Bun.spawnSync(
-      ["bun", "pm", "pack", "--filename", tarball, "--quiet"],
-      { cwd: repo, stderr: "pipe" },
-    );
-    if (packed.exitCode !== 0) throw new Error(packed.stderr.toString());
-    const untar = Bun.spawnSync(["tar", "xzf", tarball, "-C", dir], {
-      stderr: "pipe",
-    });
-    if (untar.exitCode !== 0) throw new Error(untar.stderr.toString());
     app = join(dir, "app");
     await mkdir(join(app, "node_modules/@hinote"), { recursive: true });
-    await rename(join(dir, "package"), join(app, "node_modules/@hinote/core"));
+    // The tarballs npm gets: `prepack` builds dist/, and the catalog and
+    // workspace ranges in package.json become plain versions.
+    for (const [name, source] of [
+      ["core", repo],
+      ["shared", resolve(repo, "../shared")],
+    ] as const) {
+      const tarball = join(dir, `${name}.tgz`);
+      const packed = Bun.spawnSync(
+        ["bun", "pm", "pack", "--filename", tarball, "--quiet"],
+        { cwd: source, stderr: "pipe" },
+      );
+      if (packed.exitCode !== 0) throw new Error(packed.stderr.toString());
+      const untar = Bun.spawnSync(["tar", "xzf", tarball, "-C", dir], {
+        stderr: "pipe",
+      });
+      if (untar.exitCode !== 0) throw new Error(untar.stderr.toString());
+      await rename(
+        join(dir, "package"),
+        join(app, `node_modules/@hinote/${name}`),
+      );
+    }
     await symlink(
       join(repo, "node_modules/hono"),
       join(app, "node_modules/hono"),

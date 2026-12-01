@@ -64,6 +64,7 @@
       "name": "@hinote/core",
       "version": "0.5.2",
       "dependencies": {
+        "@hinote/shared": "workspace:^",
         "@hinote/types": "workspace:^",
       },
       "devDependencies": {

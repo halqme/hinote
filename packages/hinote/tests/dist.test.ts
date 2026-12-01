@@ -25,7 +25,7 @@ describe.skipIf(!node)("the built package under Node", () => {
 
   async function project(path: string, packages: string[]) {
     await mkdir(join(path, "node_modules/@hinote"), { recursive: true });
-    for (const name of ["hinote", "@hinote/core"])
+    for (const name of ["hinote", "@hinote/core", "@hinote/shared"])
       await cp(join(dir, name), join(path, "node_modules", name), {
         recursive: true,
       });
@@ -77,6 +77,7 @@ render(<i>{"widget-" + "on-node"}</i>, document.body);`,
     for (const [name, source] of [
       ["hinote", repo],
       ["@hinote/core", resolve(repo, "../core")],
+      ["@hinote/shared", resolve(repo, "../shared")],
     ] as const) {
       const tarball = join(dir, "package.tgz");
       const packed = Bun.spawnSync(

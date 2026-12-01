@@ -42,6 +42,7 @@
     "build": "bun scripts/build.ts"
   },
   "dependencies": {
+    "@hinote/shared": "workspace:^",
     "@hinote/types": "workspace:^"
   },
   "devDependencies": {
