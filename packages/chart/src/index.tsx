@@ -1,4 +1,4 @@
-import { PackageError } from "@hinote/shared";
+import { PackageError, escapeAttribute } from "@hinote/shared";
 import { createChartRuntime, renderChartSvg } from "@tanstack/charts";
 import { raw } from "hono/html";
 import { sceneJson, type Scene } from "./scene.ts";
@@ -148,8 +148,4 @@ export function Chart(props: ChartProps) {
   return raw(
     `<div class="hinote-chart${className}" data-hinote-chart="${id}"${steps} style="width:${width}px;height:${height}px;--ts-chart-1:var(--hinote-color-accent)">${svg}${data}</div>${script}`,
   );
-}
-
-function escapeAttribute(value: string): string {
-  return value.replace(/[&"<>]/g, (char) => `&#${char.charCodeAt(0)};`);
 }

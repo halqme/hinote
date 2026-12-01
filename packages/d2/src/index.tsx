@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { PackageError, dedent } from "@hinote/shared";
+import {
+  PackageError,
+  dedent,
+  escapeAttribute,
+  sourceOf,
+} from "@hinote/shared";
 import type { D2 as D2Compiler } from "@terrastruct/d2";
 import { raw } from "hono/html";
 
@@ -89,9 +94,7 @@ function describe(error: unknown): string {
 // Drawn while the slide renders, so the page gets a finished SVG and loads no
 // script or font for it.
 export async function D2(props: D2Props) {
-  const source =
-    props.code ??
-    (Array.isArray(props.children) ? props.children.join("") : props.children);
+  const source = sourceOf(props);
   if (typeof source !== "string")
     throw new PackageError(
       "<D2> needs its source as `code` or as text children.",
@@ -148,8 +151,4 @@ const BACKGROUND =
 
 function withoutBackground(svg: string): string {
   return svg.replace(BACKGROUND, "$1");
-}
-
-function escapeAttribute(value: string): string {
-  return value.replace(/[&"<>]/g, (char) => `&#${char.charCodeAt(0)};`);
 }

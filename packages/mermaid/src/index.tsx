@@ -1,4 +1,9 @@
-import { PackageError, dedent } from "@hinote/shared";
+import {
+  PackageError,
+  dedent,
+  escapeAttribute,
+  sourceOf,
+} from "@hinote/shared";
 import { raw } from "hono/html";
 
 export { dedent } from "@hinote/shared";
@@ -103,9 +108,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 // Drawn while the slide renders, so the page gets a finished SVG and loads no
 // script for it.
 export async function Mermaid(props: MermaidProps) {
-  const source =
-    props.code ??
-    (Array.isArray(props.children) ? props.children.join("") : props.children);
+  const source = sourceOf(props);
   if (typeof source !== "string" || source.trim() === "")
     throw new PackageError(
       "<Mermaid> needs its source as `code` or as text children.",
@@ -142,8 +145,4 @@ export async function Mermaid(props: MermaidProps) {
   return raw(
     `<div class="hinote-mermaid${className}">${sized(scope(svg, name), name, scale)}</div>`,
   );
-}
-
-function escapeAttribute(value: string): string {
-  return value.replace(/[&"<>]/g, (char) => `&#${char.charCodeAt(0)};`);
 }

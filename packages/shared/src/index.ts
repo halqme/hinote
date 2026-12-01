@@ -28,3 +28,19 @@ export function dedent(source: string): string {
   );
   return lines.map((line) => line.slice(indent)).join("\n");
 }
+
+// The source of a component that takes it as `code` or as text children, or
+// undefined when it has neither.
+export function sourceOf(props: {
+  code?: string;
+  children?: string | string[];
+}): string | undefined {
+  return (
+    props.code ??
+    (Array.isArray(props.children) ? props.children.join("") : props.children)
+  );
+}
+
+export function escapeAttribute(value: string): string {
+  return value.replace(/[&"<>]/g, (char) => `&#${char.charCodeAt(0)};`);
+}
