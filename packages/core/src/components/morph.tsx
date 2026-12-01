@@ -24,7 +24,8 @@ const NAME = /^[\w-]{1,64}$/;
 // The first start tag of rendered HTML, up to the end of its name.
 const FIRST_TAG = /^(\s*<[a-zA-Z][\w-]*)(?=[\s/>])/;
 
-const VOID = new Set([
+// HTML elements with no end tag. The hinote CLI's markup check uses this too.
+export const voidElements = new Set([
   "area",
   "base",
   "br",
@@ -69,7 +70,7 @@ function outerElements(html: string): number {
     }
     if (depth === 0) count++;
     const name = open.toLowerCase();
-    if (VOID.has(name) || attributes.trimEnd().endsWith("/")) continue;
+    if (voidElements.has(name) || attributes.trimEnd().endsWith("/")) continue;
     if (RAW_TEXT.has(name)) rawText = name;
     depth++;
   }
@@ -133,7 +134,7 @@ export function containsProgression(html: string): boolean {
     )
       return true;
     const tag = open.toLowerCase();
-    if (VOID.has(tag) || attributes.trimEnd().endsWith("/")) continue;
+    if (voidElements.has(tag) || attributes.trimEnd().endsWith("/")) continue;
     if (RAW_TEXT.has(tag)) rawText = tag;
   }
   return false;
@@ -169,7 +170,7 @@ export function repeatedMorph(html: string): string | undefined {
       seen.add(morph);
     }
     const tag = open.toLowerCase();
-    if (VOID.has(tag) || attributes.trimEnd().endsWith("/")) continue;
+    if (voidElements.has(tag) || attributes.trimEnd().endsWith("/")) continue;
     if (RAW_TEXT.has(tag)) rawText = tag;
     depth++;
     if (ATTR(attributes, "data-hinote-states") !== undefined)

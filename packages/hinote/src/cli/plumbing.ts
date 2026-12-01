@@ -18,6 +18,7 @@ import {
   mergeTheme,
   stepsIn,
   transitionName,
+  voidElements,
 } from "@hinote/core/internal";
 import { conventionProblems } from "./conventions.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
@@ -138,22 +139,6 @@ export type SlideInfo = {
 
 export type MarkupWarning = { code: string; message: string; hint: string };
 
-const VOID = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "source",
-  "track",
-  "wbr",
-]);
-
 // A <Step> left as a <div> directly inside a list makes the list invalid
 // HTML: a list holds only <li>.
 export function markupWarnings(html: string): MarkupWarning[] {
@@ -174,7 +159,7 @@ export function markupWarnings(html: string): MarkupWarning[] {
       /\sdata-hinote-step=/.test(attributes)
     )
       found = true;
-    if (!self && !VOID.has(name)) stack.push(name);
+    if (!self && !voidElements.has(name)) stack.push(name);
   }
   return found
     ? [
