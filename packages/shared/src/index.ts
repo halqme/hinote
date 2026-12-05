@@ -1,6 +1,6 @@
-import type { HinoteErrorLike } from "@hinote/types";
+import type { HinoteErrorLike } from "@hinotejs/types";
 
-// The error a @hinote/* package throws. hinote reports an error with this
+// The error a @hinotejs/* package throws. hinote reports an error with this
 // name as its own, message and hint included, without the package importing
 // hinote. `code` names the package, such as "d2".
 export class PackageError extends Error implements HinoteErrorLike {

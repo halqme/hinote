@@ -1,4 +1,4 @@
-// Types shared by hinote and the @hinote/* packages. Types only: there is no
+// Types shared by hinote and the @hinotejs/* packages. Types only: there is no
 // JavaScript, so import them with `import type`.
 
 // Each group holds named tokens. The listed names are the ones hinote's own CSS

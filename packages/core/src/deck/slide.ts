@@ -1,6 +1,6 @@
 // A slide and its options. A Hinote registers slides in deck.ts; this module
 // stays free of deck.ts, since a deck renders slides.
-import type { SlideContext, Theme } from "@hinote/types";
+import type { SlideContext, Theme } from "@hinotejs/types";
 import type { Child } from "hono/jsx";
 
 import { SLIDE_ID } from "../components/link.tsx";

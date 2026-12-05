@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { themes } from "@hinote/core";
-import { defaultTheme, mergeTheme } from "@hinote/core/internal";
+import { themes } from "@hinotejs/core";
+import { defaultTheme, mergeTheme } from "@hinotejs/core/internal";
 
 import {
   CONTRAST_MIN,

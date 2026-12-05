@@ -15,7 +15,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { type Canvas, isPlainObject } from "@hinote/core/internal";
+import { type Canvas, isPlainObject } from "@hinotejs/core/internal";
 
 import { HinoteError } from "../errors.ts";
 

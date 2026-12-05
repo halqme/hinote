@@ -40,8 +40,8 @@ test("a slide cannot see hinote, a client module gets it typed, and a client fil
             noEmit: true,
             skipLibCheck: true,
             paths: {
-              "@hinote/core": [index],
-              "@hinote/core/client": [clientTypes],
+              "@hinotejs/core": [index],
+              "@hinotejs/core/client": [clientTypes],
             },
           },
           files: ["slide.tsx", "poll.client.ts"],
@@ -52,7 +52,7 @@ test("a slide cannot see hinote, a client module gets it typed, and a client fil
     );
     await writeFile(
       join(dir, "slide.tsx"),
-      `import { Hinote } from "@hinote/core";
+      `import { Hinote } from "@hinotejs/core";
 export default new Hinote().slide(() => <p>{hinote.role}</p>);
 `,
     );
@@ -60,7 +60,7 @@ export default new Hinote().slide(() => <p>{hinote.role}</p>);
     // global.
     await writeFile(
       join(dir, "poll.client.ts"),
-      `import { clientModule, type Position, type Role } from "@hinote/core";
+      `import { clientModule, type Position, type Role } from "@hinotejs/core";
 export default clientModule(import.meta.url, (hinote) => {
   const role: Role = hinote.role;
   hinote.on("position", (position: Position) => position.slide);
@@ -94,7 +94,7 @@ export default clientModule(import.meta.url, (hinote) => {
               relative(dir, join(repo, "types")),
               relative(dir, join(workspace, "node_modules/@types")),
             ],
-            paths: { "@hinote/core/client": [clientTypes] },
+            paths: { "@hinotejs/core/client": [clientTypes] },
           },
           files: ["widget.client.tsx"],
         },
@@ -104,8 +104,8 @@ export default clientModule(import.meta.url, (hinote) => {
     );
     await writeFile(
       join(dir, "widget.client.tsx"),
-      `/// <reference types="@hinote/core/client" />
-import type { Position, Role } from "@hinote/core/client";
+      `/// <reference types="@hinotejs/core/client" />
+import type { Position, Role } from "@hinotejs/core/client";
 const role: Role = hinote.role;
 hinote.on("position", (position: Position) => position.slide);
 export { role };

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-import type { DocumentOptions, Hinote } from "@hinote/core/internal";
+import type { DocumentOptions, Hinote } from "@hinotejs/core/internal";
 import { toSSG } from "hono/ssg";
 
 import { HinoteError } from "../errors.ts";

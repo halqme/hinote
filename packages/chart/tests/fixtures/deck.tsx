@@ -1,4 +1,4 @@
-import { Hinote, Step } from "@hinote/core";
+import { Hinote, Step } from "@hinotejs/core";
 
 import { bars, Chart, lines } from "../../src/index.tsx";
 import monthly from "./monthly.chart.ts";

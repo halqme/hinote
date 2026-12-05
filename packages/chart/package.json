@@ -1,5 +1,5 @@
 {
-  "name": "@hinote/chart",
+  "name": "@hinotejs/chart",
   "version": "0.5.2",
   "description": "<Chart> for hinote: TanStack Charts drawn while the slide renders, and again in the page to animate step by step",
   "keywords": [
@@ -41,7 +41,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/shared": "workspace:^",
+    "@hinotejs/shared": "workspace:^",
     "@tanstack/charts": "^1.5.0",
     "hono": "catalog:"
   }

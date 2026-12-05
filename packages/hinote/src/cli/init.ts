@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
-import { isPlainObject } from "@hinote/core/internal";
+import { isPlainObject } from "@hinotejs/core/internal";
 
 import { isBun } from "../build/runtime.ts";
 import { HinoteError } from "../errors.ts";

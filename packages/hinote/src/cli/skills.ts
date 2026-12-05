@@ -93,7 +93,7 @@ function findSkill(name: string | undefined): Skill {
 async function versionNotice(skill: string): Promise<string | undefined> {
   if (skill === "core") return undefined;
   for (let dir = process.cwd(); ; dir = dirname(dir)) {
-    const file = join(dir, "node_modules", "@hinote", skill, "package.json");
+    const file = join(dir, "node_modules", "@hinotejs", skill, "package.json");
     if (existsSync(file)) {
       const json: unknown = JSON.parse(await readFile(file, "utf8"));
       const version =
@@ -103,7 +103,7 @@ async function versionNotice(skill: string): Promise<string | undefined> {
       const own = ownPackage().version;
       return version === undefined || version === own
         ? undefined
-        : `This guide is for @hinote/${skill} ${own}, with hinote ${own}; the deck has ${version}. Install the same version as hinote.`;
+        : `This guide is for @hinotejs/${skill} ${own}, with hinote ${own}; the deck has ${version}. Install the same version as hinote.`;
     }
     if (dirname(dir) === dir) return undefined;
   }

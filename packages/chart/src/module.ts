@@ -2,7 +2,7 @@
 // defines a chart from its data. The server draws it as SVG; in the page,
 // where <Chart> has the same file bundled as a <Script>, TanStack's host
 // draws it again from the same data, grows it in, and moves it at each step.
-import type { HinoteClient } from "@hinote/types";
+import type { HinoteClient } from "@hinotejs/types";
 import type { DomChartDefinition } from "@tanstack/charts";
 import { motion } from "@tanstack/charts/motion";
 import { mountChartRenderer } from "@tanstack/charts/renderer";

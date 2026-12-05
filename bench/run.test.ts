@@ -16,18 +16,18 @@ const deck = {
   devDependencies: { esbuild: "^0.28.2" },
 };
 
-test("main installs the checkout tarballs, including @hinote/shared", () => {
+test("main installs the checkout tarballs, including @hinotejs/shared", () => {
   const pkg = hinoteConsumer(deck, "main", packs);
   expect(pkg.overrides).toEqual({
-    "@hinote/core": "file:/packs/core.tgz",
-    "@hinote/types": "file:/packs/types.tgz",
-    "@hinote/shared": "file:/packs/shared.tgz",
+    "@hinotejs/core": "file:/packs/core.tgz",
+    "@hinotejs/types": "file:/packs/types.tgz",
+    "@hinotejs/shared": "file:/packs/shared.tgz",
   });
   expect(pkg.dependencies).toEqual({
     hono: "^4.13.19",
     katex: "^0.19.1",
     hinote: "file:/packs/hinote.tgz",
-    "@hinote/code": "file:/packs/code.tgz",
+    "@hinotejs/code": "file:/packs/code.tgz",
   });
   expect(pkg.devDependencies).toEqual({ esbuild: "^0.28.2" });
 });
@@ -39,6 +39,6 @@ test("release installs latest from npm and does not override with this checkout"
     hono: "^4.13.19",
     katex: "^0.19.1",
     hinote: "latest",
-    "@hinote/code": "latest",
+    "@hinotejs/code": "latest",
   });
 });

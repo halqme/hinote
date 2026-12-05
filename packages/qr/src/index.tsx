@@ -1,5 +1,5 @@
-import { fnv1a, PackageError } from "@hinote/shared";
-import type { ContrastCheck } from "@hinote/types";
+import { fnv1a, PackageError } from "@hinotejs/shared";
+import type { ContrastCheck } from "@hinotejs/types";
 import { raw } from "hono/html";
 import { encode, QrCodeDataType } from "uqr";
 

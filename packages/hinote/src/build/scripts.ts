@@ -6,7 +6,7 @@ import {
   type DocumentOptions,
   fileImports,
   type Hinote,
-} from "@hinote/core/internal";
+} from "@hinotejs/core/internal";
 
 import { HinoteError } from "../errors.ts";
 import { type BrowserChunk, bundleBrowser } from "./runtime.ts";

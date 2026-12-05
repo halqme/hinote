@@ -1,5 +1,5 @@
 {
-  "name": "@hinote/core",
+  "name": "@hinotejs/core",
   "version": "0.5.2",
   "description": "Slides as a Hono app, written in Hono/JSX",
   "keywords": [
@@ -46,8 +46,8 @@
     "build": "bun scripts/build.ts"
   },
   "dependencies": {
-    "@hinote/shared": "workspace:^",
-    "@hinote/types": "workspace:^"
+    "@hinotejs/shared": "workspace:^",
+    "@hinotejs/types": "workspace:^"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

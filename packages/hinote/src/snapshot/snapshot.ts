@@ -4,7 +4,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 
-import type { Canvas } from "@hinote/core/internal";
+import type { Canvas } from "@hinotejs/core/internal";
 
 import { loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";

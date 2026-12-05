@@ -4,10 +4,10 @@ import {
   fnv1a,
   PackageError,
   sourceOf,
-} from "@hinote/shared";
+} from "@hinotejs/shared";
 import { raw } from "hono/html";
 
-export { dedent } from "@hinote/shared";
+export { dedent } from "@hinotejs/shared";
 
 export type MermaidProps = {
   // Mermaid source. Children work too: <Mermaid>{`graph LR; a --> b`}</Mermaid>.

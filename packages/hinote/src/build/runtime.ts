@@ -9,7 +9,7 @@ import {
   type ServerResponse,
 } from "node:http";
 
-import { isPlainObject } from "@hinote/core/internal";
+import { isPlainObject } from "@hinotejs/core/internal";
 import type { Plugin } from "rolldown";
 
 import { HinoteError } from "../errors.ts";

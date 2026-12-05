@@ -1,5 +1,5 @@
-import { fnv1a } from "@hinote/shared";
-import type { ContentsEntry, Theme } from "@hinote/types";
+import { fnv1a } from "@hinotejs/shared";
+import type { ContentsEntry, Theme } from "@hinotejs/types";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";

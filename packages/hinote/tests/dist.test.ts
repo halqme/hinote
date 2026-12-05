@@ -17,15 +17,15 @@ const workspace = resolve(repo, "../..");
 const node = Bun.which("node");
 
 // The CLI has to work without Bun. These tests build hinote and the
-// @hinote/core it depends on as `prepack` does, and run the CLI with Node in
+// @hinotejs/core it depends on as `prepack` does, and run the CLI with Node in
 // a project that has what installing hinote brings.
 describe.skipIf(!node)("the built package under Node", () => {
   let dir: string;
   let app: string;
 
   async function project(path: string, packages: string[]) {
-    await mkdir(join(path, "node_modules/@hinote"), { recursive: true });
-    for (const name of ["hinote", "@hinote/core", "@hinote/shared"])
+    await mkdir(join(path, "node_modules/@hinotejs"), { recursive: true });
+    for (const name of ["hinote", "@hinotejs/core", "@hinotejs/shared"])
       await cp(join(dir, name), join(path, "node_modules", name), {
         recursive: true,
       });
@@ -34,10 +34,10 @@ describe.skipIf(!node)("the built package under Node", () => {
         join(repo, "node_modules", name),
         join(path, "node_modules", name),
       );
-    // @hinote/core's declarations import it.
+    // @hinotejs/core's declarations import it.
     await symlink(
       resolve(repo, "../types"),
-      join(path, "node_modules/@hinote/types"),
+      join(path, "node_modules/@hinotejs/types"),
     );
     await writeFile(
       join(path, "deck.tsx"),
@@ -80,8 +80,8 @@ export default clientModule(import.meta.url, () => {
     // workspace ranges in package.json become plain versions.
     for (const [name, source] of [
       ["hinote", repo],
-      ["@hinote/core", resolve(repo, "../core")],
-      ["@hinote/shared", resolve(repo, "../shared")],
+      ["@hinotejs/core", resolve(repo, "../core")],
+      ["@hinotejs/shared", resolve(repo, "../shared")],
     ] as const) {
       const tarball = join(dir, "package.tgz");
       const packed = Bun.spawnSync(

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { Hinote } from "@hinote/core";
+import { Hinote } from "@hinotejs/core";
 
 import { Math } from "../src/index.tsx";
 

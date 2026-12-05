@@ -3,10 +3,10 @@
 Write slides with Hono and Hono/JSX.
 
 - **Slides are code.** Each slide is a component, so it can read a file or fetch data while it renders. Lay it out with `Row`, `Column`, `Grid`, and `Card`, and start from `themes.ink`, `themes.paper`, or `themes.slate`.
-- **A deck is a Hono app, with a route for each slide.** `hinote dev` presents it, `build` writes every route out as a static site (or, with `--single`, one HTML file), and `app.route()` mounts the same deck in a server of your own, where middleware runs for each slide that is opened. Such a server can depend on [`@hinote/core`](https://github.com/halqme/hinote/tree/main/packages/core), the library `hinote` re-exports, without the CLI and its bundler.
+- **A deck is a Hono app, with a route for each slide.** `hinote dev` presents it, `build` writes every route out as a static site (or, with `--single`, one HTML file), and `app.route()` mounts the same deck in a server of your own, where middleware runs for each slide that is opened. Such a server can depend on [`@hinotejs/core`](https://github.com/halqme/hinote/tree/main/packages/core), the library `hinote` re-exports, without the CLI and its bundler.
 - **The install stays small.** The [comparison](https://github.com/halqme/hinote/blob/main/bench/README.md) with Slidev, Marp, and hono-decks measures the install, the dev server, and the build. Those numbers are the latest benchmark run, not this file.
 
-Code, formulas, diagrams, charts, icons, and QR codes are separate packages, so a deck installs only what it shows: `@hinote/code`, `@hinote/katex`, `@hinote/d2`, `@hinote/mermaid`, `@hinote/chart`, `@hinote/icon`, and `@hinote/qr`. Their guides ship with hinote (`hinote skills`).
+Code, formulas, diagrams, charts, icons, and QR codes are separate packages, so a deck installs only what it shows: `@hinotejs/code`, `@hinotejs/katex`, `@hinotejs/d2`, `@hinotejs/mermaid`, `@hinotejs/chart`, `@hinotejs/icon`, and `@hinotejs/qr`. Their guides ship with hinote (`hinote skills`).
 
 New to hinote? Run `hinote init`, then `hinote skills get core` for the loop and references.
 

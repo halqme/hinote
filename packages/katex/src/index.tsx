@@ -1,4 +1,4 @@
-import { PackageError } from "@hinote/shared";
+import { PackageError } from "@hinotejs/shared";
 import { raw } from "hono/html";
 import katex from "katex";
 

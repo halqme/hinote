@@ -1,5 +1,5 @@
 {
-  "name": "@hinote/code",
+  "name": "@hinotejs/code",
   "version": "0.5.2",
   "description": "<Code> for hinote: syntax highlighting with @pierre/highlights",
   "keywords": [
@@ -40,7 +40,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/shared": "workspace:^",
+    "@hinotejs/shared": "workspace:^",
     "@pierre/highlights": "^0.6.0",
     "hono": "catalog:"
   }

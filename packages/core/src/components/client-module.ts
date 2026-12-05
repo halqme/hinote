@@ -3,7 +3,7 @@
 // <Script module={…} />. The server only reads its URL; the page imports
 // the file through the deck's import map and runs `setup` once, with the
 // page's hinote.
-import type { HinoteClient } from "@hinote/types";
+import type { HinoteClient } from "@hinotejs/types";
 
 const CLIENT = Symbol.for("hinote-client-module");
 

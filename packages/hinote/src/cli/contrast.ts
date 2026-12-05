@@ -1,4 +1,4 @@
-import type { Theme } from "@hinote/core";
+import type { Theme } from "@hinotejs/core";
 
 // Theme tokens hinote's own CSS uses for text and the surfaces they sit on.
 const TEXT_TOKENS = ["fg", "muted", "accent"] as const;
@@ -121,7 +121,7 @@ export function contrastWarningsForTheme(
 }
 
 // The contrast a drawing on the slide asks for, written by a component as
-// `data-hinote-contrast` (ContrastCheck in @hinote/types), such as the colors
+// `data-hinote-contrast` (ContrastCheck in @hinotejs/types), such as the colors
 // a deck passes to <Qr>.
 export type MarkupContrast = {
   name: string;

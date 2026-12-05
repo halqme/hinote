@@ -13,7 +13,7 @@ function reported(error: unknown) {
   }
 }
 
-// A @hinote/* package cannot import hinote's HinoteError, so it throws a plain
+// A @hinotejs/* package cannot import hinote's HinoteError, so it throws a plain
 // Error with the same name and fields.
 test("an error named HinoteError from another package is reported with its code and hint", () => {
   const error = Object.assign(new Error("<Math> could not parse \\frac{"), {

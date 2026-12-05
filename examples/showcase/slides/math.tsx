@@ -1,4 +1,4 @@
-import { Math } from "@hinote/katex";
+import { Math } from "@hinotejs/katex";
 import { Hinote } from "hinote";
 
 import { door, Page, type Section } from "../parts.tsx";

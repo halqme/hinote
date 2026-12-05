@@ -2,7 +2,7 @@
   "name": "hinote",
   "version": "0.5.2",
   "private": false,
-  "description": "Write slides with Hono and Hono/JSX: the CLI, with @hinote/core",
+  "description": "Write slides with Hono and Hono/JSX: the CLI, with @hinotejs/core",
   "keywords": [
     "bun",
     "hono",
@@ -46,7 +46,7 @@
     "build": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/core": "workspace:*",
+    "@hinotejs/core": "workspace:*",
     "rolldown": "catalog:"
   },
   "peerDependencies": {

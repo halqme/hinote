@@ -86,8 +86,8 @@ export default new Hinote().slide(() => <p>hinote.send</p>);`),
   );
   expect(mentioned).toEqual([]);
 
-  // hinote/client and the @hinote/core/client it re-exports.
-  for (const types of ["hinote/client", "@hinote/core/client"]) {
+  // hinote/client and the @hinotejs/core/client it re-exports.
+  for (const types of ["hinote/client", "@hinotejs/core/client"]) {
     const referenced = problemsInSource(
       `/// <reference types="${types}" />\n${deckSource(`export default new Hinote().slide(<p>ok</p>);`)}`,
       "deck.tsx",

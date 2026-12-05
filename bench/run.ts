@@ -3,7 +3,7 @@
 //   bun bench/run.ts --browser  also time the first render with agent-browser
 // Every CLI runs as published, on Node. Hinote main is this checkout, packed and installed
 // from tarballs, and is built both as a site and as one file (--single).
-// Hinote release is hinote@latest and @hinote/code@latest from npm, fetched by
+// Hinote release is hinote@latest and @hinotejs/code@latest from npm, fetched by
 // the timed install, and is built as a site only. The other decks stay at the
 // versions pinned in their package.json. A run writes bench/report/. Installs
 // use an empty Bun cache, so they include downloads.
@@ -89,9 +89,9 @@ function fileDep(path: string) {
   return `file:${path}`;
 }
 
-// Adds hinote and @hinote/code to the deck's other dependencies. packs sets
-// overrides for the checkout tarballs: a packed @hinote/code would otherwise
-// ask npm for @hinote/shared.
+// Adds hinote and @hinotejs/code to the deck's other dependencies. packs sets
+// overrides for the checkout tarballs: a packed @hinotejs/code would otherwise
+// ask npm for @hinotejs/shared.
 function consumerPackage(options: {
   name: string;
   dependencies: Record<string, string>;
@@ -103,7 +103,7 @@ function consumerPackage(options: {
   const dependencies = {
     ...options.dependencies,
     hinote: options.hinote,
-    "@hinote/code": options.code,
+    "@hinotejs/code": options.code,
   };
   const pkg: ConsumerPackage = {
     name: options.name,
@@ -119,9 +119,9 @@ function consumerPackage(options: {
   }
   if (options.packs) {
     pkg.overrides = {
-      "@hinote/core": fileDep(options.packs.core),
-      "@hinote/types": fileDep(options.packs.types),
-      "@hinote/shared": fileDep(options.packs.shared),
+      "@hinotejs/core": fileDep(options.packs.core),
+      "@hinotejs/types": fileDep(options.packs.types),
+      "@hinotejs/shared": fileDep(options.packs.shared),
     };
   }
   return pkg;
@@ -332,35 +332,35 @@ function packCheckout(dest: string): PackPaths {
 }
 
 const releaseSkipped =
-  "The release deck was not measured: hinote@latest does not depend on @hinote/core, or @hinote/code is not on npm.";
+  "The release deck was not measured: hinote@latest does not depend on @hinotejs/core, or @hinotejs/code is not on npm.";
 
-// The deck imports hinote and @hinote/code. Published hinote has to be the
-// split that depends on @hinote/core, and @hinote/code has to be on npm.
+// The deck imports hinote and @hinotejs/code. Published hinote has to be the
+// split that depends on @hinotejs/core, and @hinotejs/code has to be on npm.
 // A network or registry error is thrown; it is not treated as "not published".
 async function releaseReady() {
   const [hinote, code] = await Promise.all([
     fetch("https://registry.npmjs.org/hinote/latest"),
-    fetch("https://registry.npmjs.org/@hinote%2fcode"),
+    fetch("https://registry.npmjs.org/@hinotejs%2fcode"),
   ]);
   if (code.status === 404) return false;
   if (!hinote.ok || !code.ok) {
     throw new Error(
-      `registry lookup failed: hinote ${hinote.status}, @hinote/code ${code.status}`,
+      `registry lookup failed: hinote ${hinote.status}, @hinotejs/code ${code.status}`,
     );
   }
   const body = (await hinote.json()) as {
     dependencies?: Record<string, string>;
   };
-  return Boolean(body.dependencies?.["@hinote/core"]);
+  return Boolean(body.dependencies?.["@hinotejs/core"]);
 }
 
 function hinoteVersions(cwd: string) {
   return {
     hinote: readVersion(cwd, "hinote"),
-    "@hinote/code": readVersion(cwd, "@hinote/code"),
-    "@hinote/core": readVersion(cwd, "@hinote/core"),
-    "@hinote/types": readVersion(cwd, "@hinote/types"),
-    "@hinote/shared": readVersion(cwd, "@hinote/shared"),
+    "@hinotejs/code": readVersion(cwd, "@hinotejs/code"),
+    "@hinotejs/core": readVersion(cwd, "@hinotejs/core"),
+    "@hinotejs/types": readVersion(cwd, "@hinotejs/types"),
+    "@hinotejs/shared": readVersion(cwd, "@hinotejs/shared"),
   };
 }
 
@@ -509,7 +509,7 @@ th:first-child,td:first-child{text-align:left}
 <body>
 <h1>hinote benchmark</h1>
 <p>Measured ${escapeHtml(report.measuredAt)}${report.gitCommit ? ` at <code>${escapeHtml(report.gitCommit)}</code>` : ""}. Bun ${escapeHtml(report.bun ?? "unknown")}, Node ${escapeHtml(report.node ?? "unknown")}. ${escapeHtml(report.cpu)}.</p>
-<p>Every CLI runs as published, on Node. Hinote main is this checkout, installed from packed tarballs; its version is the commit. Hinote main is built twice: as a site, one page per slide, and with <code>--single --embed</code> as one HTML file. Hinote release is <code>hinote@latest</code> and <code>@hinote/code@latest</code>, downloaded by the timed install, built as a site. Slidev, Marp, and hono-decks stay at the versions pinned in <code>bench/</code>. The dev server column is the warm median until the server responds.</p>
+<p>Every CLI runs as published, on Node. Hinote main is this checkout, installed from packed tarballs; its version is the commit. Hinote main is built twice: as a site, one page per slide, and with <code>--single --embed</code> as one HTML file. Hinote release is <code>hinote@latest</code> and <code>@hinotejs/code@latest</code>, downloaded by the timed install, built as a site. Slidev, Marp, and hono-decks stay at the versions pinned in <code>bench/</code>. The dev server column is the warm median until the server responds.</p>
 ${report.releaseSkipped ? `<p>${escapeHtml(report.releaseSkipped)}</p>` : ""}
 <table>
 <thead><tr><th>Tool</th><th>Version</th><th>Packages</th><th>node_modules</th><th>Install</th><th>Build</th><th>Dev server</th><th>Output</th></tr></thead>
