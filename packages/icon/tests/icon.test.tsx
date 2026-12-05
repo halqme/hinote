@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 
-import { Hinote } from "@hinote/core";
+import { Hinote } from "@hinotejs/core";
 
 import { addCollection, Icon } from "../src/index.tsx";
 

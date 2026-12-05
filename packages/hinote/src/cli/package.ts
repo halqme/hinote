@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isPlainObject } from "@hinote/core/internal";
+import { isPlainObject } from "@hinotejs/core/internal";
 
 // The peers `hinote init` writes into a new deck's package.json.
 const PEERS = ["hono"] as const;

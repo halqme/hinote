@@ -1,20 +1,20 @@
 ---
 name: hinote-d2
-description: Draw D2 diagrams on hinote slides with <D2> from @hinote/d2. Use when a slide shows boxes and arrows: architecture, flows, sequences.
+description: Draw D2 diagrams on hinote slides with <D2> from @hinotejs/d2. Use when a slide shows boxes and arrows: architecture, flows, sequences.
 ---
 
-# @hinote/d2
+# @hinotejs/d2
 
 `<D2>` for [hinote](https://github.com/halqme/hinote/tree/main/packages/hinote): a [D2](https://d2lang.com) diagram drawn as SVG while the slide renders, so the page gets a finished picture and loads no script for it.
 
 This guide ships with hinote and matches its version; the package is released with the same version.
 
 ```sh
-bun add @hinote/d2
+bun add @hinotejs/d2
 ```
 
 ```tsx
-import { D2 } from "@hinote/d2";
+import { D2 } from "@hinotejs/d2";
 import { Hinote } from "hinote";
 
 export default new Hinote()

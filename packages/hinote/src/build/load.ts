@@ -9,7 +9,7 @@ import {
   type Hinote,
   isDeck,
   isPlainObject,
-} from "@hinote/core/internal";
+} from "@hinotejs/core/internal";
 import type { Plugin } from "rolldown";
 
 import { HinoteError, isHinoteError } from "../errors.ts";

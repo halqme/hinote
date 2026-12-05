@@ -1,7 +1,7 @@
 {
-  "name": "@hinote/types",
-  "version": "0.5.2",
-  "description": "Types shared by hinote and the @hinote/* packages",
+  "name": "@hinotejs/types",
+  "version": "0.6.0",
+  "description": "Types shared by hinote and the @hinotejs/* packages",
   "license": "MIT",
   "author": "HALQME",
   "repository": {

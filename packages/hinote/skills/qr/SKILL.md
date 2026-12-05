@@ -1,20 +1,20 @@
 ---
 name: hinote-qr
-description: Put a QR code on hinote slides with <Qr> from @hinote/qr, such as the link to the slides at the end of a talk, in the theme's colors or your own, with dots, rounded corners, a gradient, or a logo. Use when a slide shows a QR code.
+description: Put a QR code on hinote slides with <Qr> from @hinotejs/qr, such as the link to the slides at the end of a talk, in the theme's colors or your own, with dots, rounded corners, a gradient, or a logo. Use when a slide shows a QR code.
 ---
 
-# @hinote/qr
+# @hinotejs/qr
 
 `<Qr>` for [hinote](https://github.com/halqme/hinote/tree/main/packages/hinote): a QR code, such as the link to the slides at the end of a talk, drawn as inline SVG in the color of the text around it while the slide renders, so the page loads no script or image for it.
 
 This guide ships with hinote and matches its version; the package is released with the same version.
 
 ```sh
-bun add @hinote/qr
+bun add @hinotejs/qr
 ```
 
 ```tsx
-import { Qr } from "@hinote/qr";
+import { Qr } from "@hinotejs/qr";
 import { Hinote } from "hinote";
 
 export default new Hinote().slide(

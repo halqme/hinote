@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { Card, Flow, Grid, Hinote, Row, Table } from "@hinote/core";
+import { Card, Flow, Grid, Hinote, Row, Table } from "@hinotejs/core";
 
 import { findBrowser, withBrowser } from "../src/snapshot/browser.ts";
 import { inTempDir } from "./support.ts";

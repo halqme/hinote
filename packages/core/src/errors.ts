@@ -1,4 +1,4 @@
-import type { HinoteErrorLike } from "@hinote/types";
+import type { HinoteErrorLike } from "@hinotejs/types";
 
 // An error hinote explains to whoever ran it, person or agent: what went
 // wrong, a stable `code` to match on, and a `hint` about what to do next.
@@ -20,7 +20,7 @@ export class HinoteError extends Error implements HinoteErrorLike {
   }
 }
 
-// HinoteError, or one a @hinote/* package threw without importing hinote.
+// HinoteError, or one a @hinotejs/* package threw without importing hinote.
 export function isHinoteError(error: unknown): error is HinoteErrorLike {
   return (
     error instanceof Error &&

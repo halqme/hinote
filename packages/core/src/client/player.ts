@@ -2,7 +2,7 @@
 // shows all. A page knows the steps of a slide once it has fetched it, so
 // a slide not fetched yet has none in `steps`, and a move back onto it asks
 // for END, every step it turns out to have.
-import type { Position, Role } from "@hinote/types";
+import type { Position, Role } from "@hinotejs/types";
 
 export type { Position, Role };
 

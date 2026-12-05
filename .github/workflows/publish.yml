@@ -40,8 +40,8 @@ jobs:
       # bun pm pack builds each package and turns its catalog: and workspace:
       # ranges into plain versions, which npm publish would leave as they are.
       # npm publishes the tarball, so trusted publishing still applies.
-      # A package goes after the ones it depends on: @hinote/types, then
-      # @hinote/shared and @hinote/core, and hinote last. One npm already has
+      # A package goes after the ones it depends on: @hinotejs/types, then
+      # @hinotejs/shared and @hinotejs/core, and hinote last. One npm already has
       # at this version is skipped, so a rerun can finish.
       - name: Publish every package
         run: |

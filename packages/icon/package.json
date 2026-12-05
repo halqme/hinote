@@ -1,6 +1,6 @@
 {
-  "name": "@hinote/icon",
-  "version": "0.5.2",
+  "name": "@hinotejs/icon",
+  "version": "0.6.0",
   "description": "<Icon> for hinote: any Iconify icon, named as icones.js.org shows it, drawn as inline SVG",
   "keywords": [
     "hinote",
@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/shared": "workspace:^",
+    "@hinotejs/shared": "workspace:^",
     "@iconify/types": "^2.0.0",
     "@iconify/utils": "^3.1.7",
     "hono": "catalog:"

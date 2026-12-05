@@ -1,4 +1,4 @@
-import { D2 } from "@hinote/d2";
+import { D2 } from "@hinotejs/d2";
 import { Hinote } from "hinote";
 
 import { door, Page, type Section } from "../parts.tsx";

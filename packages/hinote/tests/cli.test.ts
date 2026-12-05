@@ -370,7 +370,10 @@ test("a deck that does not bundle is reported with the bundler's reason", () =>
   inTempDir(async (dir) => {
     for (const [source, reason] of [
       [`import { Nope } from ${JSON.stringify(api)}`, "Nope"],
-      [`import { Nope } from "@hinote/not-installed"`, "@hinote/not-installed"],
+      [
+        `import { Nope } from "@hinotejs/not-installed"`,
+        "@hinotejs/not-installed",
+      ],
     ] as const) {
       await writeFile(
         join(dir, "deck.tsx"),
@@ -605,10 +608,10 @@ test("init writes a deck that renders, and never overwrites", () =>
     const project = join(dir, "talk");
     const created = await run(["init", "talk", "--no-install"], dir);
     expect(created.code).toBe(0);
-    // Stand in for `bun install`: hinote and its @hinote/core as `prepack`
+    // Stand in for `bun install`: hinote and its @hinotejs/core as `prepack`
     // builds them, and hono, linked into the project.
     const built = join(dir, "hinote");
-    const core = join(built, "node_modules/@hinote/core");
+    const core = join(built, "node_modules/@hinotejs/core");
     for (const [source, out, script] of [
       [repo, built, "../../scripts/build-package.ts"],
       [resolve(repo, "../core"), core, "scripts/build.ts"],
@@ -1151,7 +1154,7 @@ test("skills has a guide for each package, and says when the deck has another ve
   inTempDir(async (dir) => {
     const list = JSON.parse((await run(["skills", "--json"], dir)).stdout);
     const names = list.data.map((s: { name: string }) => s.name);
-    // Every @hinote/* component package has its guide here; @hinote/shared is
+    // Every @hinotejs/* component package has its guide here; @hinotejs/shared is
     // for the packages, not decks.
     const packages = (await readdir(resolve(repo, ".."))).filter(
       (name) => !["hinote", "shared", "types"].includes(name),
@@ -1170,7 +1173,7 @@ test("skills has a guide for each package, and says when the deck has another ve
     expect(absent.stdout).toStartWith("---\nname: hinote-chart\n");
     expect(absent.stderr).toBe("");
 
-    const installed = join(dir, "node_modules", "@hinote", "chart");
+    const installed = join(dir, "node_modules", "@hinotejs", "chart");
     await mkdir(installed, { recursive: true });
     const own = JSON.parse(
       await readFile(join(repo, "package.json"), "utf8"),

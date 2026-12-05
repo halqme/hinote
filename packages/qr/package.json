@@ -1,6 +1,6 @@
 {
-  "name": "@hinote/qr",
-  "version": "0.5.2",
+  "name": "@hinotejs/qr",
+  "version": "0.6.0",
   "description": "<Qr> for hinote: a QR code drawn as inline SVG, in the theme's colors or your own",
   "keywords": [
     "hinote",
@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/shared": "workspace:^",
+    "@hinotejs/shared": "workspace:^",
     "hono": "catalog:",
     "uqr": "^0.1.3"
   },

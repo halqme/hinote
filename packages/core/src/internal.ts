@@ -1,6 +1,6 @@
 // What the hinote CLI reads from a deck beyond the public API: recognizing a
 // loaded deck, the theme a slide ends up with, and what its HTML holds. It is
-// for hinote, which requires this exact version of @hinote/core; nothing here
+// for hinote, which requires this exact version of @hinotejs/core; nothing here
 // is promised to stay between versions.
 export { isDeck } from "./deck/deck.ts";
 export type { Canvas, DocumentOptions, Hinote } from "./deck/deck.ts";

@@ -17,8 +17,8 @@
     "e2e/bundlers": {
       "name": "hinote-e2e-bundlers",
       "dependencies": {
-        "@hinote/chart": "workspace:*",
-        "@hinote/core": "workspace:*",
+        "@hinotejs/chart": "workspace:*",
+        "@hinotejs/core": "workspace:*",
         "hinote": "workspace:*",
         "hono": "catalog:",
       },
@@ -41,42 +41,42 @@
         "@fontsource-variable/geist": "^5.3.0",
         "@fontsource-variable/geist-mono": "^5.3.0",
         "@fontsource/instrument-serif": "^5.3.0",
-        "@hinote/chart": "workspace:*",
-        "@hinote/code": "workspace:*",
-        "@hinote/d2": "workspace:*",
-        "@hinote/icon": "workspace:*",
-        "@hinote/katex": "workspace:*",
-        "@hinote/mermaid": "workspace:*",
-        "@hinote/qr": "workspace:*",
+        "@hinotejs/chart": "workspace:*",
+        "@hinotejs/code": "workspace:*",
+        "@hinotejs/d2": "workspace:*",
+        "@hinotejs/icon": "workspace:*",
+        "@hinotejs/katex": "workspace:*",
+        "@hinotejs/mermaid": "workspace:*",
+        "@hinotejs/qr": "workspace:*",
         "@iconify-json/lucide": "^1.2.162",
         "hinote": "workspace:*",
         "hono": "catalog:",
       },
     },
     "packages/chart": {
-      "name": "@hinote/chart",
-      "version": "0.5.2",
+      "name": "@hinotejs/chart",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "@tanstack/charts": "^1.5.0",
         "hono": "catalog:",
       },
     },
     "packages/code": {
-      "name": "@hinote/code",
-      "version": "0.5.2",
+      "name": "@hinotejs/code",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "@pierre/highlights": "^0.6.0",
         "hono": "catalog:",
       },
     },
     "packages/core": {
-      "name": "@hinote/core",
-      "version": "0.5.2",
+      "name": "@hinotejs/core",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
-        "@hinote/types": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/types": "workspace:^",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
@@ -87,22 +87,22 @@
       },
     },
     "packages/d2": {
-      "name": "@hinote/d2",
-      "version": "0.5.2",
+      "name": "@hinotejs/d2",
+      "version": "0.6.0",
       "dependencies": {
         "@d2lang/d2": "^0.3.0",
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "hono": "catalog:",
       },
     },
     "packages/hinote": {
       "name": "hinote",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "bin": {
         "hinote": "dist/cli.js",
       },
       "dependencies": {
-        "@hinote/core": "workspace:*",
+        "@hinotejs/core": "workspace:*",
         "rolldown": "catalog:",
       },
       "peerDependencies": {
@@ -110,10 +110,10 @@
       },
     },
     "packages/icon": {
-      "name": "@hinote/icon",
-      "version": "0.5.2",
+      "name": "@hinotejs/icon",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "@iconify/types": "^2.0.0",
         "@iconify/utils": "^3.1.7",
         "hono": "catalog:",
@@ -124,28 +124,28 @@
       },
     },
     "packages/katex": {
-      "name": "@hinote/katex",
-      "version": "0.5.2",
+      "name": "@hinotejs/katex",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "hono": "catalog:",
         "katex": "^0.19.1",
       },
     },
     "packages/mermaid": {
-      "name": "@hinote/mermaid",
-      "version": "0.5.2",
+      "name": "@hinotejs/mermaid",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "beautiful-mermaid": "^1.1.3",
         "hono": "catalog:",
       },
     },
     "packages/qr": {
-      "name": "@hinote/qr",
-      "version": "0.5.2",
+      "name": "@hinotejs/qr",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/shared": "workspace:^",
+        "@hinotejs/shared": "workspace:^",
         "hono": "catalog:",
         "uqr": "^0.1.3",
       },
@@ -155,15 +155,15 @@
       },
     },
     "packages/shared": {
-      "name": "@hinote/shared",
-      "version": "0.5.2",
+      "name": "@hinotejs/shared",
+      "version": "0.6.0",
       "dependencies": {
-        "@hinote/types": "workspace:^",
+        "@hinotejs/types": "workspace:^",
       },
     },
     "packages/types": {
-      "name": "@hinote/types",
-      "version": "0.5.2",
+      "name": "@hinotejs/types",
+      "version": "0.6.0",
     },
   },
   "catalog": {
@@ -255,25 +255,25 @@
 
     "@happy-dom/global-registrator": ["@happy-dom/global-registrator@21.0.4", "", { "dependencies": { "@types/node": ">=20.0.0", "happy-dom": "^21.0.4" } }, "sha512-Bbr0hW9hhDhBf3Jp0EyDlkCbFgbr0z2jd3BMKYOYW+fOkPM4Nx195GMXyCtRCGEgoNn6i09FabXrSkNFm2ONzg=="],
 
-    "@hinote/chart": ["@hinote/chart@workspace:packages/chart"],
+    "@hinotejs/chart": ["@hinotejs/chart@workspace:packages/chart"],
 
-    "@hinote/code": ["@hinote/code@workspace:packages/code"],
+    "@hinotejs/code": ["@hinotejs/code@workspace:packages/code"],
 
-    "@hinote/core": ["@hinote/core@workspace:packages/core"],
+    "@hinotejs/core": ["@hinotejs/core@workspace:packages/core"],
 
-    "@hinote/d2": ["@hinote/d2@workspace:packages/d2"],
+    "@hinotejs/d2": ["@hinotejs/d2@workspace:packages/d2"],
 
-    "@hinote/icon": ["@hinote/icon@workspace:packages/icon"],
+    "@hinotejs/icon": ["@hinotejs/icon@workspace:packages/icon"],
 
-    "@hinote/katex": ["@hinote/katex@workspace:packages/katex"],
+    "@hinotejs/katex": ["@hinotejs/katex@workspace:packages/katex"],
 
-    "@hinote/mermaid": ["@hinote/mermaid@workspace:packages/mermaid"],
+    "@hinotejs/mermaid": ["@hinotejs/mermaid@workspace:packages/mermaid"],
 
-    "@hinote/qr": ["@hinote/qr@workspace:packages/qr"],
+    "@hinotejs/qr": ["@hinotejs/qr@workspace:packages/qr"],
 
-    "@hinote/shared": ["@hinote/shared@workspace:packages/shared"],
+    "@hinotejs/shared": ["@hinotejs/shared@workspace:packages/shared"],
 
-    "@hinote/types": ["@hinote/types@workspace:packages/types"],
+    "@hinotejs/types": ["@hinotejs/types@workspace:packages/types"],
 
     "@iconify-json/flat-color-icons": ["@iconify-json/flat-color-icons@1.2.3", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-KcmJ7CY0TKFv5GuBjiS4/v++jEcNXna1jfY+yq014tnw/MN/jMI2oYpoMHGuIpYtUqDu7eove+WySnOYO8nS3w=="],
 

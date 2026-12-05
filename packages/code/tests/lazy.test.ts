@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
 // Some hosts refuse to compile WebAssembly at run time. A deck that imports
-// @hinote/code but shows no code must still render there; only <Code> needs
+// @hinotejs/code but shows no code must still render there; only <Code> needs
 // the highlighter.
 test("importing <Code> does not compile WebAssembly until a slide uses it", () => {
   const core = resolve(import.meta.dir, "../../core/src/index.ts");

@@ -5,7 +5,7 @@ import { watch } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import type { DocumentOptions, Hinote } from "@hinote/core/internal";
+import type { DocumentOptions, Hinote } from "@hinotejs/core/internal";
 
 import { copyAssets, embedAssets } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";

@@ -6,7 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import described from "@hinote/chart/described";
+import described from "@hinotejs/chart/described";
 import { build } from "esbuild";
 
 import counter from "./counter.client.ts";

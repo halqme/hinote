@@ -1,4 +1,4 @@
-import { escapeAttribute, fnv1a, PackageError } from "@hinote/shared";
+import { escapeAttribute, fnv1a, PackageError } from "@hinotejs/shared";
 import { createChartRuntime, renderChartSvg } from "@tanstack/charts";
 import { raw } from "hono/html";
 
@@ -170,9 +170,9 @@ export function Chart<D>(props: ChartProps<D>) {
   if (props.animate === false) return raw(figure);
   // The chart's own script imports its module by its file URL, which
   // whoever bundles the deck names in the page's import map, and hands it the
-  // data. The page keeps it under its name (the markup from @hinote/types).
+  // data. The page keeps it under its name (the markup from @hinotejs/types).
   const draw = `import chart from ${safeJson(module.url)};chart.draw(${JSON.stringify(id)}, ${json});`;
   return raw(
-    `${figure}<script type="module" data-hinote-script="@hinote/chart:${id}">${draw}</script>`,
+    `${figure}<script type="module" data-hinote-script="@hinotejs/chart:${id}">${draw}</script>`,
   );
 }

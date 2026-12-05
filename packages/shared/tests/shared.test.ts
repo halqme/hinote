@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { isHinoteError } from "@hinote/core/internal";
+import { isHinoteError } from "@hinotejs/core/internal";
 
 import { dedent, fnv1a, PackageError } from "../src/index.ts";
 

@@ -1,7 +1,7 @@
 {
-  "name": "@hinote/shared",
-  "version": "0.5.2",
-  "description": "Code the @hinote/* packages share, such as dedent and their error",
+  "name": "@hinotejs/shared",
+  "version": "0.6.0",
+  "description": "Code the @hinotejs/* packages share, such as dedent and their error",
   "license": "MIT",
   "author": "HALQME",
   "repository": {
@@ -30,6 +30,6 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/types": "workspace:^"
+    "@hinotejs/types": "workspace:^"
   }
 }

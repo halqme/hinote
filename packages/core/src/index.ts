@@ -30,9 +30,9 @@ export { Link } from "./components/link.tsx";
 export type { LinkProps } from "./components/link.tsx";
 export { Table } from "./components/table.tsx";
 export type { TableProps } from "./components/table.tsx";
-export type { ContentsEntry, SlideContext, Theme } from "@hinote/types";
+export type { ContentsEntry, SlideContext, Theme } from "@hinotejs/types";
 // What a client module's setup receives, and what it reports.
-export type { HinoteClient, Observed, Position, Role } from "@hinote/types";
+export type { HinoteClient, Observed, Position, Role } from "@hinotejs/types";
 export type { Slide, SlideOptions, SlideRender } from "./deck/slide.ts";
 export { Script } from "./components/script.tsx";
 export { clientModule } from "./components/client-module.ts";

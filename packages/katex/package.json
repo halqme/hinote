@@ -1,6 +1,6 @@
 {
-  "name": "@hinote/katex",
-  "version": "0.5.2",
+  "name": "@hinotejs/katex",
+  "version": "0.6.0",
   "description": "<Math> for hinote: LaTeX rendered as MathML with KaTeX",
   "keywords": [
     "hinote",
@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinote/shared": "workspace:^",
+    "@hinotejs/shared": "workspace:^",
     "hono": "catalog:",
     "katex": "^0.19.1"
   }

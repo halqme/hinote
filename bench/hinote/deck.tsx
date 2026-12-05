@@ -1,4 +1,4 @@
-import { Code } from "@hinote/code";
+import { Code } from "@hinotejs/code";
 import { Center, Column, Hinote, Row, Step } from "hinote";
 
 import { Math } from "./math.tsx";

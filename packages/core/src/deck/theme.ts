@@ -1,4 +1,4 @@
-import type { Theme } from "@hinote/types";
+import type { Theme } from "@hinotejs/types";
 
 import { HinoteError } from "../errors.ts";
 import { isPlainObject } from "../guards.ts";

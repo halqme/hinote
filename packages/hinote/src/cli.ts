@@ -2,7 +2,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { closest } from "@hinote/core/internal";
+import { closest } from "@hinotejs/core/internal";
 
 import { parseArgs } from "./cli/args.ts";
 import type { Command } from "./cli/command.ts";

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { Hinote, Step } from "@hinote/core";
-import { fileImports } from "@hinote/core/internal";
+import { Hinote, Step } from "@hinotejs/core";
+import { fileImports } from "@hinotejs/core/internal";
 
 import described from "../src/described.chart.ts";
 import {
@@ -40,7 +40,7 @@ const q2 = [
 function entriesIn(html: string): (Entry & { module: string })[] {
   return [
     ...html.matchAll(
-      /<script type="module" data-hinote-script="@hinote\/chart:hc[0-9a-f]{8}">import chart from ("[^"]*");chart\.draw\("hc[0-9a-f]{8}", (.*?)\);<\/script>/g,
+      /<script type="module" data-hinote-script="@hinotejs\/chart:hc[0-9a-f]{8}">import chart from ("[^"]*");chart\.draw\("hc[0-9a-f]{8}", (.*?)\);<\/script>/g,
     ),
   ].map(([, module, entry]) => ({
     ...(JSON.parse(entry ?? "{}") as Entry),
