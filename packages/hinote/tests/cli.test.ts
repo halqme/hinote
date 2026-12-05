@@ -370,7 +370,10 @@ test("a deck that does not bundle is reported with the bundler's reason", () =>
   inTempDir(async (dir) => {
     for (const [source, reason] of [
       [`import { Nope } from ${JSON.stringify(api)}`, "Nope"],
-      [`import { Nope } from "@hinotejs/not-installed"`, "@hinotejs/not-installed"],
+      [
+        `import { Nope } from "@hinotejs/not-installed"`,
+        "@hinotejs/not-installed",
+      ],
     ] as const) {
       await writeFile(
         join(dir, "deck.tsx"),

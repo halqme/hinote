@@ -38,7 +38,9 @@ test("layout values, step tags, gaps, and slides that would render wrong are typ
             "@hinotejs/shared": [
               relative(dir, join(repo, "../shared/src/index.ts")),
             ],
-            "@hinotejs/types": [relative(dir, join(repo, "../types/index.d.ts"))],
+            "@hinotejs/types": [
+              relative(dir, join(repo, "../types/index.d.ts")),
+            ],
           },
         },
         files: ["deck.tsx"],
