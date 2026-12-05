@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/mermaid",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "<Mermaid> for hinote: Mermaid diagrams rendered as SVG while the slide renders",
   "keywords": [
     "diagram",
