@@ -67,13 +67,17 @@ const BARS = `(() => {
   return bars.length === 4 && bars.every((height) => height > 0) ? charts : null;
 })()`;
 
-// What a person sees: the widget's slide, then the charts' slide as it opens
-// and after each of its two steps, once the bars stop moving.
+// What a person sees: the widget's slide as it opens and after each of its
+// two steps, then the charts' slide as it opens and after each of its two
+// steps, once the bars stop moving.
 async function watch(page: Page, slide: (n: number) => string) {
   await page.open(slide(2));
-  await page.until(
-    `document.querySelector(".is-active .counter")?.textContent === "ran"`,
-  );
+  for (const [i, text] of ["0/2 on 1", "1/2 on 1", "2/2 on 1"].entries()) {
+    if (i > 0) await page.press("ArrowRight");
+    await page.until(
+      `document.querySelector(".is-active .counter")?.textContent === ${JSON.stringify(text)}`,
+    );
+  }
   await page.open(slide(3));
   const opened = await page.settled(BARS, null);
   await page.press("ArrowRight");
@@ -118,11 +122,10 @@ test("the CLI's site, the CLI's one file, and a server with its own esbuild buil
 
     expect(seen.site).toEqual(seen.own);
     expect(seen.single).toEqual(seen.own);
-    // The widget ran, and each step moved its own chart: the built-in one
-    // at the first, the module's at the second, with no error on the way.
-    // And they work: no error, and each step moved its own chart from the
-    // first quarter to the second, three times as tall: the built-in one at
-    // the first step, the module's at the second.
+    // And they work: the widget followed its steps, there was no error,
+    // and each step moved its own chart from the first quarter to the
+    // second, three times as tall: the built-in one at the first step, the
+    // module's at the second.
     const [opened, first, second] = seen.own.bars;
     expect(seen.own.errors).toEqual([]);
     expect(

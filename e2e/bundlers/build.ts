@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import described from "@hinotejs/chart/described";
 import { build } from "esbuild";
 
-import counter from "./counter.client.ts";
+import counter from "./counter.client.tsx";
 import sales from "./sales.chart.ts";
 
 const dist = fileURLToPath(new URL("./dist", import.meta.url));
