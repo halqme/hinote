@@ -1,6 +1,6 @@
 import { Hinote, Play, Script, Step } from "hinote";
 
-import counter from "../components/counter.client.ts";
+import counter from "../components/counter.client.tsx";
 import kmeans from "../components/kmeans.client.ts";
 import { createRun, marks, plotSize } from "../components/kmeans.ts";
 import { door, Page, type Section } from "../parts.tsx";
