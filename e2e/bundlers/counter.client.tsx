@@ -1,7 +1,4 @@
 /** @jsxImportSource hono/jsx/dom */
-// A widget for the page, on Hono's signals: it shows how many of its steps
-// are out on which slide, and renders again as either changes. It works only
-// when the bundle gives the widget and hono/jsx/dom one hono.
 import {
   clientModule,
   observeSignal,

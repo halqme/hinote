@@ -67,9 +67,6 @@ const BARS = `(() => {
   return bars.length === 4 && bars.every((height) => height > 0) ? charts : null;
 })()`;
 
-// What a person sees: the widget's slide as it opens and after each of its
-// two steps, then the charts' slide as it opens and after each of its two
-// steps, once the bars stop moving.
 async function watch(page: Page, slide: (n: number) => string) {
   await page.open(slide(2));
   for (const [i, text] of ["0/2 on 1", "1/2 on 1", "2/2 on 1"].entries()) {
@@ -122,10 +119,6 @@ test("the CLI's site, the CLI's one file, and a server with its own esbuild buil
 
     expect(seen.site).toEqual(seen.own);
     expect(seen.single).toEqual(seen.own);
-    // And they work: the widget followed its steps, there was no error,
-    // and each step moved its own chart from the first quarter to the
-    // second, three times as tall: the built-in one at the first step, the
-    // module's at the second.
     const [opened, first, second] = seen.own.bars;
     expect(seen.own.errors).toEqual([]);
     expect(
