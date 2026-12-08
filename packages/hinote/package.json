@@ -58,5 +58,8 @@
       "version": ">=1.4.4",
       "onFail": "warn"
     }
+  },
+  "devDependencies": {
+    "@hono/bun": "^1.0.1"
   }
 }

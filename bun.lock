@@ -105,6 +105,9 @@
         "@hinotejs/core": "workspace:*",
         "rolldown": "catalog:",
       },
+      "devDependencies": {
+        "@hono/bun": "^1.0.1",
+      },
       "peerDependencies": {
         "hono": "catalog:",
       },
@@ -167,7 +170,7 @@
     },
   },
   "catalog": {
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "rolldown": "^1.3.4",
   },
   "packages": {
@@ -274,6 +277,8 @@
     "@hinotejs/shared": ["@hinotejs/shared@workspace:packages/shared"],
 
     "@hinotejs/types": ["@hinotejs/types@workspace:packages/types"],
+
+    "@hono/bun": ["@hono/bun@1.0.1", "", { "peerDependencies": { "hono": ">=4.13.9 || ^5.0.0-0" } }, "sha512-74m9j/JY6sPhjOnZZSSPFDRWWRVqO8jI7cDTrcjXP+qnlCMOu0BCLnjq31LrKsWGWW7SsRWDzqrf9vDfnwtStA=="],
 
     "@iconify-json/flat-color-icons": ["@iconify-json/flat-color-icons@1.2.3", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-KcmJ7CY0TKFv5GuBjiS4/v++jEcNXna1jfY+yq014tnw/MN/jMI2oYpoMHGuIpYtUqDu7eove+WySnOYO8nS3w=="],
 
@@ -649,7 +654,7 @@
 
     "hinote-showcase": ["hinote-showcase@workspace:examples/showcase"],
 
-    "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
+    "hono": ["hono@5.0.0", "", {}, "sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw=="],
 
     "hookable": ["hookable@6.1.2", "", {}, "sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg=="],
 

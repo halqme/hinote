@@ -137,7 +137,7 @@ export default new Hinote({ css: style }).slide(() => <div><h1>x</h1><img src=".
     await writeFile(
       join(dir, "server.ts"),
       `import { Hono } from "hono";
-import { serveStatic } from "hono/bun";
+import { serveStatic } from "@hono/bun";
 import deck from "./deck.tsx";
 const app = new Hono();
 app.route("/", deck);
