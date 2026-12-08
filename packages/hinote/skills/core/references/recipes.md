@@ -106,21 +106,26 @@ Draw an SVG on the server from the data, or add a client module with `<Script mo
 ```tsx
 // chart.client.tsx
 /** @jsxImportSource hono/jsx/dom */
-import { clientModule } from "hinote";
-import { render } from "hono/jsx/dom";
+import { clientModule, renderInto } from "hinote";
+import { effect, signal } from "hono/jsx/signal";
 
 export default clientModule(import.meta.url, (hinote) => {
-  // The slide on screen, when the event arrives.
-  hinote.on("chart:mode", (mode) => {
-    for (const bar of document.querySelectorAll<HTMLElement>("[data-roast]")) {
-      const on = mode === "all" || bar.dataset.roast === mode;
-      bar.style.opacity = on ? "1" : "0.15";
-    }
+  // Kept for the whole talk, so a chart that enters again shows the last mode.
+  const mode = signal("all");
+  hinote.on("chart:mode", (next) => {
+    mode.value = String(next);
   });
 
+  hinote.mount("[data-roast]", (bar) =>
+    effect(() => {
+      const on = mode.value === "all" || bar.dataset.roast === mode.value;
+      bar.style.opacity = on ? "1" : "0.15";
+    }),
+  );
+
   if (hinote.role === "presenter")
-    hinote.mount(".chart-slot", (slot) => {
-      render(
+    hinote.mount(".chart-slot", (slot) =>
+      renderInto(
         <button
           type="button"
           onClick={() => hinote.send("chart:mode", "manual")}
@@ -128,8 +133,8 @@ export default clientModule(import.meta.url, (hinote) => {
           Manual
         </button>,
         slot,
-      );
-    });
+      ),
+    );
 });
 ```
 

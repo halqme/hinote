@@ -20,19 +20,20 @@ export default new Hinote().slide(
 ```tsx
 // components/poll.client.tsx
 /** @jsxImportSource hono/jsx/dom */
-import { clientModule, type Position } from "hinote";
-import { render } from "hono/jsx/dom";
+import { clientModule, renderInto } from "hinote";
+import { signal } from "hono/jsx/signal";
 
 export default clientModule(import.meta.url, (hinote) => {
-  hinote.on("position", (position: Position) => position.slide);
-  hinote.on("poll:vote", (choice) => count(choice as string));
-
-  hinote.mount(".poll", (slot) => {
-    render(
-      <button onClick={() => hinote.send("poll:vote", "a")}>A</button>,
-      slot,
-    );
+  // Made once, in setup: the count outlives the slide.
+  const votes = signal(0);
+  hinote.on("poll:vote", () => {
+    votes.value++;
   });
+
+  const Poll = () => (
+    <button onClick={() => hinote.send("poll:vote")}>Vote ({votes})</button>
+  );
+  hinote.mount(".poll", (slot) => renderInto(<Poll />, slot));
 });
 ```
 
@@ -40,6 +41,7 @@ export default clientModule(import.meta.url, (hinote) => {
 - The hinote CLI bundles every client module for the browser in one build and has the page import it; in a server of your own, your build does, and the deck's import map names each bundle (see `--ref serving`). `hinote check` reports a module that does not bundle (`script`).
 - `/** @jsxImportSource hono/jsx/dom */` at the top makes the file's JSX the DOM's, for TypeScript and for every bundler. A module without JSX needs nothing.
 - A page holds one slide at a time: moving to another fetches it and swaps it in. So a script finds its elements with `hinote.mount(selector, setup)`, not `document.querySelectorAll`, which would see only the slide on screen when the script ran. `setup` runs for each matching element of every slide as the slide enters, now and later. What it returns, if a function, runs as the slide leaves. A slide that enters again comes back as the server drew it, and `setup` runs again.
+- Keep state in a signal from `hono/jsx/signal` and render with `renderInto(node, element)`: a component that reads a signal renders again when it changes, and `{votes}` in JSX updates only that text. Return what `renderInto` returns from `setup`, so the component stops as its slide leaves; a slide that leaves is only detached, and a component on a signal made in setup would keep rendering. `hinote check` reports a signal or a state hook in a slide file (`server-hook`).
 - `hinote` exists only in the page; `hinote check` reports a `hinote.` in a slide (`browser-global`). `Position`, `Role`, and `HinoteClient` are types from `hinote`.
 - The presenter's previews copy the slide's markup; `hinote.mount` never sees them.
 - `<Script src="/js/built.js" />` loads a script you built yourself as it is.
@@ -69,8 +71,25 @@ export default clientModule(import.meta.url, (hinote) => {
 });
 ```
 
+`observeSignal(hinote, element)` gives the same reports as a signal, and `positionSignal(hinote)` the deck's position, for a component to read:
+
+```tsx
+// components/counter.client.tsx
+/** @jsxImportSource hono/jsx/dom */
+import { clientModule, observeSignal, renderInto } from "hinote";
+
+export default clientModule(import.meta.url, (hinote) => {
+  hinote.mount(".counter", (el) => {
+    const state = observeSignal(hinote, el);
+    const Count = () => <>{state.value.active ? state.value.step * 100 : 0}</>;
+    return renderInto(<Count />, el);
+  });
+});
+```
+
 - The handler runs at once, then when `active` or `step` changes. Without `<Play>`, `step` is the slide's. It reports `active: false` one last time as its slide leaves the page, and then stops.
 - An element outside the deck, such as a copy in the presenter's previews, is never active, so `observe` needs no `#deck`.
+- Call `observeSignal` in `mount`; it stops with its slide, as `observe` does. `positionSignal` returns the page's one position signal however often it is called, so call it wherever it is needed, in `mount` too.
 
 ## hinote in the page
 

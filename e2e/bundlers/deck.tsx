@@ -1,9 +1,9 @@
 // A short talk with a widget and two charts. Like any deck, it does not know
 // who bundles its browser code: the hinote CLI, or a build of its own.
 import { bars, Chart } from "@hinotejs/chart";
-import { Hinote, Script } from "@hinotejs/core";
+import { Hinote, Play, Script } from "@hinotejs/core";
 
-import counter from "./counter.client.ts";
+import counter from "./counter.client.tsx";
 import sales from "./sales.chart.ts";
 
 const q1 = [
@@ -19,7 +19,9 @@ export default new Hinote()
   .slide(<h1>Quarterly sales</h1>)
   .slide(
     <section>
-      <p class="counter">waiting</p>
+      <Play count={2} class="counter">
+        waiting
+      </Play>
       <Script module={counter} />
     </section>,
   )

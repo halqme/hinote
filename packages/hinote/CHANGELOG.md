@@ -2,6 +2,12 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- Breaking: hinote needs Hono 5; every package takes `hono@^5` as a peer. On Bun, `serveStatic` comes from `@hono/bun`, as `hono/bun` is gone.
+- A client module can keep its state in Hono's signals (`hono/jsx/signal`). `observeSignal(hinote, element)` gives what `hinote.observe` reports as a signal, and `positionSignal(hinote)` the deck's position; a component that reads one renders again when it changes. `renderInto(node, element)` renders with `hono/jsx/dom` and returns the function that unmounts it, for `mount` to run as the slide leaves.
+- `hinote check` reports `signal`, `computed`, and `effect` from `hono/jsx/signal` in a slide file as `server-hook`, as it does `useState`: a slide renders once on the server, so they never update it.
+
 ## 0.6.0
 
 - Breaking: a deck starts as `const app = new Hinote()`, and `createSlide` is gone, with no alias. `app.slide(body)` and `app.slide(options, body)` add a slide after those before, and `app.slide(child)` adds the slides of another `Hinote` in its order, with its `section`, `theme`, `transition`, and `css`; the order of the calls is the order of the talk and of the routes. `.slide()` returns the `Hinote`, so calls chain. A body is one JSX element as it is, `app.slide(<h1>Hello</h1>)`, or a function, as before, for a slide that reads its `SlideContext` or awaits. Text, numbers, arrays, `null`, booleans, and promises are refused when `.slide()` is called (`slide-shape`), with a hint such as a fragment for several elements. The deck options move to `new Hinote(options)`; `document` there is allowed only on the outermost `Hinote`, a type error on a nested one, and still `deck-option` when it gets through. `.slide({ section })` names `new Hinote({ section })` in its hint. A slide added after the deck answered a request is `slide-late`. The slides are read from `app.slides`. In a type, `Hinote` is one without `document`; `Hinote<DocumentOptions>` is any. To move a deck: `createSlide(options, [a, b])` becomes `new Hinote(options).slide(a).slide(b)`; a slide `createSlide(options, render)` becomes `app.slide(options, render)` on the `Hinote` it belongs to, or `new Hinote().slide(options, render)` in a file of its own; and `createSlide([...decks])` registers each nested `Hinote` with `.slide(part)`. `hinote check` reports a `Hinote` flattened into its slides before `.slide()` as `flattened-deck`, as before.

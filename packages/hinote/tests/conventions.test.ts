@@ -161,6 +161,18 @@ export default new Hinote().slide(() => {
   expect(slide[0]?.hint).toContain("*.client.tsx");
   expect(slide[1]?.message).toContain("useState");
 
+  const signals = problemsInSource(
+    deckSource(`import { signal, type Signal } from "hono/jsx/signal";
+export default new Hinote().slide(() => {
+  const n: Signal<number> = signal(0);
+  return <p>{n}</p>;
+});`),
+    "slides/count.tsx",
+  );
+  expect(signals.map((problem) => problem.message)).toEqual([
+    'slides/count.tsx:2: a slide file imports signal from "hono/jsx/signal", which never update a slide.',
+  ]);
+
   const client = problemsInSource(
     `import { useState } from "hono/jsx/dom";
 const [n] = useState(0);
