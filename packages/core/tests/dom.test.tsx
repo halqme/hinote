@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 // and laser, and window.hinote. Each test gets a fresh happy-dom window and a
 // page rendered by the deck, then starts the runtime on it.
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { jsx } from "hono/jsx/dom";
+import { effect } from "hono/jsx/signal";
 
 import type { HinoteClient } from "../src/client/api.ts";
 import { boot } from "../src/client/boot.ts";
@@ -14,7 +16,10 @@ import {
   Hinote,
   Link,
   Morph,
+  observeSignal,
   Play,
+  positionSignal,
+  renderInto,
   States,
   Step,
 } from "../src/index.ts";
@@ -1086,6 +1091,64 @@ describe("window.hinote", () => {
     // The slide left the page, so its observers are gone.
     await press("ArrowRight");
     expect(seen).toHaveLength(7);
+  });
+
+  test("signals of the position and of an element drive a component, which stops once its slide leaves", async () => {
+    const twoSteps = new Hinote()
+      .slide(() => (
+        <div>
+          <Step>a</Step>
+          <Step>b</Step>
+        </div>
+      ))
+      .slide(() => (
+        <Play count={2} class="chart">
+          chart
+        </Play>
+      ));
+    await open("http://localhost/", twoSteps);
+    const position = positionSignal(hinote);
+    const seen: string[] = [];
+    effect(() => {
+      seen.push(`${position.value.slide}.${position.value.step}`);
+    });
+    let renders = 0;
+    hinote.mount(".chart", (chart) => {
+      const state = observeSignal(hinote, chart);
+      // It reads the page-long position too, which keeps changing after its
+      // slide has left.
+      const Count = () => {
+        renders++;
+        return jsx(
+          "b",
+          {},
+          `${state.value.step}/${state.value.steps} on ${position.value.slide}`,
+        );
+      };
+      return renderInto(jsx(Count, {}), chart);
+    });
+    const chart = () => document.querySelector("#deck .chart")?.textContent;
+    for (let i = 0; i < 3; i++) await press("ArrowRight");
+    expect(chart()).toBe("0/2 on 1");
+    await press("ArrowRight");
+    expect(chart()).toBe("1/2 on 1");
+    await press("ArrowLeft");
+    await press("ArrowLeft");
+    const left = renders;
+    await press("ArrowLeft");
+    await press("ArrowLeft");
+    expect(renders).toBe(left);
+    expect(seen).toEqual([
+      "0.0",
+      "0.1",
+      "0.2",
+      "1.0",
+      "1.1",
+      "1.0",
+      "0.2",
+      "0.1",
+      "0.0",
+    ]);
   });
 
   test("observe never reports a copy outside the deck as shown", async () => {

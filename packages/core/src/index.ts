@@ -37,6 +37,11 @@ export type { Slide, SlideOptions, SlideRender } from "./deck/slide.ts";
 export { Script } from "./components/script.tsx";
 export { clientModule } from "./components/client-module.ts";
 export type { ClientModule } from "./components/client-module.ts";
+export {
+  observeSignal,
+  positionSignal,
+  renderInto,
+} from "./components/signals.ts";
 export type { ScriptProps } from "./components/script.tsx";
 export { Morph } from "./components/morph.tsx";
 export type { MorphProps } from "./components/morph.tsx";
