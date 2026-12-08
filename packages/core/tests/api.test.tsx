@@ -38,9 +38,16 @@ function deckOf(...slides: Hinote[]) {
   return app;
 }
 
+// A deck that serves the presenter view, sync, and pointer whatever the
+// environment says.
+function presenting<T extends { presenter?: boolean }>(deck: T): T {
+  deck.presenter = true;
+  return deck;
+}
+
 // A deck with the presenter view, sync, and pointer turned on.
 function presenterDeckOf(...slides: Hinote[]) {
-  const app = new Hinote({ document: { presenter: true } });
+  const app = presenting(new Hinote());
   for (const slide of slides) app.slide(slide);
   return app;
 }
@@ -401,11 +408,6 @@ describe("Hinote", () => {
     );
     // @ts-expect-error The type allows document on the outermost Hinote only.
     expect(() => new Hinote().slide(titled)).toThrow(HinoteError);
-    const presenting = new Hinote({ document: { presenter: true } }).slide(
-      textSlide("x"),
-    );
-    // @ts-expect-error The type allows document on the outermost Hinote only.
-    expect(() => new Hinote().slide(presenting)).toThrow(HinoteError);
     const numbered = new Hinote({ document: { pageNumber: true } }).slide(
       textSlide("x"),
     );
@@ -1620,7 +1622,45 @@ describe("theme and output", () => {
 });
 
 describe("deck as a Hono app", () => {
-  test("keeps the presenter view, sync, and pointer off unless the deck turns them on", async () => {
+  test("serves the presenter view where HINOTE_PRESENTER=1 is in the environment, and the deck's own setting wins", async () => {
+    const deck = new Hinote().slide({ notes: "secret notes" }, <p>x</p>);
+    const before = process.env.HINOTE_PRESENTER;
+    try {
+      process.env.HINOTE_PRESENTER = "1";
+      // Read on each request, so the same deck follows the environment.
+      expect((await deck.request("/presenter")).status).toBe(200);
+      expect(await (await deck.request("/presenter")).text()).toContain(
+        "secret notes",
+      );
+      expect(await (await deck.request("/")).text()).toContain(
+        'data-sync="server"',
+      );
+      deck.presenter = false;
+      expect((await deck.request("/presenter")).status).toBe(404);
+      deck.presenter = undefined;
+      // Only "1" turns it on.
+      process.env.HINOTE_PRESENTER = "true";
+      expect((await deck.request("/presenter")).status).toBe(404);
+    } finally {
+      if (before === undefined) delete process.env.HINOTE_PRESENTER;
+      else process.env.HINOTE_PRESENTER = before;
+    }
+  });
+
+  test("refuses document: { presenter }, and says the environment turns it on", () => {
+    expect(
+      () =>
+        // @ts-expect-error The option is gone.
+        new Hinote({ document: { presenter: true } }),
+    ).toThrow(
+      expect.objectContaining({
+        code: "deck-option",
+        hint: expect.stringContaining("HINOTE_PRESENTER=1"),
+      }),
+    );
+  });
+
+  test("keeps the presenter view, sync, and pointer off unless the environment turns them on", async () => {
     const deck = new Hinote()
       .slide({ notes: "secret notes" }, () => <p>one</p>)
       .slide(textSlide("two"));
@@ -1712,7 +1752,7 @@ describe("deck as a Hono app", () => {
 
   test("a presenter page is the same size whatever the number of slides", async () => {
     const page = async (count: number) => {
-      const deck = new Hinote({ document: { presenter: true } });
+      const deck = presenting(new Hinote());
       for (let i = 0; i < count; i++) deck.slide(<p>slide</p>);
       return (await deck.request("/presenter/2")).text();
     };
@@ -1727,7 +1767,7 @@ describe("deck as a Hono app", () => {
   test("a slide's body runs once for its view, presenter, and single page, and again after it fails", async () => {
     let runs = 0;
     let fail = true;
-    const deck = new Hinote({ document: { presenter: true } })
+    const deck = presenting(new Hinote())
       .slide(() => {
         runs++;
         if (fail) throw new Error("not yet");

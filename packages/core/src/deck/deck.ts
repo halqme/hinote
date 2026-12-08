@@ -1,6 +1,7 @@
 import { fnv1a } from "@hinotejs/shared";
 import type { ContentsEntry, Theme } from "@hinotejs/types";
 import { type Context, Hono } from "hono";
+import { env } from "hono/adapter";
 import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import { disableSSG, isSSGContext } from "hono/ssg";
@@ -50,10 +51,6 @@ export type DocumentOptions = {
   lang?: string;
   // Canvas ratio, "16:9" by default.
   aspect?: Aspect;
-  // The presenter view, sync, and the pointer. They are for presenting from
-  // this machine, so they are off unless a deck turns them on; `hinote dev`
-  // turns them on for itself when it serves localhost.
-  presenter?: boolean;
   // `n / total` on each slide, counted after nested decks are flattened. A
   // slide can hide its own with `pageNumber: false`.
   pageNumber?: boolean;
@@ -73,6 +70,8 @@ export type DeckOptions = {
   // CSS for every slide in this deck, whatever its selectors.
   css?: CssInput;
 };
+
+type PresenterEnv = { HINOTE_PRESENTER?: string };
 
 export type Canvas = { width: number; height: number };
 
@@ -174,13 +173,7 @@ const OPTION_KEYS = new Set([
   "css",
 ]);
 
-const DOCUMENT_KEYS = new Set([
-  "title",
-  "lang",
-  "aspect",
-  "presenter",
-  "pageNumber",
-]);
+const DOCUMENT_KEYS = new Set(["title", "lang", "aspect", "pageNumber"]);
 
 type ParsedDeckOptions = Omit<DeckOptions, "css"> & {
   css?: readonly CssSource[];
@@ -190,6 +183,14 @@ function parseDocument(value: unknown): DocumentOptions {
   if (!isPlainObject(value))
     throw new HinoteError('Deck option "document" must be an object.');
   for (const key of Object.keys(value)) {
+    if (key === "presenter")
+      throw new HinoteError(
+        'Document option "presenter" is gone: the environment turns the presenter on.',
+        {
+          code: "deck-option",
+          hint: "Remove it, and run the deck with HINOTE_PRESENTER=1 where it should serve the presenter view. hinote dev sets it on localhost.",
+        },
+      );
     if (!DOCUMENT_KEYS.has(key))
       throw new HinoteError(`Unknown document option "${key}".`, {
         hint: didYouMean(key, [...DOCUMENT_KEYS]),
@@ -223,8 +224,6 @@ function parseDocument(value: unknown): DocumentOptions {
     parseAspect(aspect);
     if (isAspect(aspect)) options.aspect = aspect;
   }
-  const presenter = boolean("presenter");
-  if (presenter !== undefined) options.presenter = presenter;
   const pageNumber = boolean("pageNumber");
   if (pageNumber !== undefined) options.pageNumber = pageNumber;
   return options;
@@ -407,9 +406,12 @@ function nestedSlides(deck: Hinote<DocumentOptions>): Slide[] {
 export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   readonly kind = "deck";
   readonly config: ParsedDeckOptions & { readonly document?: Doc };
-  // Whether /presenter, sync, and the pointer are served. `hinote dev` turns it
-  // on when it serves localhost.
-  presenter: boolean;
+  // Whether /presenter, sync, and the pointer are served. Left undefined,
+  // they are served only where HINOTE_PRESENTER=1 is in the environment the
+  // request runs in, as Hono's `env(c)` reads it (process.env on Node and
+  // Bun, the bindings on Workers), so a deck deployed without it keeps its
+  // notes to itself. `hinote dev` sets it when it serves localhost.
+  presenter?: boolean;
   // Set by `hinote dev`: pages listen for reloads even without the presenter.
   live = false;
   // Where the browser finds each file a slide imports by its file URL, such
@@ -441,7 +443,6 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
     this.config = parseDeckOptions(options) as ParsedDeckOptions & {
       readonly document?: Doc;
     };
-    this.presenter = this.config.document?.presenter === true;
     // A deck built while pages are open is an edited deck (`bun --hot`, `hinote dev`).
     syncHub().reloadAll();
 
@@ -464,7 +465,7 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
 
     // A stream has no end, so it is not a file `hinote build` can write.
     this.get("/_hinote/events", disableSSG(), (c) => {
-      if (!this.presenter && !this.live) return c.notFound();
+      if (!this.#presenting(c) && !this.live) return c.notFound();
       const id = c.req.query("id") ?? crypto.randomUUID();
       const channel = c.req.query("channel") ?? "";
       return streamSSE(c, async (stream) => {
@@ -488,7 +489,7 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
     // the body is not read, so the message is refused.
     this.post(
       "/_hinote/sync",
-      (c, next) => (this.presenter ? next() : c.notFound()),
+      (c, next) => (this.#presenting(c) ? next() : c.notFound()),
       bodyLimit({
         maxSize: MAX_MESSAGE_BYTES,
         onError: (c) => c.body(null, 413),
@@ -563,8 +564,9 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   // The handler of a slide's route.
   #page(role: Role, index: number, route: string) {
     return async (c: Context) => {
-      if (role === "presenter" && !this.presenter) return c.notFound();
-      const sync: Sync | undefined = this.presenter
+      const presenting = this.#presenting(c);
+      if (role === "presenter" && !presenting) return c.notFound();
+      const sync: Sync | undefined = presenting
         ? // Written out for a static host, pages have no server to sync
           // through, so windows of one browser talk directly.
           isSSGContext(c)
@@ -578,6 +580,10 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
         "cache-control": "no-store",
       });
     };
+  }
+
+  #presenting(c: Context): boolean {
+    return this.presenter ?? env<PresenterEnv>(c).HINOTE_PRESENTER === "1";
   }
 
   get canvas(): Canvas {

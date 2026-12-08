@@ -298,11 +298,13 @@ test("build writes a page for each route, which a static host serves under any p
     await writeFile(join(dir, "logo.svg"), "<svg/>");
     await writeFile(
       join(dir, "deck.tsx"),
-      deckSource(`export default new Hinote({ document: { presenter: true } })
+      deckSource(`export default new Hinote()
 .slide(() => <img src="./logo.svg" />)
 .slide(() => <p>two</p>)`),
     );
-    const done = await run(["build", "deck.tsx", "-o", "site", "--json"], dir);
+    const done = await run(["build", "deck.tsx", "-o", "site", "--json"], dir, {
+      HINOTE_PRESENTER: "1",
+    });
     expect(done.code).toBe(0);
     expect(
       JSON.parse(done.stdout).data.pages.map((page: string) =>
@@ -342,16 +344,20 @@ test("build writes a page for each route, which a static host serves under any p
     ]);
     expect(await readFile(join(dir, "site/logo.svg"), "utf8")).toBe("<svg/>");
 
-    // Without document: { presenter: true }, the site has the audience view only, with no sync.
+    // Without HINOTE_PRESENTER=1, the site has the audience view only, with no sync.
     await writeFile(
       join(dir, "plain.tsx"),
       deckSource(
         `export default new Hinote().slide({ notes: "secret" }, () => <p>one</p>)`,
       ),
     );
-    expect((await run(["build", "plain.tsx", "-o", "plain"], dir)).code).toBe(
-      0,
-    );
+    expect(
+      (
+        await run(["build", "plain.tsx", "-o", "plain"], dir, {
+          HINOTE_PRESENTER: undefined,
+        })
+      ).code,
+    ).toBe(0);
     const plain = await readFile(join(dir, "plain/index.html"), "utf8");
     expect(plain).not.toContain("data-sync");
     expect(plain).not.toContain("secret");
@@ -683,9 +689,9 @@ test("dev explains a port that is already in use", async () => {
   }
 });
 
-test("dev on the network keeps the presenter off unless the deck turns it on", async () => {
+test("dev on the network keeps the presenter off unless HINOTE_PRESENTER=1 is set", async () => {
   const dir = await tempDir();
-  const start = async (deck: string) => {
+  const start = async (deck: string, flag: string | undefined) => {
     const probe = Bun.serve({ port: 0, fetch: () => new Response() });
     const port = probe.port;
     await probe.stop(true);
@@ -701,7 +707,12 @@ test("dev on the network keeps the presenter off unless the deck turns it on", a
         "--host",
         "0.0.0.0",
       ],
-      { cwd: dir, stdout: "pipe", stderr: "pipe" },
+      {
+        cwd: dir,
+        env: { ...process.env, HINOTE_PRESENTER: flag },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
     );
     const page = await waitFor(`http://127.0.0.1:${port}/`, proc);
     const presenter = (await fetch(`http://127.0.0.1:${port}/presenter`))
@@ -715,17 +726,14 @@ test("dev on the network keeps the presenter off unless the deck turns it on", a
     };
   };
   try {
-    const off = await start(
-      `export default new Hinote().slide(() => <p>lan</p>)`,
-    );
+    const deck = `export default new Hinote().slide(() => <p>lan</p>)`;
+    const off = await start(deck, undefined);
     expect(off.html).toContain("lan");
     expect(off.presenter).toBe(404);
     expect(off.out).toContain("to the network");
-    expect(off.out).toContain("document: { presenter: true }");
+    expect(off.out).toContain("HINOTE_PRESENTER=1");
 
-    const on = await start(
-      `export default new Hinote({ document: { presenter: true } }).slide(() => <p>lan</p>)`,
-    );
+    const on = await start(deck, "1");
     expect(on.presenter).toBe(200);
     expect(on.out).toContain("/presenter");
   } finally {
