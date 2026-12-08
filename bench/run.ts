@@ -89,19 +89,21 @@ function fileDep(path: string) {
   return `file:${path}`;
 }
 
-// Adds hinote and @hinotejs/code to the deck's other dependencies. packs sets
-// overrides for the checkout tarballs: a packed @hinotejs/code would otherwise
-// ask npm for @hinotejs/shared.
+// Adds hinote, @hinotejs/code, and the hono that hinote asks for to the deck's
+// other dependencies. packs sets overrides for the checkout tarballs: a packed
+// @hinotejs/code would otherwise ask npm for @hinotejs/shared.
 function consumerPackage(options: {
   name: string;
   dependencies: Record<string, string>;
   devDependencies?: Record<string, string>;
   hinote: string;
   code: string;
+  hono: string;
   packs?: PackPaths;
 }): ConsumerPackage {
   const dependencies = {
     ...options.dependencies,
+    hono: options.hono,
     hinote: options.hinote,
     "@hinotejs/code": options.code,
   };
@@ -127,10 +129,13 @@ function consumerPackage(options: {
   return pkg;
 }
 
+// hono is the range the installed hinote takes as its peer: main and release
+// can need different majors.
 export function hinoteConsumer(
   deck: DeckPackage,
   source: "main" | "release",
   packs: PackPaths,
+  hono: string,
 ) {
   const checkout = source === "main";
   return consumerPackage({
@@ -139,6 +144,7 @@ export function hinoteConsumer(
     devDependencies: deck.devDependencies,
     hinote: checkout ? fileDep(packs.hinote) : "latest",
     code: checkout ? fileDep(packs.code) : "latest",
+    hono,
     packs: checkout ? packs : undefined,
   });
 }
@@ -337,12 +343,14 @@ const releaseSkipped =
 // The deck imports hinote and @hinotejs/code. Published hinote has to be the
 // split that depends on @hinotejs/core, and @hinotejs/code has to be on npm.
 // A network or registry error is thrown; it is not treated as "not published".
-async function releaseReady() {
+// Returns the hono range hinote@latest takes as its peer, or undefined when the
+// release deck cannot be measured.
+async function releaseHono() {
   const [hinote, code] = await Promise.all([
     fetch("https://registry.npmjs.org/hinote/latest"),
     fetch("https://registry.npmjs.org/@hinotejs%2fcode"),
   ]);
-  if (code.status === 404) return false;
+  if (code.status === 404) return undefined;
   if (!hinote.ok || !code.ok) {
     throw new Error(
       `registry lookup failed: hinote ${hinote.status}, @hinotejs/code ${code.status}`,
@@ -350,8 +358,22 @@ async function releaseReady() {
   }
   const body = (await hinote.json()) as {
     dependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
   };
-  return Boolean(body.dependencies?.["@hinotejs/core"]);
+  if (!body.dependencies?.["@hinotejs/core"]) return undefined;
+  const hono = body.peerDependencies?.hono;
+  if (!hono) throw new Error("hinote@latest does not name a hono peer");
+  return hono;
+}
+
+// The checkout's hinote takes hono from the workspace catalog.
+function mainHono() {
+  const root = JSON.parse(
+    readFileSync(join(repoRoot, "package.json"), "utf8"),
+  ) as { workspaces: { catalog: Record<string, string> } };
+  const hono = root.workspaces.catalog.hono;
+  if (!hono) throw new Error("the workspace catalog has no hono");
+  return hono;
 }
 
 function hinoteVersions(cwd: string) {
@@ -528,7 +550,8 @@ async function main() {
   if (browser) browse("open", "about:blank");
 
   try {
-    const release = await releaseReady();
+    const releaseRange = await releaseHono();
+    const release = releaseRange !== undefined;
     // --exclude '*' keeps describe from naming a tag, so this is the short
     // hash, with -dirty when the checkout has uncommitted changes.
     const commit = textCommand("git", [
@@ -549,9 +572,11 @@ async function main() {
       );
       copyProject(tool.dir, cwd);
       if (tool.revision === "main" || tool.revision === "release") {
+        const hono = tool.revision === "main" ? mainHono() : releaseRange;
+        if (!hono) throw new Error(`no hono range for ${tool.name}`);
         writeFileSync(
           join(cwd, "package.json"),
-          `${JSON.stringify(hinoteConsumer(readDeck(tool.dir), tool.revision, packs), null, 2)}\n`,
+          `${JSON.stringify(hinoteConsumer(readDeck(tool.dir), tool.revision, packs, hono), null, 2)}\n`,
         );
       }
       const installed = installConsumer(cwd, work);
