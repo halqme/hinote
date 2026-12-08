@@ -89,7 +89,7 @@ export default clientModule(import.meta.url, (hinote) => {
 
 - The handler runs at once, then when `active` or `step` changes. Without `<Play>`, `step` is the slide's. It reports `active: false` one last time as its slide leaves the page, and then stops.
 - An element outside the deck, such as a copy in the presenter's previews, is never active, so `observe` needs no `#deck`.
-- Call `observeSignal` in `mount`; it stops with its slide, as `observe` does. Call `positionSignal` once, in setup: it lasts as long as the page.
+- Call `observeSignal` in `mount`; it stops with its slide, as `observe` does. `positionSignal` returns the page's one position signal however often it is called, so call it wherever it is needed, in `mount` too.
 
 ## hinote in the page
 
