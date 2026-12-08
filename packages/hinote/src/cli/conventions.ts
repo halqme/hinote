@@ -25,8 +25,16 @@ const HANDLER_HINT =
   "A slide is HTML drawn on the server, so a handler on it never runs. Put the behavior in a client module, a *.client.tsx file that exports clientModule(import.meta.url, (hinote) => { ... }); import it in the slide and add it with <Script module={x} />.";
 const HOOK_HINT =
   "A slide renders once on the server, so state never changes and effects never run. Keep state in a client module (*.client.tsx) added with <Script module>.";
-// Hooks whose point is to change the page after it renders.
-const HOOKS = ["useState", "useReducer", "useEffect", "useLayoutEffect"];
+// Hooks and signals whose point is to change the page after it renders.
+const HOOKS = [
+  "useState",
+  "useReducer",
+  "useEffect",
+  "useLayoutEffect",
+  "signal",
+  "computed",
+  "effect",
+];
 
 const FLAT_HINT =
   "Register the nested Hinote as it is, app.slide(section). It adds its slides in order, with its section, theme, transition, and CSS.";
@@ -302,7 +310,7 @@ function serverOnlyProblems(
     return true;
   });
   for (const match of source.matchAll(
-    /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["'](hono\/jsx(?:\/dom)?|react)["']/g,
+    /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["'](hono\/jsx(?:\/dom|\/signal)?|react)["']/g,
   )) {
     if (/^import\s*type\b/.test(match[0])) continue;
     const names = (match[1] ?? "")
