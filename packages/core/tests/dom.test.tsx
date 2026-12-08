@@ -1115,8 +1115,6 @@ describe("window.hinote", () => {
     let renders = 0;
     hinote.mount(".chart", (chart) => {
       const state = observeSignal(hinote, chart);
-      // It reads the page-long position too, which keeps changing after its
-      // slide has left.
       const Count = () => {
         renders++;
         return jsx(

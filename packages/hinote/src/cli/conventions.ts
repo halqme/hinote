@@ -25,7 +25,6 @@ const HANDLER_HINT =
   "A slide is HTML drawn on the server, so a handler on it never runs. Put the behavior in a client module, a *.client.tsx file that exports clientModule(import.meta.url, (hinote) => { ... }); import it in the slide and add it with <Script module={x} />.";
 const HOOK_HINT =
   "A slide renders once on the server, so state never changes and effects never run. Keep state in a client module (*.client.tsx) added with <Script module>.";
-// Hooks and signals whose point is to change the page after it renders.
 const HOOKS = [
   "useState",
   "useReducer",
