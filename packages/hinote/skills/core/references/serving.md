@@ -22,8 +22,8 @@ hinote assets -o dist
 A deck is a Hono app. Mount it and serve `public/` from `hinote assets` (on Bun, `serveStatic` comes from `@hono/bun`):
 
 ```ts
-import { Hono } from "hono";
 import { serveStatic } from "@hono/bun"; // or @hono/node-server/serve-static
+import { Hono } from "hono";
 
 import deck from "./deck.tsx";
 
