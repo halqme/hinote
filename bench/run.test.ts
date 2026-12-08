@@ -12,20 +12,20 @@ const packs: PackPaths = {
 
 const deck = {
   name: "bench-hinote",
-  dependencies: { hono: "^4.13.19", katex: "^0.19.1" },
+  dependencies: { katex: "^0.19.1" },
   devDependencies: { esbuild: "^0.28.2" },
 };
 
 test("main installs the checkout tarballs, including @hinotejs/shared", () => {
-  const pkg = hinoteConsumer(deck, "main", packs);
+  const pkg = hinoteConsumer(deck, "main", packs, "^5.0.0");
   expect(pkg.overrides).toEqual({
     "@hinotejs/core": "file:/packs/core.tgz",
     "@hinotejs/types": "file:/packs/types.tgz",
     "@hinotejs/shared": "file:/packs/shared.tgz",
   });
   expect(pkg.dependencies).toEqual({
-    hono: "^4.13.19",
     katex: "^0.19.1",
+    hono: "^5.0.0",
     hinote: "file:/packs/hinote.tgz",
     "@hinotejs/code": "file:/packs/code.tgz",
   });
@@ -33,11 +33,11 @@ test("main installs the checkout tarballs, including @hinotejs/shared", () => {
 });
 
 test("release installs latest from npm and does not override with this checkout", () => {
-  const pkg = hinoteConsumer(deck, "release", packs);
+  const pkg = hinoteConsumer(deck, "release", packs, "^4.13.23");
   expect(pkg.overrides).toBeUndefined();
   expect(pkg.dependencies).toEqual({
-    hono: "^4.13.19",
     katex: "^0.19.1",
+    hono: "^4.13.23",
     hinote: "latest",
     "@hinotejs/code": "latest",
   });

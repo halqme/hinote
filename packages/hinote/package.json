@@ -49,6 +49,9 @@
     "@hinotejs/core": "workspace:*",
     "rolldown": "catalog:"
   },
+  "devDependencies": {
+    "@hono/bun": "^1.0.1"
+  },
   "peerDependencies": {
     "hono": "catalog:"
   },
