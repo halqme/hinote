@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- Breaking: the environment turns the presenter on, not the deck. `/presenter`, sync, and the pointer are served where `HINOTE_PRESENTER=1` is in the environment a request runs in, as Hono's `env(c)` reads it (`process.env` on Node and Bun, the bindings on Workers), so a deck deployed without it serves no notes. `document: { presenter }` is gone and is an error (`deck-option`) with a hint. `hinote dev` sets it on localhost as before; with `--host 0.0.0.0` run `HINOTE_PRESENTER=1 hinote dev`, and `HINOTE_PRESENTER=1 hinote build` writes the presenter pages. A server of your own can still set `deck.presenter = true` or `false`, which wins over the environment.
 - Breaking: hinote needs Hono 5; every package takes `hono@^5` as a peer. On Bun, `serveStatic` comes from `@hono/bun`, as `hono/bun` is gone.
 - A client module can keep its state in Hono's signals (`hono/jsx/signal`). `observeSignal(hinote, element)` gives what `hinote.observe` reports as a signal, and `positionSignal(hinote)` the deck's position; a component that reads one renders again when it changes. `renderInto(node, element)` renders with `hono/jsx/dom` and returns the function that unmounts it, for `mount` to run as the slide leaves.
 - `hinote check` reports `signal`, `computed`, and `effect` from `hono/jsx/signal` in a slide file as `server-hook`, as it does `useState`: a slide renders once on the server, so they never update it.
