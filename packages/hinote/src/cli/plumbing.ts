@@ -7,9 +7,8 @@ import { dirname, resolve } from "node:path";
 import { text as readText } from "node:stream/consumers";
 
 import {
+  type AnyHinote,
   defaultTheme,
-  type DocumentOptions,
-  type Hinote,
   mergeTheme,
   stepsIn,
   transitionName,
@@ -185,9 +184,7 @@ function renderHint(message: string): string | undefined {
 }
 
 // Renders each slide by itself and reads back what a person would see.
-export async function describeSlides(
-  deck: Hinote<DocumentOptions>,
-): Promise<SlideInfo[]> {
+export async function describeSlides(deck: AnyHinote): Promise<SlideInfo[]> {
   const rendered = await deck.renderEach();
   return deck.slides.map((slide, index) => {
     const result = rendered[index] ?? { error: "not rendered" };
@@ -398,9 +395,7 @@ type Problem = {
 
 // Effective colors after default → deck → slide (nested Hinotes already merged
 // into each slide's theme). Group identical failures across slides.
-function themeContrastWarnings(
-  deck: Hinote<DocumentOptions>,
-): ContrastWarning[] {
+function themeContrastWarnings(deck: AnyHinote): ContrastWarning[] {
   const base = mergeTheme(defaultTheme, deck.config.theme);
   const groups = new Map<string, ContrastWarning>();
   for (let i = 0; i < deck.slides.length; i++) {

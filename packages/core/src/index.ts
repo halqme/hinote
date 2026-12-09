@@ -4,9 +4,11 @@
 /// <reference path="./css-module.d.ts" preserve="true" />
 export { Hinote } from "./deck/deck.ts";
 export type {
+  AnyHinote,
   Aspect,
   DeckOptions,
   DocumentOptions,
+  HinoteEnv,
   SlideBody,
 } from "./deck/deck.ts";
 export type { CssInput, CssSource } from "./deck/css.ts";
@@ -27,7 +29,13 @@ export type { TableProps } from "./components/table.tsx";
 export type { ContentsEntry, SlideContext, Theme } from "@hinotejs/types";
 // What a client module's setup receives, and what it reports.
 export type { HinoteClient, Observed, Position, Role } from "@hinotejs/types";
-export type { Slide, SlideOptions, SlideRender } from "./deck/slide.ts";
+export type {
+  Layout,
+  LayoutProps,
+  Slide,
+  SlideOptions,
+  SlideRender,
+} from "./deck/slide.ts";
 export { Script } from "./components/script.tsx";
 export { clientModule } from "./components/client-module.ts";
 export type { ClientModule } from "./components/client-module.ts";

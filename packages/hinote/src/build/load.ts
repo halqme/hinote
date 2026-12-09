@@ -4,12 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import {
-  type DocumentOptions,
-  type Hinote,
-  isDeck,
-  isPlainObject,
-} from "@hinotejs/core/internal";
+import { type AnyHinote, isDeck, isPlainObject } from "@hinotejs/core/internal";
 import type { Plugin } from "rolldown";
 
 import { HinoteError, isHinoteError } from "../errors.ts";
@@ -92,9 +87,7 @@ export function deckPath(file = "deck.tsx"): string {
     : absolute;
 }
 
-export async function loadDeckFile(
-  file: string,
-): Promise<Hinote<DocumentOptions>> {
+export async function loadDeckFile(file: string): Promise<AnyHinote> {
   const absolute = deckPath(file);
   if (!existsSync(absolute))
     throw new HinoteError(`Could not load ${absolute}: file does not exist.`, {

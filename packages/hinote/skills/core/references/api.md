@@ -12,12 +12,13 @@ A deck is a `Hinote`, a Hono app with a route for each slide. It starts with no 
 | `.slide(body)`               | A slide                                                                                       |
 | `.slide(slideOptions, body)` | A slide with options                                                                          |
 | `.slide(child)`              | The slides of another `Hinote`, in its order. Register it as it is; do not map it into slides |
+| `.layout(name, component)`   | A layout its slides pick with `layout: name`; see Layouts below                               |
 
 A body is one JSX element, such as `<h1>Hello</h1>` or `<>...</>`, or a function `(slide) => element` that may be `async`. Use a function when the slide reads its context or awaits something. Text, numbers, arrays, `null`, booleans, and promises are refused when `.slide()` is called, with a hint (`slide-shape`); an array would otherwise print with commas between its elements.
 
 The slides are read back from the instance: `app.slides`, in the order they were registered, as `hinote inspect`, `check`, and `snapshot` read them. Hono's `app.routes` is the URL table, not the slide list.
 
-In a type, `Hinote` is one without `document`, which can be nested; `Hinote<DocumentOptions>` is any of them, such as the deck a server mounts.
+The type parameter is a Hono `Env` with one more key, `Layouts`: `new Hinote<{ Bindings: { DB: D1Database } }>()` types `c.env` as `new Hono<...>()` does, and `Layouts` lists the layouts its slides name (see Layouts). `AnyHinote` is any `Hinote`, such as the deck a server mounts. Only the outermost `Hinote` may set `document`; a nested one that does is refused when it is registered (`deck-option`).
 
 Slide options:
 
@@ -32,6 +33,7 @@ Slide options:
 | `transition` | name \| `{ name, duration, easing }` | How it enters; see Transitions below                                                                              |
 | `css`        | string \| URL \| array               | CSS for this slide only                                                                                           |
 | `pageNumber` | boolean                              | `false` hides the deck's page number on this slide                                                                |
+| `layout`     | name \| `false`                      | The layout it is drawn in; `false` for none, even when the deck has a `"default"`                                 |
 
 A body function receives `{ title, sections, contents, number, total }`: its own `title`, the `section` of each `Hinote` around it, outermost first, `contents`, the sections of the whole deck for a table of contents (see `<Contents>`), and `number` and `total`, its place in the deck from 1, as in `/3`, and how many slides there are. A shared heading can read them instead of repeating the title in the options and the body:
 
@@ -47,6 +49,57 @@ results.slide({ title: "結果" }, (slide) => (
 ));
 export default results;
 ```
+
+### Layouts
+
+A layout is the frame a kind of slide shares, such as a title slide, a section divider, or a slide of code, so a slide picks one by name instead of importing and wrapping a component. Register each with `.layout(name, component)` on the deck; the chain adds the name to the type, so `layout: "titel"` is a type error.
+
+```tsx
+import { Center, Column, Hinote, type LayoutProps } from "hinote";
+
+const Title = ({ children, slide }: LayoutProps) => (
+  <Center>
+    <h1>{slide.title}</h1>
+    {children}
+  </Center>
+);
+const Content = ({ children, slide }: LayoutProps) => (
+  <Column>
+    <h2>{slide.title}</h2>
+    {children}
+  </Column>
+);
+
+export default new Hinote({ document: { title: "Talk" } })
+  .layout("title", Title)
+  .layout("default", Content)
+  .slide({ title: "Talk", layout: "title" }, <p>Name, date</p>)
+  .slide(
+    { title: "Results" },
+    <p>Every slide without a layout gets "default".</p>,
+  )
+  .slide({ layout: false }, <img src="./full.png" />);
+```
+
+- A layout receives the slide's body as `children` and its context as `slide` (the `{ title, sections, contents, number, total }` a body function receives). It may be `async`.
+- A slide with no `layout` is drawn in `"default"` when one is registered, and as it is when none is. `layout: false` is drawn as it is either way.
+- A deck that registers no layouts draws every slide as before.
+- A nested `Hinote` gets the layouts of the `Hinote`s around it when its slides are drawn, so it registers none of its own; it declares their names in its type. Keep the layouts in a module both files import:
+
+```tsx
+// layouts.tsx
+export const layouts = { title: Title, default: Content };
+export type Layouts = typeof layouts;
+
+// results.tsx
+export default new Hinote<{ Layouts: Layouts }>({ section: "Results" }).slide(
+  { title: "Results", layout: "title" },
+  <p>…</p>,
+);
+```
+
+- The nearest `Hinote` with a name wins: a nested one may register its own `"default"` for its slides, as its `theme` and `css` win over the deck's.
+- A name no `Hinote` around the slide registered is an error when the slide is drawn (`layout`), with the nearest registered name in its hint. A name registered twice on one `Hinote` is an error at once.
 
 ### Transitions
 

@@ -12,7 +12,7 @@ import { boot } from "../src/client/boot.ts";
 import { baseHref } from "../src/client/location.ts";
 import type { Sync } from "../src/deck/render.ts";
 import {
-  type DocumentOptions,
+  type AnyHinote,
   Hinote,
   Link,
   Morph,
@@ -65,7 +65,7 @@ const deck = presenting(new Hinote())
 
 // The page a deck answers at `path`, under `mount`, syncing as `sync` says.
 async function pageAt(
-  from: Hinote<DocumentOptions>,
+  from: AnyHinote,
   path: string,
   sync: Sync | undefined,
   mount: string,
@@ -93,7 +93,7 @@ const fetched: { path: string; purpose: string | null }[] = [];
 // the deck answers at that path. The page fetches other slides from the deck.
 async function open(
   url: string,
-  from: Hinote<DocumentOptions> = deck,
+  from: AnyHinote = deck,
   sync?: Sync,
   mount = "",
   answer?: (path: string) => Response | undefined,

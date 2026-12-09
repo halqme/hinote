@@ -18,6 +18,12 @@ import { parseTransition, type Transition } from "./transition.ts";
 // A render function may be async, and so may the components it uses.
 export type SlideRender = (slide: SlideContext) => Child | Promise<Child>;
 
+export type LayoutProps = { children: Child; slide: SlideContext };
+
+export type Layout = (props: LayoutProps) => Child | Promise<Child>;
+
+export type LayoutScope = ReadonlyMap<string, Layout>;
+
 export type SlideOptions = {
   // A name that <Link to> points at. Unique in the deck.
   id?: string;
@@ -33,6 +39,9 @@ export type SlideOptions = {
   // `false` hides the deck's page number on this slide. `true` does nothing
   // unless the deck turned page numbers on.
   pageNumber?: boolean;
+  // The name of a layout a Hinote around the slide registered. Without it the
+  // slide gets the "default" layout when there is one; `false` gets none.
+  layout?: string | false;
 };
 
 export type Slide = {
@@ -45,6 +54,9 @@ export type Slide = {
   readonly styles?: readonly StyleLayer[];
   // Sections of the decks around this slide, outermost first.
   readonly sections?: readonly string[];
+  // The layouts of the decks around this slide, innermost first, so the
+  // nearest one with a name wins.
+  readonly layouts?: readonly LayoutScope[];
 };
 
 const OPTION_KEYS = new Set([
@@ -57,6 +69,7 @@ const OPTION_KEYS = new Set([
   "transition",
   "css",
   "pageNumber",
+  "layout",
 ]);
 
 // Options a Hinote takes for all its slides and a slide does not.
@@ -106,6 +119,16 @@ export function parseSlideOptions(
     if (typeof value.pageNumber !== "boolean")
       throw new HinoteError('Slide option "pageNumber" must be true or false.');
     options.pageNumber = value.pageNumber;
+  }
+  if (value.layout !== undefined) {
+    if (
+      value.layout !== false &&
+      (typeof value.layout !== "string" || value.layout === "")
+    )
+      throw new HinoteError(
+        'Slide option "layout" must be the name of a layout, or false for none.',
+      );
+    options.layout = value.layout;
   }
   return options;
 }

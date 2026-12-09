@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-import type { DocumentOptions, Hinote } from "@hinotejs/core/internal";
+import type { AnyHinote } from "@hinotejs/core/internal";
 import { toSSG } from "hono/ssg";
 
 import { HinoteError } from "../errors.ts";
@@ -16,7 +16,7 @@ import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 // files the slides refer to. Pages link to each other relative to the deck
 // root, so the site works under any path.
 export async function writeSite(
-  deck: Hinote<DocumentOptions>,
+  deck: AnyHinote,
   deckDir: string,
   outDir: string,
 ): Promise<{ pages: string[]; copied: string[] }> {
