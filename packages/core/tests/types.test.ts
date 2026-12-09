@@ -55,7 +55,8 @@ test("layout values, step tags, gaps, and slides that would render wrong are typ
   Play,
   Step,
   Hinote,
-  type DocumentOptions,
+  type AnyHinote,
+  type LayoutProps,
 } from "@hinotejs/core";
 export default new Hinote().slide(() => (
   <Column gap={2} align="center" justify="space-between">
@@ -77,7 +78,6 @@ export default new Hinote().slide(() => (
   </Column>
 ));
 
-// A nested Hinote takes no document; only the outermost one does.
 const part = new Hinote({ section: "Part" })
   .slide(<h1>JSX as it is</h1>)
   .slide({ title: "Titled" }, (slide) => <h2>{slide.title}</h2>);
@@ -90,10 +90,8 @@ const talk = new Hinote({ document: { title: "Talk", aspect: "4:3" } })
       <p>b</p>
     </>,
   );
-// Any Hinote, with or without a document.
-const decks: Hinote<DocumentOptions>[] = [talk, part];
-// @ts-expect-error a Hinote with a document is not nested
-part.slide(talk);
+// Any Hinote, whatever its env.
+const decks: AnyHinote[] = [talk, part];
 // @ts-expect-error a misspelled document option
 new Hinote({ document: { titel: "Talk" } });
 // @ts-expect-error title belongs in document
@@ -106,6 +104,35 @@ talk.slide([<p>a</p>, <p>b</p>]);
 talk.slide({ section: "Part" }, <p>x</p>);
 // @ts-expect-error options come first
 talk.slide(<p>x</p>, { title: "x" });
+
+// A layout name is one the Hinote registered, in the order of the chain.
+const Titled = ({ children, slide }: LayoutProps) => (
+  <main>
+    <h1>{slide.title}</h1>
+    {children}
+  </main>
+);
+const laid = new Hinote()
+  .layout("title", Titled)
+  .layout("default", Titled)
+  .slide({ layout: "title" }, <p>x</p>)
+  .slide({ layout: false }, <p>x</p>);
+// @ts-expect-error a layout no .layout() registered
+laid.slide({ layout: "titel" }, <p>x</p>);
+// @ts-expect-error a Hinote that declares no layouts names none
+new Hinote().slide({ layout: "title" }, <p>x</p>);
+// A nested Hinote declares the layouts it gets from the one around it.
+const layouts = { title: Titled };
+type Layouts = typeof layouts;
+const chapter = new Hinote<{ Layouts: Layouts }>().slide(
+  { layout: "title" },
+  <p>x</p>,
+);
+laid.slide(chapter);
+// The rest of the env is Hono's.
+new Hinote<{ Bindings: { NAME: string } }>().get("/name", (c) =>
+  c.text(c.env.NAME),
+);
 `,
     );
     const run = Bun.spawnSync(

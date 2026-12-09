@@ -4,6 +4,7 @@ import { Hono } from "hono";
 
 import { HinoteError } from "../src/errors.ts";
 import {
+  type AnyHinote,
   Card,
   Center,
   Cite,
@@ -13,6 +14,7 @@ import {
   Flow,
   Grid,
   Hinote,
+  type LayoutProps,
   Link,
   Morph,
   Play,
@@ -181,7 +183,6 @@ describe("Hinote", () => {
     const inner = new Hinote({ document: { lang: "en" } }).slide(
       textSlide("x"),
     );
-    // @ts-expect-error The type allows document on the outermost Hinote only.
     expect(() => new Hinote().slide(inner)).toThrow(HinoteError);
     expect(() =>
       new Hinote().slide({ lang: "ja" } as never, () => <p>x</p>),
@@ -401,20 +402,16 @@ describe("Hinote", () => {
     const inner = new Hinote({ document: { aspect: "4:3" } }).slide(
       textSlide("x"),
     );
-    // @ts-expect-error The type allows document on the outermost Hinote only.
     expect(() => new Hinote().slide(inner)).toThrow(HinoteError);
     const titled = new Hinote({ document: { title: "t" } }).slide(
       textSlide("x"),
     );
-    // @ts-expect-error The type allows document on the outermost Hinote only.
     expect(() => new Hinote().slide(titled)).toThrow(HinoteError);
     const numbered = new Hinote({ document: { pageNumber: true } }).slide(
       textSlide("x"),
     );
-    // @ts-expect-error The type allows document on the outermost Hinote only.
     expect(() => new Hinote().slide(numbered)).toThrow(HinoteError);
     // The error names what was set and where it belongs.
-    // @ts-expect-error The type allows document on the outermost Hinote only.
     expect(() => new Hinote().slide(inner)).toThrow(
       expect.objectContaining({
         code: "deck-option",
@@ -1618,6 +1615,122 @@ describe("theme and output", () => {
       throw new Error("boom");
     });
     await expect(deckOf(slide).render()).rejects.toThrow("boom");
+  });
+});
+
+describe("layouts", () => {
+  const Framed = ({ children, slide }: LayoutProps) => (
+    <div class="framed">
+      <h1>{slide.title}</h1>
+      {children}
+      <footer>
+        {slide.number} of {slide.total}
+      </footer>
+    </div>
+  );
+  const Plain = ({ children }: LayoutProps) => (
+    <div class="plain">{children}</div>
+  );
+  const page = async (deck: AnyHinote, path: string) =>
+    (await deck.request(path)).text();
+
+  test("a slide is drawn inside the layout it names, which reads its SlideContext", async () => {
+    const deck = new Hinote()
+      .layout("framed", Framed)
+      .slide({ title: "Results", layout: "framed" }, <p>body</p>)
+      .slide(<p>bare</p>);
+    const first = await page(deck, "/1");
+    expect(first).toContain(
+      '<div class="framed"><h1>Results</h1><p>body</p><footer>1 of 2</footer></div>',
+    );
+    // No "default", so a slide that names none is drawn as it is.
+    const second = await page(deck, "/2");
+    expect(second).toContain("<p>bare</p>");
+    expect(second).not.toContain('class="framed"');
+  });
+
+  test('"default" is for slides that name none, and layout: false opts out', async () => {
+    const deck = new Hinote()
+      .layout("default", Plain)
+      .layout("framed", Framed)
+      .slide(<p>one</p>)
+      .slide({ layout: false }, <p>two</p>)
+      .slide({ layout: "framed" }, <p>three</p>);
+    expect(await page(deck, "/1")).toContain(
+      '<div class="plain"><p>one</p></div>',
+    );
+    const two = await page(deck, "/2");
+    expect(two).toContain("<p>two</p>");
+    expect(two).not.toContain('class="plain"');
+    const three = await page(deck, "/3");
+    expect(three).toContain('class="framed"');
+    expect(three).not.toContain('class="plain"');
+  });
+
+  test("a nested Hinote's slides find the layouts of the Hinotes around it when drawn, and its own win", async () => {
+    const chapter = new Hinote<{
+      Layouts: { framed: typeof Framed; default: typeof Plain };
+    }>()
+      .slide({ layout: "framed" }, <p>inner</p>)
+      .slide(<p>unnamed</p>);
+    const own = new Hinote()
+      .layout("framed", Plain)
+      .slide({ layout: "framed" }, <p>own</p>);
+    const deck = new Hinote()
+      .slide(chapter)
+      .slide(own)
+      // Registered after the slides that use it, and still found.
+      .layout("framed", Framed)
+      .layout("default", Plain);
+    expect(await page(deck, "/1")).toContain('class="framed"');
+    expect(await page(deck, "/2")).toContain(
+      '<div class="plain"><p>unnamed</p></div>',
+    );
+    const third = await page(deck, "/3");
+    expect(third).toContain('<div class="plain"><p>own</p></div>');
+    expect(third).not.toContain('class="framed"');
+  });
+
+  test("an async layout is awaited", async () => {
+    const deck = new Hinote()
+      .layout("default", async ({ children }: LayoutProps) => (
+        <div class="late">
+          {await Promise.resolve("later")}
+          {children}
+        </div>
+      ))
+      .slide(<p>x</p>);
+    expect(await page(deck, "/1")).toContain(
+      '<div class="late">later<p>x</p></div>',
+    );
+  });
+
+  test("a layout no Hinote registered is an error that names the nearest", async () => {
+    const chapter = new Hinote<{ Layouts: { framd: typeof Framed } }>().slide(
+      { layout: "framd" },
+      <p>x</p>,
+    );
+    const deck = new Hinote().layout("framed", Framed).slide(chapter);
+    await expect(deck.renderSlide(0)).rejects.toMatchObject({
+      code: "layout",
+      message: expect.stringContaining('Slide 1 uses layout "framd"'),
+      hint: expect.stringContaining('"framed"'),
+    });
+  });
+
+  test("refuses a name registered twice, a layout that is not a component, and a layout option that is not a name", () => {
+    const deck = new Hinote().layout("framed", Framed);
+    expect(() => deck.layout("framed", Plain)).toThrow(
+      expect.objectContaining({ code: "layout" }),
+    );
+    expect(() =>
+      // @ts-expect-error not a component
+      new Hinote().layout("framed", <div />),
+    ).toThrow(expect.objectContaining({ code: "layout" }));
+    expect(() =>
+      // @ts-expect-error true is not a layout name
+      new Hinote().slide({ layout: true }, <p>x</p>),
+    ).toThrow('Slide option "layout"');
   });
 });
 

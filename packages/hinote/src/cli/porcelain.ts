@@ -5,7 +5,7 @@ import { watch } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import type { DocumentOptions, Hinote } from "@hinotejs/core/internal";
+import type { AnyHinote } from "@hinotejs/core/internal";
 
 import { copyAssets, embedAssets } from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
@@ -198,7 +198,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // the server could read the notes and drive the slides.
     if (isLoopback(host)) process.env.HINOTE_PRESENTER = "1";
     const presenting = process.env.HINOTE_PRESENTER === "1";
-    const prepare = async (loaded: Hinote<DocumentOptions>) => {
+    const prepare = async (loaded: AnyHinote) => {
       loaded.live = true;
       await serveScripts(loaded);
       return loaded;

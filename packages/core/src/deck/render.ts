@@ -2,6 +2,7 @@ import { type Child, jsx } from "hono/jsx";
 
 import clientScript from "../client/script.ts";
 import { HinoteError } from "../errors.ts";
+import { didYouMean } from "../suggest.ts";
 import { type CssSource, loadCss, scopeCss, type StyleLayer } from "./css.ts";
 // `view` and `presenter` are the pages the deck serves, one slide each, and
 // sync through it. `static` is the single file from `hinote build --single`:
@@ -23,7 +24,7 @@ import { elementHtml } from "../components/html.ts";
 import { repeatedMorph } from "../components/morph.tsx";
 import { gatherScripts } from "../components/script.tsx";
 import { numberSteps } from "../components/step.tsx";
-import type { Slide } from "./slide.ts";
+import type { Layout, Slide } from "./slide.ts";
 import {
   defaultTheme,
   mergeTheme,
@@ -475,14 +476,44 @@ function context(
   };
 }
 
-// A slide's body as HTML with its steps numbered. Every kind of page shows
-// the same body; links, citations, and notes are filled in for each.
+// The layout a slide is drawn in: the one it names, or "default", from the
+// nearest Hinote around it that registered one by that name.
+function layoutOf(slide: Slide, number: number): Layout | undefined {
+  const name = slide.options.layout;
+  if (name === false) return undefined;
+  const scopes = slide.layouts ?? [];
+  for (const scope of scopes) {
+    const layout = scope.get(name ?? "default");
+    if (layout) return layout;
+  }
+  if (name === undefined) return undefined;
+  const known = [...new Set(scopes.flatMap((scope) => [...scope.keys()]))];
+  throw new HinoteError(
+    `Slide ${number} uses layout "${name}", but no Hinote around it registers one by that name.`,
+    {
+      code: "layout",
+      hint:
+        known.length > 0
+          ? didYouMean(name, known)
+          : `Register it on the deck: app.layout("${name}", Component).`,
+    },
+  );
+}
+
+// A slide's body as HTML with its steps numbered, inside its layout. Every
+// kind of page shows the same body; links, citations, and notes are filled
+// in for each.
 export async function slideBody(
   slide: Slide,
   place: Pick<SlideContext, "contents" | "number" | "total">,
 ): Promise<string> {
+  const layout = layoutOf(slide, place.number);
+  const ctx = context(slide, place);
+  const body = await slide.render(ctx);
   return numberSteps(
-    await elementHtml(await slide.render(context(slide, place))),
+    await elementHtml(
+      layout ? jsx(layout, { slide: ctx, children: body }) : body,
+    ),
   );
 }
 

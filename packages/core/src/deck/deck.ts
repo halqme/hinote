@@ -1,6 +1,6 @@
 import { fnv1a } from "@hinotejs/shared";
 import type { ContentsEntry, Theme } from "@hinotejs/types";
-import { type Context, Hono } from "hono";
+import { type Context, type Env, Hono } from "hono";
 import { env } from "hono/adapter";
 import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
@@ -31,6 +31,8 @@ import {
   type Sync,
 } from "./render.ts";
 import {
+  type Layout,
+  type LayoutScope,
   parseSlideOptions,
   type Slide,
   type SlideOptions,
@@ -80,6 +82,26 @@ type DeckIndex = {
   indices: ReadonlyMap<Slide, number>;
   sections: ReturnType<typeof outline>;
   targets: ReadonlyMap<string, number>;
+};
+
+// A Hono `Env` with the layouts the deck's slides may name. A nested Hinote
+// declares the layouts it uses, `new Hinote<{ Layouts: Layouts }>()`, and
+// gets them from the Hinote it is registered in when its slides are drawn,
+// as a Hono sub-app declares the `Variables` its parent's middleware sets.
+export type HinoteEnv = Env & {
+  Layouts?: Readonly<Record<string, Layout>>;
+};
+
+// Any Hinote, whatever its env, such as the deck a server mounts.
+// oxlint-disable-next-line typescript/no-explicit-any
+export type AnyHinote = Hinote<any>;
+
+// The names a slide of a Hinote with env `E` may give as `layout`.
+type LayoutName<E> = E extends { Layouts: infer L } ? keyof L & string : never;
+
+// Slide options with `layout` limited to the names the Hinote declares.
+export type SlideOptionsOf<E> = Omit<SlideOptions, "layout"> & {
+  layout?: LayoutName<E> | false;
 };
 
 // What a slide shows: one JSX element, or a function that returns what to
@@ -263,14 +285,8 @@ export function parseDeckOptions(
   return options;
 }
 
-// Only the keys of `Shape`: a key beside them is `never`, so a misspelled
-// document option is a type error, not a new property of `Doc`.
-type Exact<Value, Shape> = {
-  [Key in Exclude<keyof Value, keyof Shape>]: never;
-};
-
 // Duck-typed because `hinote dev` loads the deck with its own bundled copy of hinote.
-export function isDeck(value: unknown): value is Hinote<DocumentOptions> {
+export function isDeck(value: unknown): value is AnyHinote {
   return (
     isPlainObject(value) &&
     value.kind === "deck" &&
@@ -369,7 +385,7 @@ function slidesOf(args: readonly unknown[]): readonly Slide[] {
 
 // A nested Hinote lends its theme, transition, and CSS to its slides; a
 // slide's own still wins. Its section is on its slides already.
-function nestedSlides(deck: Hinote<DocumentOptions>): Slide[] {
+function nestedSlides(deck: AnyHinote): Slide[] {
   if (deck.config.document)
     throw new HinoteError(
       'A nested Hinote sets "document", which only the outermost one can set.',
@@ -400,12 +416,12 @@ function nestedSlides(deck: Hinote<DocumentOptions>): Slide[] {
 // your own on any runtime that runs Hono can mount it with
 // `app.route("/talk", deck)`.
 //
-// `Doc` is the `document` it was built with. Only a Hinote without one, the
-// plain `Hinote` type, can be registered in another, since only the outermost
-// one sets the document. `Hinote<DocumentOptions>` is any Hinote.
-export class Hinote<Doc extends DocumentOptions = never> extends Hono {
+// `E` is a Hono `Env`, passed on to Hono, with the layouts its slides may
+// name (see HinoteEnv). Only the outermost Hinote sets `document`; a nested
+// one that sets it is refused when it is registered.
+export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   readonly kind = "deck";
-  readonly config: ParsedDeckOptions & { readonly document?: Doc };
+  readonly config: ParsedDeckOptions;
   // Whether /presenter, sync, and the pointer are served. Left undefined,
   // they are served only where HINOTE_PRESENTER=1 is in the environment the
   // request runs in, as Hono's `env(c)` reads it (process.env on Node and
@@ -421,28 +437,22 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
   // CLI writes its own.
   importMap?: Readonly<Record<string, string>>;
   readonly #slides: Slide[] = [];
+  // The layouts `.layout()` registered here. Slides hold the map itself, so a
+  // layout registered after them is still found when they are drawn.
+  readonly #layouts = new Map<string, Layout>();
   readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
   readonly #bodies = new Map<Slide, Promise<string>>();
   #index: DeckIndex | undefined;
 
-  constructor(
-    options: Omit<DeckOptions, "document"> & {
-      document?: Doc & Exact<Doc, DocumentOptions>;
-    } = {},
-  ) {
+  constructor(options: DeckOptions = {}) {
     super();
     if (!isPlainObject(options))
       throw new HinoteError("new Hinote() takes an options object.", {
         code: "deck-option",
         hint: 'Pass the options as an object, such as new Hinote({ section: "Results" }).',
       });
-    // The document parsed is the one given, which `Doc` describes; the parser
-    // checks values and cannot carry the type through.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    this.config = parseDeckOptions(options) as ParsedDeckOptions & {
-      readonly document?: Doc;
-    };
+    this.config = parseDeckOptions(options);
     // A deck built while pages are open is an edited deck (`bun --hot`, `hinote dev`).
     syncHub().reloadAll();
 
@@ -516,25 +526,67 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
    * one. Slides are in the order `.slide()` is called.
    */
   slide(body: SlideBody): this;
-  /** A slide with options, such as its title and notes. */
-  slide(options: SlideOptions, body: SlideBody): this;
+  /** A slide with options, such as its title, notes, and layout. */
+  slide(options: SlideOptionsOf<E>, body: SlideBody): this;
   /**
    * The slides of a nested Hinote, in its order, with its section, theme,
-   * transition, and CSS.
+   * transition, CSS, and layouts.
    */
-  slide(child: Hinote): this;
+  slide(child: AnyHinote): this;
   slide(...args: [unknown, unknown?]): this {
     this.#register(slidesOf(args));
     return this;
   }
 
+  /**
+   * A layout a slide picks by name, `{ layout: "title" }`: a component that
+   * receives the slide's body as `children` and its SlideContext as `slide`. A
+   * slide with no `layout` gets "default" when there is one, and `layout:
+   * false` gets none. The slides of nested Hinotes find it too, unless their
+   * own Hinote registers one by the same name.
+   */
+  layout<N extends string>(
+    name: N,
+    component: Layout,
+  ): Hinote<E & { Layouts: Record<N, Layout> }> {
+    if (typeof name !== "string" || name === "")
+      throw new HinoteError(".layout() takes a name first.", {
+        code: "layout",
+        hint: 'Write app.layout("title", TitleLayout).',
+      });
+    if (typeof component !== "function")
+      throw new HinoteError(`Layout "${name}" must be a component.`, {
+        code: "layout",
+        hint: `Pass a function that takes { children, slide }: app.layout("${name}", ({ children }) => <main>{children}</main>).`,
+      });
+    if (this.#layouts.has(name))
+      throw new HinoteError(`Layout "${name}" is registered twice.`, {
+        code: "layout",
+        hint: "Register each name once on a Hinote. A nested Hinote may register its own by the same name.",
+      });
+    this.#layouts.set(name, component);
+    // Pages drawn before were drawn without it.
+    this.#forget();
+    // The same Hinote, with one more layout name in its type.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return this as unknown as Hinote<E & { Layouts: Record<N, Layout> }>;
+  }
+
   #register(slides: readonly Slide[]): void {
     const section = this.config.section;
     for (const added of slides) {
+      const layouts: readonly LayoutScope[] = [
+        ...(added.layouts ?? []),
+        this.#layouts,
+      ];
       const slide =
         section === undefined
-          ? added
-          : { ...added, sections: [section, ...(added.sections ?? [])] };
+          ? { ...added, layouts }
+          : {
+              ...added,
+              layouts,
+              sections: [section, ...(added.sections ?? [])],
+            };
       const index = this.#slides.length;
       try {
         for (const role of ["view", "presenter"] as const)
@@ -554,7 +606,11 @@ export class Hinote<Doc extends DocumentOptions = never> extends Hono {
       }
       this.#slides.push(slide);
     }
-    // Pages drawn before hold the deck as it was.
+    this.#forget();
+  }
+
+  // Pages drawn before hold the deck as it was.
+  #forget(): void {
     this.#index = undefined;
     this.#bodies.clear();
     this.#drawn.clear();

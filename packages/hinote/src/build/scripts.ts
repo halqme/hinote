@@ -3,9 +3,8 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  type DocumentOptions,
+  type AnyHinote,
   fileImports,
-  type Hinote,
 } from "@hinotejs/core/internal";
 
 import { HinoteError } from "../errors.ts";
@@ -98,9 +97,7 @@ function inlineMap(scripts: Scripts): Record<string, string> {
 // and has the deck answer SCRIPTS_DIR, as a site serves its bundled scripts.
 // The deck belongs to one load: `hinote dev` bundles again when it loads the
 // deck again.
-export async function serveScripts(
-  deck: Hinote<DocumentOptions>,
-): Promise<Scripts> {
+export async function serveScripts(deck: AnyHinote): Promise<Scripts> {
   const scripts = await bundleScripts(await deck.render());
   deck.importMap = { ...deck.importMap, ...servedMap(scripts) };
   deck.get(`/${SCRIPTS_DIR}/:name`, (c) => {
@@ -115,9 +112,7 @@ export async function serveScripts(
 }
 
 // The deck as one HTML file, with every file its slides import inside it.
-export async function renderSingle(
-  deck: Hinote<DocumentOptions>,
-): Promise<string> {
+export async function renderSingle(deck: AnyHinote): Promise<string> {
   const scripts = await bundleScripts(await deck.render());
   deck.importMap = { ...deck.importMap, ...inlineMap(scripts) };
   return deck.render();
