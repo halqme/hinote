@@ -41,8 +41,6 @@ function deckOf(...slides: Hinote[]) {
   return app;
 }
 
-// The deck behind presenter({ enabled: true }), as a server of its own
-// serves it with the presenter view, sync, and pointer on.
 function served(deck: AnyHinote) {
   return new Hono().use(presenter({ enabled: true })).route("/", deck);
 }

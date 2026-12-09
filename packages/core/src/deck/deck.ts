@@ -443,7 +443,6 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     // A deck built while pages are open is an edited deck (`bun --hot`, `hinote dev`).
     syncHub().reloadAll();
 
-    // Whether /presenter, sync, and the pointer are served (see presenter.ts).
     this.use(presenter());
 
     // A deck with no slides still answers at its root, with an empty stage.
