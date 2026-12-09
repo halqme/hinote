@@ -18,6 +18,7 @@ import {
   Link,
   Morph,
   Play,
+  presenter,
   Progress,
   References,
   Row,
@@ -40,18 +41,10 @@ function deckOf(...slides: Hinote[]) {
   return app;
 }
 
-// A deck that serves the presenter view, sync, and pointer whatever the
-// environment says.
-function presenting<T extends { presenter?: boolean }>(deck: T): T {
-  deck.presenter = true;
-  return deck;
-}
-
-// A deck with the presenter view, sync, and pointer turned on.
-function presenterDeckOf(...slides: Hinote[]) {
-  const app = presenting(new Hinote());
-  for (const slide of slides) app.slide(slide);
-  return app;
+// The deck behind presenter({ enabled: true }), as a server of its own
+// serves it with the presenter view, sync, and pointer on.
+function served(deck: AnyHinote) {
+  return new Hono().use(presenter({ enabled: true })).route("/", deck);
 }
 
 describe("Hinote", () => {
@@ -1558,9 +1551,9 @@ describe("theme and output", () => {
     // Parses the inlined client script without running it.
     // oxlint-disable-next-line typescript/no-implied-eval
     expect(() => new Function(script)).not.toThrow();
-    const served = await deck.request("/_hinote/client.js");
-    expect(served.headers.get("content-type")).toContain("text/javascript");
-    expect(script).toContain((await served.text()).trim());
+    const runtime = await deck.request("/_hinote/client.js");
+    expect(runtime.headers.get("content-type")).toContain("text/javascript");
+    expect(script).toContain((await runtime.text()).trim());
   });
 
   test("spacing.safe is the default slide padding", async () => {
@@ -1749,7 +1742,7 @@ describe("layouts", () => {
 });
 
 describe("deck as a Hono app", () => {
-  test("serves the presenter view where HINOTE_PRESENTER=1 is in the environment, and the deck's own setting wins", async () => {
+  test("serves the presenter view where HINOTE_PRESENTER=1 is in the environment, and a presenter() in front decides over it", async () => {
     const deck = new Hinote().slide({ notes: "secret notes" }, <p>x</p>);
     const before = process.env.HINOTE_PRESENTER;
     try {
@@ -1762,9 +1755,10 @@ describe("deck as a Hono app", () => {
       expect(await (await deck.request("/")).text()).toContain(
         'data-sync="server"',
       );
-      deck.presenter = false;
-      expect((await deck.request("/presenter")).status).toBe(404);
-      deck.presenter = undefined;
+      const off = new Hono()
+        .use(presenter({ enabled: false }))
+        .route("/", deck);
+      expect((await off.request("/presenter")).status).toBe(404);
       // Only "1" turns it on.
       process.env.HINOTE_PRESENTER = "true";
       expect((await deck.request("/presenter")).status).toBe(404);
@@ -1772,6 +1766,35 @@ describe("deck as a Hono app", () => {
       if (before === undefined) delete process.env.HINOTE_PRESENTER;
       else process.env.HINOTE_PRESENTER = before;
     }
+  });
+
+  test("a middleware in front can decide per request, and the deck's routes read the decision from c.var", async () => {
+    const deck = new Hinote().slide({ notes: "secret notes" }, <p>x</p>);
+    deck.get("/whoami", (c) => c.text(String(c.var.presenter)));
+    const app = new Hono()
+      .use("/talk/*", async (c, next) => {
+        if (c.req.header("authorization") === "speaker")
+          c.set("presenter", true);
+        await next();
+      })
+      .route("/talk", deck);
+    const speaker = { headers: { authorization: "speaker" } };
+    expect((await app.request("/talk/presenter", speaker)).status).toBe(200);
+    expect((await app.request("/talk/presenter")).status).toBe(404);
+    expect(await (await app.request("/talk/whoami", speaker)).text()).toBe(
+      "true",
+    );
+  });
+
+  test("presenter() takes only enabled, true or false", () => {
+    // @ts-expect-error not an option
+    expect(() => presenter({ on: true })).toThrow(
+      expect.objectContaining({ code: "presenter-option" }),
+    );
+    // @ts-expect-error not a boolean
+    expect(() => presenter({ enabled: "yes" })).toThrow(
+      expect.objectContaining({ code: "presenter-option" }),
+    );
   });
 
   test("refuses document: { presenter }, and says the environment turns it on", () => {
@@ -1810,13 +1833,9 @@ describe("deck as a Hono app", () => {
   });
 
   test("has a route for each slide, and each answers with that slide alone", async () => {
-    const deck = presenterDeckOf(
-      textSlide("one"),
-      textSlide("two"),
-      textSlide("three"),
-    );
+    const deck = deckOf(textSlide("one"), textSlide("two"), textSlide("three"));
     const page = async (path: string) => {
-      const response = await deck.request(path);
+      const response = await served(deck).request(path);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toContain("text/html");
       return response.text();
@@ -1841,9 +1860,9 @@ describe("deck as a Hono app", () => {
     expect(second).toContain('<link rel="prev" href="1"/>');
     expect(second).toContain('<link rel="next" href="3"/>');
     expect(second).toContain('data-hinote-count="3"');
-    const presenter = await page("/presenter/2");
-    expect(presenter).toContain('<link rel="next" href="presenter/3"/>');
-    expect(presenter).toContain('id="hinote-panel"');
+    const panel = await page("/presenter/2");
+    expect(panel).toContain('<link rel="next" href="presenter/3"/>');
+    expect(panel).toContain('id="hinote-panel"');
     expect(second).not.toContain('id="hinote-panel"');
     // Following rel="next" from a page reaches the next slide.
     const next = /<link rel="next" href="([^"]*)"/.exec(second)?.[1];
@@ -1854,7 +1873,7 @@ describe("deck as a Hono app", () => {
     // slide number.
     expect(await page("/1")).toBe(await page("/"));
     for (const path of ["/4", "/2/1"])
-      expect((await deck.request(path)).status).toBe(404);
+      expect((await served(deck).request(path)).status).toBe(404);
   });
 
   test("the single file carries the runtime, and the slides read one by one for check do not", async () => {
@@ -1879,9 +1898,9 @@ describe("deck as a Hono app", () => {
 
   test("a presenter page is the same size whatever the number of slides", async () => {
     const page = async (count: number) => {
-      const deck = presenting(new Hinote());
+      const deck = new Hinote();
       for (let i = 0; i < count; i++) deck.slide(<p>slide</p>);
-      return (await deck.request("/presenter/2")).text();
+      return (await served(deck).request("/presenter/2")).text();
     };
     const small = await page(3);
     const large = await page(300);
@@ -1894,35 +1913,35 @@ describe("deck as a Hono app", () => {
   test("a slide's body runs once for its view, presenter, and single page, and again after it fails", async () => {
     let runs = 0;
     let fail = true;
-    const deck = presenting(new Hinote())
+    const deck = new Hinote()
       .slide(() => {
         runs++;
         if (fail) throw new Error("not yet");
         return <p>ready</p>;
       })
       .slide(<p>two</p>);
-    expect((await deck.request("/1")).status).toBe(500);
+    expect((await served(deck).request("/1")).status).toBe(500);
     fail = false;
     for (const path of ["/1", "/presenter/1", "/2", "/presenter/2"])
-      expect(await (await deck.request(path)).text()).toContain("<p>");
+      expect(await (await served(deck).request(path)).text()).toContain("<p>");
     expect(await deck.render()).toContain("<p>ready</p>");
     expect(await deck.renderSlide(0, "presenter")).toContain("<p>ready</p>");
     expect(runs).toBe(2);
   });
 
   test("pages share one stylesheet and runtime, and a slide's own CSS comes with its page", async () => {
-    const deck = presenterDeckOf(
+    const deck = deckOf(
       textSlide("one"),
       new Hinote().slide({ css: ".mine{color:red}" }, () => (
         <p class="mine">two</p>
       )),
     );
-    const first = await (await deck.request("/")).text();
-    const second = await (await deck.request("/2")).text();
+    const first = await (await served(deck).request("/")).text();
+    const second = await (await served(deck).request("/2")).text();
     const stylesheet = /<link rel="stylesheet" href="([^"]*)"/.exec(first)?.[1];
     expect(stylesheet).toMatch(/^_hinote\/deck\.css\?v=/);
     expect(second).toContain(`<link rel="stylesheet" href="${stylesheet}"/>`);
-    const css = await deck.request(`/${stylesheet}`);
+    const css = await served(deck).request(`/${stylesheet}`);
     expect(css.headers.get("content-type")).toContain("text/css");
     expect(await css.text()).toContain("@layer hinote,");
     // A slide's own CSS is on its page alone.
@@ -1930,7 +1949,7 @@ describe("deck as a Hono app", () => {
     expect(second).toMatch(/<style data-hinote-slide="2">[^<]*\.mine/);
     const script = /<script src="([^"]*)"/.exec(first)?.[1];
     expect(script).toMatch(/^_hinote\/client\.js\?v=/);
-    expect((await deck.request(`/${script}`)).status).toBe(200);
+    expect((await served(deck).request(`/${script}`)).status).toBe(200);
   });
 
   test("middleware in front of the deck runs for every slide that is opened", async () => {
@@ -1951,7 +1970,7 @@ describe("deck as a Hono app", () => {
   });
 
   test("relative URLs in slides resolve against the deck root on every page", async () => {
-    const deck = presenterDeckOf(
+    const deck = deckOf(
       new Hinote().slide(() => <img src="./pic.png" alt="" />),
       textSlide("two"),
     );
@@ -1969,8 +1988,10 @@ describe("deck as a Hono app", () => {
         new URL((await baseOf(app, path)) ?? "", `http://h${path}`),
       ).pathname;
     for (const path of ["/", "/1", "/2", "/presenter", "/presenter/2"])
-      expect(await resolved(deck, path)).toBe("/pic.png");
-    const app = new Hono().route("/talk", deck);
+      expect(await resolved(served(deck), path)).toBe("/pic.png");
+    const app = new Hono()
+      .use(presenter({ enabled: true }))
+      .route("/talk", deck);
     for (const path of ["/talk", "/talk/1", "/talk/2", "/talk/presenter/2"])
       expect(await resolved(app, path)).toBe("/talk/pic.png");
     // The built file resolves images next to itself.
@@ -1978,15 +1999,17 @@ describe("deck as a Hono app", () => {
   });
 
   test("keeps Hono routing, including routes the author adds and mounting", async () => {
-    const deck = presenterDeckOf(textSlide("one"));
+    const deck = deckOf(textSlide("one"));
     deck.get("/hello", (c) => c.text("hi"));
     deck.options("/hello", (c) => c.body(null, 204));
-    expect(await (await deck.request("/hello")).text()).toBe("hi");
-    expect((await deck.request("/hello", { method: "OPTIONS" })).status).toBe(
-      204,
-    );
+    expect(await (await served(deck).request("/hello")).text()).toBe("hi");
+    expect(
+      (await served(deck).request("/hello", { method: "OPTIONS" })).status,
+    ).toBe(204);
 
-    const app = new Hono().route("/talk", deck);
+    const app = new Hono()
+      .use(presenter({ enabled: true }))
+      .route("/talk", deck);
     expect(await (await app.request("/talk/presenter")).text()).toContain(
       "one",
     );
@@ -2007,14 +2030,10 @@ describe("deck as a Hono app", () => {
 });
 
 describe("sync over the deck server", () => {
-  async function listen(
-    deck: ReturnType<typeof presenterDeckOf>,
-    id: string,
-    channel = "",
-  ) {
+  async function listen(deck: AnyHinote, id: string, channel = "") {
     const controller = new AbortController();
     const query = new URLSearchParams({ id, channel });
-    const response = await deck.request(`/_hinote/events?${query}`, {
+    const response = await served(deck).request(`/_hinote/events?${query}`, {
       signal: controller.signal,
     });
     expect(response.headers.get("content-type")).toContain("text/event-stream");
@@ -2036,15 +2055,15 @@ describe("sync over the deck server", () => {
     return { next, close: () => controller.abort() };
   }
 
-  const send = (deck: ReturnType<typeof presenterDeckOf>, body: string) =>
-    deck.request("/_hinote/sync", {
+  const send = (deck: AnyHinote, body: string) =>
+    served(deck).request("/_hinote/sync", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body,
     });
 
   test("relays a message to the other pages, not back to the sender", async () => {
-    const deck = presenterDeckOf(textSlide("x"));
+    const deck = deckOf(textSlide("x"));
     const a = await listen(deck, "a");
     const b = await listen(deck, "b");
     try {
@@ -2069,7 +2088,7 @@ describe("sync over the deck server", () => {
   });
 
   test("pages on another channel do not follow", async () => {
-    const deck = presenterDeckOf(textSlide("x"));
+    const deck = deckOf(textSlide("x"));
     const talk = await listen(deck, "talk", "/talk");
     const other = await listen(deck, "other", "/other");
     try {
@@ -2093,7 +2112,7 @@ describe("sync over the deck server", () => {
   });
 
   test("building a deck while pages are open tells them to reload", async () => {
-    const deck = presenterDeckOf(textSlide("old"));
+    const deck = deckOf(textSlide("old"));
     const page = await listen(deck, "page", "/talk");
     try {
       // What `bun --hot` and `hinote dev` do when deck.tsx changes.
@@ -2105,10 +2124,10 @@ describe("sync over the deck server", () => {
   });
 
   test("refuses bodies that are not sync messages", async () => {
-    const deck = presenterDeckOf(textSlide("x"));
+    const deck = deckOf(textSlide("x"));
     expect((await send(deck, "nope")).status).toBe(400);
     // The page sends JSON; a form or a plain text body is not a message.
-    const plain = await deck.request("/_hinote/sync", {
+    const plain = await served(deck).request("/_hinote/sync", {
       method: "POST",
       body: JSON.stringify({ channel: "", from: "a", message: {} }),
     });

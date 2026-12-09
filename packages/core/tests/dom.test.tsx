@@ -46,14 +46,7 @@ class FakeChannel {
   close() {}
 }
 
-// A deck that serves the presenter view, sync, and pointer whatever the
-// environment says.
-function presenting<T extends { presenter?: boolean }>(deck: T): T {
-  deck.presenter = true;
-  return deck;
-}
-
-const deck = presenting(new Hinote())
+const deck = new Hinote()
   .slide({ notes: "first notes" }, () => <p>one</p>)
   .slide({ notes: "second notes" }, () => (
     <ul>
@@ -1204,7 +1197,7 @@ describe("window.hinote", () => {
 
 describe("the presenter view", () => {
   test("notes show their structure, plain notes read as before, and HTML stays text", async () => {
-    const noted = presenting(new Hinote())
+    const noted = new Hinote()
       .slide(
         {
           notes:
@@ -1297,7 +1290,7 @@ describe("the presenter view", () => {
   });
 
   test("shows progress in the side column, the next slide under it, and titles only in the overview", async () => {
-    const titled = presenting(new Hinote())
+    const titled = new Hinote()
       .slide({ title: "Open", notes: "Say this." }, () => <p>a</p>)
       .slide({ title: "Method" }, () => (
         <ul>
@@ -1361,7 +1354,7 @@ describe("the presenter view", () => {
   });
 
   test("notes are shown when a slide has them, and not when it does not", async () => {
-    const noted = presenting(new Hinote())
+    const noted = new Hinote()
       .slide({ notes: "# Claim\n\nSay this." }, () => <p>a</p>)
       .slide(() => <p>b</p>);
     await open("http://localhost/presenter", noted);
@@ -1376,7 +1369,7 @@ describe("the presenter view", () => {
   });
 
   test("the audience page carries neither speaker notes nor slide titles", async () => {
-    const titled = presenting(new Hinote()).slide(
+    const titled = new Hinote().slide(
       { title: "Open", notes: "secret" },
       () => <p>a</p>,
     );
