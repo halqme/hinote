@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/d2",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "<D2> for hinote: D2 diagrams rendered as SVG while the slide renders",
   "keywords": [
     "d2",
