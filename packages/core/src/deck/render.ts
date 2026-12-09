@@ -23,7 +23,7 @@ import {
 import { elementHtml } from "../components/html.ts";
 import { repeatedMorph } from "../components/morph.tsx";
 import { gatherScripts } from "../components/script.tsx";
-import { numberSteps } from "../components/step.tsx";
+import { numberSteps, stepsIn } from "../components/step.tsx";
 import type { Layout, Slide } from "./slide.ts";
 import {
   defaultTheme,
@@ -762,7 +762,10 @@ export async function singlePage(
             dangerouslySetInnerHTML: { __html: rest.join("") },
           })
         : null,
-      audienceChrome("static"),
+      // One slide with no steps has nowhere to move.
+      rest.length > 0 || stepsIn(first ?? "").size > 0
+        ? audienceChrome("static")
+        : null,
       runtime
         ? jsx("script", { dangerouslySetInnerHTML: { __html: SCRIPT } })
         : null,
