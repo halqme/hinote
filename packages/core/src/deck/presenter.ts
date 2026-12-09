@@ -6,9 +6,7 @@ import { isPlainObject } from "../guards.ts";
 
 declare module "hono" {
   interface ContextVariableMap {
-    // Whether this request may see the presenter view, sync, and the
-    // pointer, as presenter() decided it.
-    presenter: boolean;
+    presenter?: boolean;
   }
 }
 
@@ -20,23 +18,17 @@ export type PresenterOptions = {
   enabled?: boolean;
 };
 
-// What a presenter() in front decided, else HINOTE_PRESENTER=1 in the
-// environment the request runs in, as Hono's env(c) reads it: process.env on
-// Node and Bun, the bindings on Workers. A deck deployed without either keeps
-// its notes to itself.
-export function isPresenting(c: Context): boolean {
-  const decided: unknown = c.get("presenter");
-  return typeof decided === "boolean"
-    ? decided
-    : env<PresenterEnv>(c).HINOTE_PRESENTER === "1";
+function isPresenting(c: Context): boolean {
+  return c.get("presenter") ?? env<PresenterEnv>(c).HINOTE_PRESENTER === "1";
 }
 
 /**
  * Decides whether the decks behind it serve the presenter view, sync, and the
  * pointer, and sets `c.var.presenter`. Every Hinote runs one with no options,
- * which follows HINOTE_PRESENTER=1. Put one in front of a mounted deck to
- * decide in code, for every request or after an auth check: `app.use("/talk/*",
- * basicAuth(...), presenter({ enabled: true }))`.
+ * which keeps a decision made in front of it and otherwise follows
+ * HINOTE_PRESENTER=1. Put one in front of a mounted deck to decide in code, for
+ * every request or after an auth check: `app.use("/talk/*", basicAuth(...),
+ * presenter({ enabled: true }))`.
  */
 export function presenter(options: PresenterOptions = {}): MiddlewareHandler {
   if (!isPlainObject(options))
