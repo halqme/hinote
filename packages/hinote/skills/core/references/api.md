@@ -101,6 +101,25 @@ export default new Hinote<{ Layouts: Layouts }>({ section: "Results" }).slide(
 - The nearest `Hinote` with a name wins: a nested one may register its own `"default"` for its slides, as its `theme` and `css` win over the deck's.
 - A name no `Hinote` around the slide registered is an error when the slide is drawn (`layout`), with the nearest registered name in its hint. A name registered twice on one `Hinote` is an error at once.
 
+### hinote() middleware
+
+The HTML around a slide is Hono middleware of its own, `hinote(options)`, which every `Hinote` runs with the options it was given. In a plain Hono app it gives `c.render(body, slideOptions?)`, as Hono's `jsxRenderer` does: one slide as a page that opens by itself, with the `document`, `theme`, `transition`, and `css` passed to `hinote()`.
+
+```tsx
+import { hinote } from "hinote";
+import { Hono } from "hono";
+
+const app = new Hono()
+  .use(hinote({ document: { title: "Status", lang: "ja" } }))
+  .get("/status", (c) =>
+    c.render(<h1>All systems go</h1>, { title: "Status" }),
+  );
+```
+
+- A slide drawn this way is slide 1 of 1. What needs the other slides of a deck needs a `Hinote`: `<Contents>` is an error there (`render-alone`), and a `<Link to>` finds only the slide's own `id`.
+- `hinote()` takes no `section`, which names part of a `Hinote`'s slides. `c.render()` takes one slide, not a `Hinote`; mount a `Hinote` with `app.route()`.
+- `c.var.document` holds the document. A `hinote({ document })` in front of a mounted `Hinote` wins over the deck's own, for the requests it sees, so a server can set `lang` per request; the deck draws each document it is given once and keeps it.
+
 ### Transitions
 
 `transition` is one of `"none"` (default), `"fade"`, `"slide"` (the next slide pushes in from the right), `"slide-up"` (from below), `"zoom"` (the old slide grows and fades past, the next one grows into place), or `"wipe"` (the next slide is revealed from the right edge over the old one). Going back runs a transition the other way. `{ name: "zoom", duration: 600, easing: "ease-out" }` sets its own timing: `duration` in milliseconds (0.35 s by default) and `easing` a CSS easing function (`ease` by default). The slide entering decides, so a slide's own transition wins over the deck's. Transitions use the View Transitions API; a browser without it, and a reader who prefers reduced motion, gets an instant change.
