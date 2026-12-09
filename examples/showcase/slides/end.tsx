@@ -6,6 +6,7 @@ export default new Hinote().slide(
   {
     title: "Start with hinote init, present with hinote dev",
     class: "cover",
+    layout: false,
     transition: "wipe",
   },
   <div class="cover-body">

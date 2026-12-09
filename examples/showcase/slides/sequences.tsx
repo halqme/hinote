@@ -1,7 +1,7 @@
 import { Mermaid } from "@hinotejs/mermaid";
 import { Hinote } from "hinote";
 
-import { door, Page, type Section } from "../parts.tsx";
+import { door, type Section, Spread } from "../parts.tsx";
 
 export const entry = {
   to: "sequences",
@@ -19,31 +19,28 @@ sequences.slide(
     title: "Mermaid takes the deck's colors and fonts",
     transition: "slide",
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      headline={
-        <h2>
-          Mermaid takes the deck's <em>colors</em> and fonts
-        </h2>
-      }
-      standfirst={
-        <p class="standfirst">
-          The same source a README holds, drawn while the slide renders.
-        </p>
-      }
-    >
-      <Mermaid scale={2.2}>{`
-        sequenceDiagram
-          participant P as Presenter
-          participant D as hinote dev
-          participant A as Audience
-          P->>D: next slide
-          D-->>A: move to the next slide
-          A-->>P: follows along
-      `}</Mermaid>
-    </Page>
-  ),
+  <Spread
+    headline={
+      <h2>
+        Mermaid takes the deck's <em>colors</em> and fonts
+      </h2>
+    }
+    standfirst={
+      <p class="standfirst">
+        The same source a README holds, drawn while the slide renders.
+      </p>
+    }
+  >
+    <Mermaid scale={2.2}>{`
+      sequenceDiagram
+        participant P as Presenter
+        participant D as hinote dev
+        participant A as Audience
+        P->>D: next slide
+        D-->>A: move to the next slide
+        A-->>P: follows along
+    `}</Mermaid>
+  </Spread>,
 );
 
 export default sequences;

@@ -1,6 +1,6 @@
 import { Card, Grid, Hinote, Morph } from "hinote";
 
-import { door, Page, type Section } from "../parts.tsx";
+import { door, type Section, Spread } from "../parts.tsx";
 
 export const entry = {
   to: "morph",
@@ -36,31 +36,28 @@ morph.slide(
     title: "What stays on screen moves instead of cutting",
     transition: "slide-up",
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      wide
-      headline={
-        <Morph name="morph-title">
-          <h2 class="morph-title">
-            What stays on screen <em>moves</em> instead of cutting
-          </h2>
+  <Spread
+    wide
+    headline={
+      <Morph name="morph-title">
+        <h2 class="morph-title">
+          What stays on screen <em>moves</em> instead of cutting
+        </h2>
+      </Morph>
+    }
+  >
+    <Grid columns={3} gap={3} class="cards">
+      {cards.map((card) => (
+        <Morph name={card.name}>
+          <Card class="card">
+            <span class="card-no">{card.no}</span>
+            <h3>{card.head}</h3>
+            <p>{card.body}</p>
+          </Card>
         </Morph>
-      }
-    >
-      <Grid columns={3} gap={3} class="cards">
-        {cards.map((card) => (
-          <Morph name={card.name}>
-            <Card class="card">
-              <span class="card-no">{card.no}</span>
-              <h3>{card.head}</h3>
-              <p>{card.body}</p>
-            </Card>
-          </Morph>
-        ))}
-      </Grid>
-    </Page>
-  ),
+      ))}
+    </Grid>
+  </Spread>,
 );
 
 const [write, present, share] = cards;
@@ -71,39 +68,36 @@ morph.slide(
     transition: "none",
     notes: "Same names on both slides: the browser moves each card into place.",
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      wide
-      headline={
-        <Morph name="morph-title">
-          <h2 class="morph-title is-small">
-            What stays on screen <em>moves</em> instead of cutting
-          </h2>
-        </Morph>
-      }
-    >
-      <Grid columns={3} gap={3} class="cards is-focus">
-        <Morph name={present.name}>
-          <Card span={2} class="card is-big">
-            <span class="card-no">{present.no}</span>
-            <h3>{present.head}</h3>
-            <p>{present.body}</p>
-          </Card>
-        </Morph>
-        <div class="cards-side">
-          {[write, share].map((card) => (
-            <Morph name={card.name}>
-              <Card class="card">
-                <span class="card-no">{card.no}</span>
-                <h3>{card.head}</h3>
-              </Card>
-            </Morph>
-          ))}
-        </div>
-      </Grid>
-    </Page>
-  ),
+  <Spread
+    wide
+    headline={
+      <Morph name="morph-title">
+        <h2 class="morph-title is-small">
+          What stays on screen <em>moves</em> instead of cutting
+        </h2>
+      </Morph>
+    }
+  >
+    <Grid columns={3} gap={3} class="cards is-focus">
+      <Morph name={present.name}>
+        <Card span={2} class="card is-big">
+          <span class="card-no">{present.no}</span>
+          <h3>{present.head}</h3>
+          <p>{present.body}</p>
+        </Card>
+      </Morph>
+      <div class="cards-side">
+        {[write, share].map((card) => (
+          <Morph name={card.name}>
+            <Card class="card">
+              <span class="card-no">{card.no}</span>
+              <h3>{card.head}</h3>
+            </Card>
+          </Morph>
+        ))}
+      </div>
+    </Grid>
+  </Spread>,
 );
 
 export default morph;

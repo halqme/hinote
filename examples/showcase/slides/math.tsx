@@ -1,7 +1,7 @@
 import { Math } from "@hinotejs/katex";
 import { Hinote } from "hinote";
 
-import { door, Page, type Section } from "../parts.tsx";
+import { door, type Section, Spread } from "../parts.tsx";
 
 export const entry = {
   to: "math",
@@ -14,26 +14,23 @@ math.slide(door(entry));
 
 math.slide(
   { title: "Formulas are MathML, with no script or font", transition: "slide" },
-  (slide) => (
-    <Page
-      slide={slide}
-      headline={
-        <h2>
-          Formulas are <em>MathML</em>, with no script or font
-        </h2>
-      }
-      standfirst={
-        <p class="standfirst">
-          KaTeX turns <Math inline tex="\LaTeX" /> into MathML while the slide
-          renders.
-        </p>
-      }
-    >
-      <div class="formula">
-        <Math tex="\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}" />
-      </div>
-    </Page>
-  ),
+  <Spread
+    headline={
+      <h2>
+        Formulas are <em>MathML</em>, with no script or font
+      </h2>
+    }
+    standfirst={
+      <p class="standfirst">
+        KaTeX turns <Math inline tex="\LaTeX" /> into MathML while the slide
+        renders.
+      </p>
+    }
+  >
+    <div class="formula">
+      <Math tex="\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}" />
+    </div>
+  </Spread>,
 );
 
 export default math;

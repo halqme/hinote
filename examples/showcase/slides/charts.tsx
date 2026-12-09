@@ -1,7 +1,7 @@
 import { areas, Chart, dots, lines } from "@hinotejs/chart";
 import { Card, Grid, Hinote, Step } from "hinote";
 
-import { door, Page, type Section } from "../parts.tsx";
+import { door, type Section, Spread } from "../parts.tsx";
 import visitsChart from "./visits.chart.ts";
 
 export const entry = {
@@ -44,30 +44,27 @@ charts.slide(
     transition: "slide",
     notes: "Press once: March and April grow, and the axis holds still.",
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      headline={
-        <h2>
-          A chart <em>moves</em> to its next data at each step
-        </h2>
-      }
-      standfirst={
-        <Step as="p" class="standfirst" effect="up">
-          After the change in March, April went from <strong>160</strong> to{" "}
-          <strong>310</strong> visits.
-        </Step>
-      }
-    >
-      <Chart
-        label="Visits per month, sample data"
-        width={900}
-        height={600}
-        steps={[before, after]}
-        chart={visitsChart}
-      />
-    </Page>
-  ),
+  <Spread
+    headline={
+      <h2>
+        A chart <em>moves</em> to its next data at each step
+      </h2>
+    }
+    standfirst={
+      <Step as="p" class="standfirst" effect="up">
+        After the change in March, April went from <strong>160</strong> to{" "}
+        <strong>310</strong> visits.
+      </Step>
+    }
+  >
+    <Chart
+      label="Visits per month, sample data"
+      width={900}
+      height={600}
+      steps={[before, after]}
+      chart={visitsChart}
+    />
+  </Spread>,
 );
 
 const marks = [
@@ -91,39 +88,36 @@ charts.slide(
     notes:
       'The same months as the bars. color: "when" splits Before and After. Footers name lines, areas, and dots.',
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      wide
-      headline={
-        <h2>
-          Before and after share one chart, in <em>two colors</em>
-        </h2>
-      }
-      standfirst={
-        <p class="standfirst">
-          Same visits as the last chart. The first series takes the accent.
-          Areas stack; lines and dots do not.
-        </p>
-      }
-    >
-      <Grid columns={3} gap={3}>
-        {marks.map(([name, mark, chart]) => (
-          <Card class="series" footer={<small>{mark}</small>}>
-            <h3>{name}</h3>
-            {/* Still, not stepping: the bars slide is the one that moves. */}
-            <Chart
-              label={`${name} of visits per month, before and after, sample data`}
-              width={500}
-              height={300}
-              animate={false}
-              chart={chart}
-            />
-          </Card>
-        ))}
-      </Grid>
-    </Page>
-  ),
+  <Spread
+    wide
+    headline={
+      <h2>
+        Before and after share one chart, in <em>two colors</em>
+      </h2>
+    }
+    standfirst={
+      <p class="standfirst">
+        Same visits as the last chart. The first series takes the accent. Areas
+        stack; lines and dots do not.
+      </p>
+    }
+  >
+    <Grid columns={3} gap={3}>
+      {marks.map(([name, mark, chart]) => (
+        <Card class="series" footer={<small>{mark}</small>}>
+          <h3>{name}</h3>
+          {/* Still, not stepping: the bars slide is the one that moves. */}
+          <Chart
+            label={`${name} of visits per month, before and after, sample data`}
+            width={500}
+            height={300}
+            animate={false}
+            chart={chart}
+          />
+        </Card>
+      ))}
+    </Grid>
+  </Spread>,
 );
 
 export default charts;

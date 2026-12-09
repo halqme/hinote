@@ -1,6 +1,6 @@
 import { Hinote } from "hinote";
 
-import { theme } from "./parts.tsx";
+import { layouts, theme } from "./parts.tsx";
 import charts from "./slides/charts.tsx";
 import code from "./slides/code.tsx";
 import contents from "./slides/contents.tsx";
@@ -17,12 +17,16 @@ import steps from "./slides/steps.tsx";
 
 import style from "./style.css" with { type: "text" };
 
-// Settings and order. The contents page lists the sections in this order.
+// Settings, layouts, and order. The contents page lists the sections in
+// this order. Every slide gets the "default" layout, the running head, unless
+// it names another or opts out with layout: false, as the doors and covers do.
 const app = new Hinote({
   document: { title: "hinote showcase", lang: "en", pageNumber: true },
   theme,
   css: style,
-});
+})
+  .layout("default", layouts.default)
+  .layout("brand", layouts.brand);
 app.slide(cover);
 app.slide(contents);
 app.slide(layout);
