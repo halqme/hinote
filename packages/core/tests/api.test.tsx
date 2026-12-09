@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { Hono } from "hono";
+import { type ErrorHandler, Hono } from "hono";
 
 import { HinoteError } from "../src/errors.ts";
 import {
@@ -14,6 +14,7 @@ import {
   Flow,
   Grid,
   Hinote,
+  hinote,
   type LayoutProps,
   Link,
   Morph,
@@ -1177,8 +1178,8 @@ describe("async rendering", () => {
 });
 
 describe("Script", () => {
-  const poll = clientModule("file:///deck/poll.client.ts", (hinote) => {
-    hinote.send("poll");
+  const poll = clientModule("file:///deck/poll.client.ts", (client) => {
+    client.send("poll");
   });
 
   test("imports a client module by its file URL and runs its setup once, or loads a built script as is", async () => {
@@ -1736,6 +1737,98 @@ describe("layouts", () => {
       // @ts-expect-error true is not a layout name
       new Hinote().slide({ layout: true }, <p>x</p>),
     ).toThrow('Slide option "layout"');
+  });
+});
+
+describe("hinote() middleware", () => {
+  // The error a request ended in, as Hono's onError sees it.
+  const failure = async (
+    app: {
+      onError(handler: ErrorHandler): unknown;
+      request(path: string): Response | Promise<Response>;
+    },
+    path: string,
+  ) => {
+    let caught: unknown;
+    app.onError((error, c) => {
+      caught = error;
+      return c.text("failed", 500);
+    });
+    expect((await app.request(path)).status).toBe(500);
+    return caught;
+  };
+
+  test("c.render() answers with one slide as a page that opens by itself, in the document and theme given", async () => {
+    const app = new Hono()
+      .use(
+        hinote({
+          document: { title: "Talk", lang: "ja" },
+          css: ".hello{color:teal}",
+        }),
+      )
+      .get("/", (c) => c.render(<h1 class="hello">Hello</h1>))
+      .get("/titled", (c) =>
+        c.render(
+          (slide) => (
+            <p>
+              {slide.title} {slide.number}/{slide.total}
+            </p>
+          ),
+          { title: "Results" },
+        ),
+      );
+    const response = await app.request("/");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    const html = await response.text();
+    expect(html).toStartWith("<!doctype html>");
+    expect(html).toContain('<html lang="ja" data-page="static">');
+    expect(html).toContain("<title>Talk</title>");
+    expect(html).toContain('<h1 class="hello">Hello</h1>');
+    expect(html).toContain(".hello{color:teal}");
+    expect(await (await app.request("/titled")).text()).toContain(
+      "<p>Results 1/1</p>",
+    );
+  });
+
+  test("what needs the other slides of a deck is an error in c.render()", async () => {
+    const contents = new Hono()
+      .use(hinote())
+      .get("/", (c) => c.render((slide) => <Contents slide={slide} />));
+    expect(await failure(contents, "/")).toMatchObject({
+      code: "render-alone",
+    });
+    const deck = new Hono()
+      .use(hinote())
+      // @ts-expect-error a Hinote is mounted, not rendered
+      .get("/", (c) => c.render(new Hinote().slide(<p>x</p>)));
+    expect(await failure(deck, "/")).toMatchObject({ code: "slide-shape" });
+  });
+
+  test('refuses "section", which names part of a Hinote', () => {
+    // @ts-expect-error section belongs to new Hinote()
+    expect(() => hinote({ section: "Part" })).toThrow(
+      expect.objectContaining({ code: "deck-option" }),
+    );
+  });
+
+  test("a document set in front of a mounted Hinote wins over the deck's, and the deck's routes read it from c.var", async () => {
+    const deck = new Hinote({ document: { title: "Deck", lang: "ja" } }).slide(
+      <p>x</p>,
+    );
+    deck.get("/lang", (c) => c.text(c.var.document?.lang ?? "none"));
+    const app = new Hono()
+      .use(hinote({ document: { title: "Front", lang: "en" } }))
+      .route("/", deck);
+    const front = await (await app.request("/")).text();
+    expect(front).toContain("<title>Front</title>");
+    expect(front).toContain('lang="en"');
+    expect(await (await app.request("/lang")).text()).toBe("en");
+    // The deck served by itself keeps its own, drawn apart from the other.
+    const own = await (await deck.request("/")).text();
+    expect(own).toContain("<title>Deck</title>");
+    expect(own).toContain('lang="ja"');
+    expect(await (await deck.request("/lang")).text()).toBe("ja");
   });
 });
 

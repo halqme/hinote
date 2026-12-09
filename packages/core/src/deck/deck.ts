@@ -1,6 +1,6 @@
 import { fnv1a } from "@hinotejs/shared";
 import type { ContentsEntry, Theme } from "@hinotejs/types";
-import { type Context, type Env, Hono } from "hono";
+import { type Context, type Env, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import { disableSSG, isSSGContext } from "hono/ssg";
@@ -72,6 +72,19 @@ export type DeckOptions = {
   // CSS for every slide in this deck, whatever its selectors.
   css?: CssInput;
 };
+
+// What hinote() takes: the options of the HTML around a slide. `section`
+// names part of a Hinote's slides, so it stays on `new Hinote()`.
+export type HinoteOptions = Omit<DeckOptions, "section">;
+
+declare module "hono" {
+  interface ContextVariableMap {
+    document?: DocumentOptions;
+  }
+  interface ContextRenderer {
+    (body: SlideBody, options?: SlideOptions): Response | Promise<Response>;
+  }
+}
 
 export type Canvas = { width: number; height: number };
 
@@ -401,6 +414,97 @@ function nestedSlides(deck: AnyHinote): Slide[] {
   });
 }
 
+// One slide drawn as the single file is, with nothing of a deck around it:
+// it is slide 1 of 1, and the sections of other slides are not there to list.
+async function renderAlone(
+  config: ParsedDeckOptions,
+  slide: Slide,
+): Promise<string> {
+  const { document } = config;
+  const place = {
+    get contents(): ContentsEntry[] {
+      throw new HinoteError(
+        "<Contents> lists the sections of a Hinote's slides, and c.render() draws one slide alone.",
+        {
+          code: "render-alone",
+          hint: "Register the slide on a Hinote, new Hinote().slide(...), for a table of contents.",
+        },
+      );
+    },
+    number: 1,
+    total: 1,
+  };
+  const id = slide.options.id;
+  const numbered = document?.pageNumber === true;
+  return singlePage(
+    await drawDeck(
+      {
+        slides: [slide],
+        targets: new Map(id === undefined ? [] : [[id, 0]]),
+        place: () => place,
+        body: (drawn) => slideBody(drawn, place),
+        theme: config.theme,
+        title: document?.title,
+        lang: document?.lang,
+        canvas: parseAspect(document?.aspect ?? "16:9"),
+        transition: config.transition,
+        css: config.css,
+        pageNumbers: numbered ? [1] : undefined,
+        pageCount: numbered ? 1 : undefined,
+      },
+      "static",
+    ),
+  );
+}
+
+// The slide a c.render() call draws, checked as .slide() checks it.
+function aloneSlide(body: unknown, options: unknown): Slide {
+  if (isDeck(body))
+    throw new HinoteError("c.render() draws one slide, not a Hinote.", {
+      code: "slide-shape",
+      hint: 'Mount the Hinote instead: app.route("/talk", deck).',
+    });
+  const [slide] = slidesOf(options === undefined ? [body] : [options, body]);
+  if (slide === undefined) throw shapeError(body, "");
+  return slide;
+}
+
+/**
+ * The HTML around a slide, as Hono middleware: `c.render(body, options?)`
+ * answers with one slide as a page that opens by itself, with the theme, CSS,
+ * and `document` given here, and `c.var.document` holds the document. A slide
+ * drawn this way is slide 1 of 1; what needs the other slides of a deck, such
+ * as `<Contents>`, needs a Hinote. Every Hinote runs one with its own options;
+ * a `document` set in front of a mounted Hinote wins over the deck's.
+ */
+export function hinote(options: HinoteOptions = {}): MiddlewareHandler {
+  if (!isPlainObject(options))
+    throw new HinoteError("hinote() takes an options object.", {
+      code: "deck-option",
+      hint: 'Write hinote({ document: { title: "Talk" } }).',
+    });
+  if ("section" in options)
+    throw new HinoteError('hinote() takes no "section".', {
+      code: "deck-option",
+      hint: "A section names part of a Hinote's slides: new Hinote({ section }).",
+    });
+  const config = parseDeckOptions(options);
+  return async (c, next) => {
+    c.set("document", c.var.document ?? config.document);
+    c.setRenderer(async (body, slideOptions) =>
+      c.html(
+        await renderAlone(
+          { ...config, document: c.var.document },
+          aloneSlide(body, slideOptions),
+        ),
+        200,
+        { "cache-control": "no-store" },
+      ),
+    );
+    await next();
+  };
+}
+
 // A deck is a Hono app with a route for each slide: `/1`, `/2`, `/3`, and, with
 // the presenter, `/presenter/1`, `/presenter/2`. The root answers with the
 // first slide. It starts with no slides; each slide registered adds its
@@ -427,7 +531,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   importMap?: Readonly<Record<string, string>>;
   readonly #slides: Slide[] = [];
   readonly #layouts = new Map<string, Layout>();
-  readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
+  readonly #drawn = new Map<string, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
   readonly #bodies = new Map<Slide, Promise<string>>();
   #index: DeckIndex | undefined;
@@ -444,6 +548,14 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     syncHub().reloadAll();
 
     this.use(presenter());
+    this.use(
+      hinote({
+        document: options.document,
+        theme: options.theme,
+        transition: options.transition,
+        css: options.css,
+      }),
+    );
 
     // A deck with no slides still answers at its root, with an empty stage.
     for (const role of ["view", "presenter"] as const)
@@ -456,7 +568,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
       }),
     );
     this.get(`/${STYLESHEET}`, async (c) =>
-      c.body((await this.draw("view")).css, 200, {
+      c.body((await this.draw("view", c.var.document)).css, 200, {
         "content-type": "text/css; charset=utf-8",
         "cache-control": "no-cache",
       }),
@@ -618,9 +730,13 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
           ? "reload"
           : undefined;
       const base = baseHref(c.req.path, route);
-      return c.html(await this.#html(role, index, base, sync), 200, {
-        "cache-control": "no-store",
-      });
+      return c.html(
+        await this.#html(role, index, base, sync, c.var.document),
+        200,
+        {
+          "cache-control": "no-store",
+        },
+      );
     };
   }
 
@@ -641,9 +757,9 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   async renderSlide(
     index: number,
     role: Role = "view",
-    options: { base?: string; sync?: Sync } = {},
+    options: { base?: string; sync?: Sync; document?: DocumentOptions } = {},
   ): Promise<string> {
-    const drawn = await this.draw(role);
+    const drawn = await this.draw(role, options.document);
     const route = slideRoute(role, index);
     return slidePage(drawn, index, {
       base: options.base ?? baseHref(route, route),
@@ -656,30 +772,46 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
 
   // Every slide drawn for one kind of page, once: citations are numbered and
   // links resolved across the whole deck, so a slide's page needs them all.
-  draw(drawing: Drawing): Promise<DrawnDeck> {
-    return cached(this.#drawn, drawing, () =>
-      drawDeck(this.#input(this.slides), drawing),
+  // A document given here, such as one set in front of the deck for this
+  // request, wins over the deck's own.
+  draw(
+    drawing: Drawing,
+    document: DocumentOptions | undefined = this.config.document,
+  ): Promise<DrawnDeck> {
+    return cached(
+      this.#drawn,
+      `${drawing} ${JSON.stringify(document ?? null)}`,
+      () => drawDeck(this.#input(this.slides, document), drawing),
     );
   }
 
-  #html(role: Role, index: number, base: string, sync: Sync | undefined) {
-    return cached(this.#pages, `${role} ${index} ${base} ${sync}`, () =>
-      this.renderSlide(index, role, { base, sync }).then((rendered) => {
-        // A file no build named in the import map: the browser cannot load
-        // it, so the script would never run.
-        const unbundled = fileImports(rendered).filter(
-          (href) => this.importMap?.[href] === undefined,
-        );
-        if (unbundled.length > 0)
-          throw new HinoteError(
-            `A slide imports ${unbundled.join(", ")}, which the import map does not name.`,
-            {
-              code: "script-unbundled",
-              hint: 'Bundle the file for the browser and name its bundle under that URL: deck.importMap = { [new URL("./poll.client.ts", import.meta.url).href]: "/assets/poll.js" }. The hinote CLI does this itself.',
-            },
+  #html(
+    role: Role,
+    index: number,
+    base: string,
+    sync: Sync | undefined,
+    document: DocumentOptions | undefined,
+  ) {
+    const key = `${role} ${index} ${base} ${sync} ${JSON.stringify(document ?? null)}`;
+    return cached(this.#pages, key, () =>
+      this.renderSlide(index, role, { base, sync, document }).then(
+        (rendered) => {
+          // A file no build named in the import map: the browser cannot load
+          // it, so the script would never run.
+          const unbundled = fileImports(rendered).filter(
+            (href) => this.importMap?.[href] === undefined,
           );
-        return rendered;
-      }),
+          if (unbundled.length > 0)
+            throw new HinoteError(
+              `A slide imports ${unbundled.join(", ")}, which the import map does not name.`,
+              {
+                code: "script-unbundled",
+                hint: 'Bundle the file for the browser and name its bundle under that URL: deck.importMap = { [new URL("./poll.client.ts", import.meta.url).href]: "/assets/poll.js" }. The hinote CLI does this itself.',
+              },
+            );
+          return rendered;
+        },
+      ),
     );
   }
 
@@ -694,7 +826,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
       try {
         results.push({
           html: await singlePage(
-            await drawDeck(this.#input([slide]), drawing),
+            await drawDeck(this.#input([slide], this.config.document), drawing),
             {
               runtime: false,
             },
@@ -747,12 +879,15 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     });
   }
 
-  #input(slides: readonly Slide[]): DeckInput {
+  #input(
+    slides: readonly Slide[],
+    document: DocumentOptions | undefined,
+  ): DeckInput {
     const { indices, sections, targets } = this.#whole();
     const indexOf = (slide: Slide) => indices.get(slide) ?? -1;
     // Numbers come from the whole deck, so rendering one slide still says "2 / 12".
     const pageNumbers =
-      this.config.document?.pageNumber === true
+      document?.pageNumber === true
         ? slides.map((slide) => indexOf(slide) + 1)
         : undefined;
     const place = (slide: Slide) => {
@@ -777,9 +912,9 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
       body: (slide) =>
         cached(this.#bodies, slide, () => slideBody(slide, place(slide))),
       theme: this.config.theme,
-      title: this.config.document?.title,
-      lang: this.config.document?.lang,
-      canvas: this.canvas,
+      title: document?.title,
+      lang: document?.lang,
+      canvas: parseAspect(document?.aspect ?? "16:9"),
       transition: this.config.transition,
       css: this.config.css,
       pageNumbers,

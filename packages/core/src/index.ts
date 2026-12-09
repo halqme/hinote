@@ -2,7 +2,7 @@
 // `with { type: "text" }` CSS imports to the app.
 // oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="./css-module.d.ts" preserve="true" />
-export { Hinote } from "./deck/deck.ts";
+export { Hinote, hinote } from "./deck/deck.ts";
 export { presenter } from "./deck/presenter.ts";
 export type { PresenterOptions } from "./deck/presenter.ts";
 export type {
@@ -11,6 +11,7 @@ export type {
   DeckOptions,
   DocumentOptions,
   HinoteEnv,
+  HinoteOptions,
   SlideBody,
 } from "./deck/deck.ts";
 export type { CssInput, CssSource } from "./deck/css.ts";
