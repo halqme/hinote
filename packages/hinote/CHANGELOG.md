@@ -2,7 +2,7 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
-## Unreleased
+## 0.7.0
 
 - The single file, and a `c.render()` page, leave out the previous and next icons when there is one slide with no steps, since there is nowhere to move.
 - `hinote(options)` is the HTML around a slide as Hono middleware, and every `Hinote` runs one with its own options. In a plain Hono app, `c.render(body, slideOptions?)` answers with one slide as a page that opens by itself, with the `document`, `theme`, `transition`, and `css` given to `hinote()`; it is slide 1 of 1, so `<Contents>` there is an error (`render-alone`). `c.var.document` holds the document, and a `hinote({ document })` in front of a mounted `Hinote` wins over the deck's own for the requests it sees, such as a `lang` chosen per request.

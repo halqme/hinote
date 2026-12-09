@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/katex",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "<Math> for hinote: LaTeX rendered as MathML with KaTeX",
   "keywords": [
     "hinote",
