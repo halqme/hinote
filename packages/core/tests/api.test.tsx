@@ -1643,7 +1643,6 @@ describe("layouts", () => {
     expect(first).toContain(
       '<div class="framed"><h1>Results</h1><p>body</p><footer>1 of 2</footer></div>',
     );
-    // No "default", so a slide that names none is drawn as it is.
     const second = await page(deck, "/2");
     expect(second).toContain("<p>bare</p>");
     expect(second).not.toContain('class="framed"');
@@ -1667,7 +1666,7 @@ describe("layouts", () => {
     expect(three).not.toContain('class="plain"');
   });
 
-  test("a nested Hinote's slides find the layouts of the Hinotes around it when drawn, and its own win", async () => {
+  test("a nested Hinote's slides find the layouts of the Hinotes around it, and its own win", async () => {
     const chapter = new Hinote<{
       Layouts: { framed: typeof Framed; default: typeof Plain };
     }>()
@@ -1677,11 +1676,10 @@ describe("layouts", () => {
       .layout("framed", Plain)
       .slide({ layout: "framed" }, <p>own</p>);
     const deck = new Hinote()
-      .slide(chapter)
-      .slide(own)
-      // Registered after the slides that use it, and still found.
       .layout("framed", Framed)
-      .layout("default", Plain);
+      .layout("default", Plain)
+      .slide(chapter)
+      .slide(own);
     expect(await page(deck, "/1")).toContain('class="framed"');
     expect(await page(deck, "/2")).toContain(
       '<div class="plain"><p>unnamed</p></div>',
@@ -1689,6 +1687,22 @@ describe("layouts", () => {
     const third = await page(deck, "/3");
     expect(third).toContain('<div class="plain"><p>own</p></div>');
     expect(third).not.toContain('class="framed"');
+  });
+
+  test("a layout registered after the slides that name it, here or in a Hinote around them, is found when they are drawn", async () => {
+    const chapter = new Hinote<{ Layouts: { framed: typeof Framed } }>().slide(
+      { layout: "framed" },
+      <p>inner</p>,
+    );
+    const deck = new Hinote<{ Layouts: { plain: typeof Plain } }>()
+      .slide(chapter)
+      .slide({ layout: "plain" }, <p>outer</p>)
+      .layout("framed", Framed)
+      .layout("plain", Plain);
+    expect(await page(deck, "/1")).toContain('class="framed"');
+    expect(await page(deck, "/2")).toContain(
+      '<div class="plain"><p>outer</p></div>',
+    );
   });
 
   test("an async layout is awaited", async () => {
