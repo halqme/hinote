@@ -90,7 +90,6 @@ const talk = new Hinote({ document: { title: "Talk", aspect: "4:3" } })
       <p>b</p>
     </>,
   );
-// Any Hinote, whatever its env.
 const decks: AnyHinote[] = [talk, part];
 // @ts-expect-error a misspelled document option
 new Hinote({ document: { titel: "Talk" } });
@@ -105,7 +104,6 @@ talk.slide({ section: "Part" }, <p>x</p>);
 // @ts-expect-error options come first
 talk.slide(<p>x</p>, { title: "x" });
 
-// A layout name is one the Hinote registered, in the order of the chain.
 const Titled = ({ children, slide }: LayoutProps) => (
   <main>
     <h1>{slide.title}</h1>
@@ -121,7 +119,6 @@ const laid = new Hinote()
 laid.slide({ layout: "titel" }, <p>x</p>);
 // @ts-expect-error a Hinote that declares no layouts names none
 new Hinote().slide({ layout: "title" }, <p>x</p>);
-// A nested Hinote declares the layouts it gets from the one around it.
 const layouts = { title: Titled };
 type Layouts = typeof layouts;
 const chapter = new Hinote<{ Layouts: Layouts }>().slide(
@@ -129,7 +126,6 @@ const chapter = new Hinote<{ Layouts: Layouts }>().slide(
   <p>x</p>,
 );
 laid.slide(chapter);
-// The rest of the env is Hono's.
 new Hinote<{ Bindings: { NAME: string } }>().get("/name", (c) =>
   c.text(c.env.NAME),
 );

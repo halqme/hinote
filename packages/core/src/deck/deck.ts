@@ -92,14 +92,11 @@ export type HinoteEnv = Env & {
   Layouts?: Readonly<Record<string, Layout>>;
 };
 
-// Any Hinote, whatever its env, such as the deck a server mounts.
 // oxlint-disable-next-line typescript/no-explicit-any
 export type AnyHinote = Hinote<any>;
 
-// The names a slide of a Hinote with env `E` may give as `layout`.
 type LayoutName<E> = E extends { Layouts: infer L } ? keyof L & string : never;
 
-// Slide options with `layout` limited to the names the Hinote declares.
 export type SlideOptionsOf<E> = Omit<SlideOptions, "layout"> & {
   layout?: LayoutName<E> | false;
 };
@@ -437,8 +434,6 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   // CLI writes its own.
   importMap?: Readonly<Record<string, string>>;
   readonly #slides: Slide[] = [];
-  // The layouts `.layout()` registered here. Slides hold the map itself, so a
-  // layout registered after them is still found when they are drawn.
   readonly #layouts = new Map<string, Layout>();
   readonly #drawn = new Map<Drawing, Promise<DrawnDeck>>();
   readonly #pages = new Map<string, Promise<string>>();
@@ -565,9 +560,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
         hint: "Register each name once on a Hinote. A nested Hinote may register its own by the same name.",
       });
     this.#layouts.set(name, component);
-    // Pages drawn before were drawn without it.
     this.#forget();
-    // The same Hinote, with one more layout name in its type.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return this as unknown as Hinote<E & { Layouts: Record<N, Layout> }>;
   }
@@ -609,7 +602,6 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     this.#forget();
   }
 
-  // Pages drawn before hold the deck as it was.
   #forget(): void {
     this.#index = undefined;
     this.#bodies.clear();

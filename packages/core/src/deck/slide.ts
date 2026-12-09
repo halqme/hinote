@@ -18,15 +18,10 @@ import { parseTransition, type Transition } from "./transition.ts";
 // A render function may be async, and so may the components it uses.
 export type SlideRender = (slide: SlideContext) => Child | Promise<Child>;
 
-// What a layout receives: the slide's body and its SlideContext, so one
-// layout can put the title, a header, or a footer around every slide that
-// names it.
 export type LayoutProps = { children: Child; slide: SlideContext };
 
-// A layout a Hinote registers with `.layout(name, component)`.
 export type Layout = (props: LayoutProps) => Child | Promise<Child>;
 
-// The layouts one Hinote registered, by name.
 export type LayoutScope = ReadonlyMap<string, Layout>;
 
 export type SlideOptions = {

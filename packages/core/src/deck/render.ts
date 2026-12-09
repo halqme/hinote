@@ -476,8 +476,6 @@ function context(
   };
 }
 
-// The layout a slide is drawn in: the one it names, or "default", from the
-// nearest Hinote around it that registered one by that name.
 function layoutOf(slide: Slide, number: number): Layout | undefined {
   const name = slide.options.layout;
   if (name === false) return undefined;
@@ -500,9 +498,6 @@ function layoutOf(slide: Slide, number: number): Layout | undefined {
   );
 }
 
-// A slide's body as HTML with its steps numbered, inside its layout. Every
-// kind of page shows the same body; links, citations, and notes are filled
-// in for each.
 export async function slideBody(
   slide: Slide,
   place: Pick<SlideContext, "contents" | "number" | "total">,
