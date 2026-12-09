@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- Breaking: the props type of `Row`, `Column`, and `Center` is `FlexProps`, not `LayoutProps`. Only the name changed.
 - Breaking: hinote needs Hono 5; every package takes `hono@^5` as a peer. On Bun, `serveStatic` comes from `@hono/bun`, as `hono/bun` is gone.
 - A client module can keep its state in Hono's signals (`hono/jsx/signal`). `observeSignal(hinote, element)` gives what `hinote.observe` reports as a signal, and `positionSignal(hinote)` the deck's position; a component that reads one renders again when it changes. `renderInto(node, element)` renders with `hono/jsx/dom` and returns the function that unmounts it, for `mount` to run as the slide leaves.
 - `hinote check` reports `signal`, `computed`, and `effect` from `hono/jsx/signal` in a slide file as `server-hook`, as it does `useState`: a slide renders once on the server, so they never update it.

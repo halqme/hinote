@@ -10,16 +10,10 @@ export type {
   SlideBody,
 } from "./deck/deck.ts";
 export type { CssInput, CssSource } from "./deck/css.ts";
-export { Card, Center, Column, Flow, Grid, Row } from "./components/layout.tsx";
-export type {
-  Align,
-  CardProps,
-  FlowProps,
-  Gap,
-  GridProps,
-  Justify,
-  LayoutProps,
-} from "./components/layout.tsx";
+export { Center, Column, Row } from "./components/flex.tsx";
+export type { Align, FlexProps, Gap, Justify } from "./components/flex.tsx";
+export { Card, Flow, Grid } from "./components/panels.tsx";
+export type { CardProps, FlowProps, GridProps } from "./components/panels.tsx";
 export { Contents } from "./components/contents.tsx";
 export type { ContentsProps } from "./components/contents.tsx";
 export { Progress, SectionBar, SectionDots } from "./components/indicators.tsx";
