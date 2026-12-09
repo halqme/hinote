@@ -209,10 +209,9 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
 
     const urls = reachableAddresses(host).map((address) => ({
       deck: `http://${address}:${server.port}/`,
-      presenter:
-        (deck.presenter ?? presenting)
-          ? `http://${address}:${server.port}/presenter`
-          : undefined,
+      presenter: presenting
+        ? `http://${address}:${server.port}/presenter`
+        : undefined,
     }));
     out.event(
       "listening",
@@ -231,7 +230,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       notice(
         `Serving ${root} to the network: every file in it can be fetched.`,
       );
-      if (!(deck.presenter ?? presenting))
+      if (!presenting)
         notice(
           "The presenter view, sync, and pointer are off on the network. Run with HINOTE_PRESENTER=1 to turn them on.",
         );

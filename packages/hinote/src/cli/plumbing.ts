@@ -350,7 +350,7 @@ export const inspect: Command = {
       title: deck.config.document?.title ?? slides.find((s) => s.title)?.title,
       aspect: deck.config.document?.aspect ?? "16:9",
       canvas: deck.canvas,
-      presenter: deck.presenter ?? process.env.HINOTE_PRESENTER === "1",
+      presenter: process.env.HINOTE_PRESENTER === "1",
       slides,
     };
     // Slides indent under the sections of their nested Hinotes, each named

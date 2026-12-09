@@ -67,7 +67,20 @@ The page imports each client module, and each chart module of `@hinotejs/chart`,
 - Keys: arrows, Page Up/Down, Space, Enter, Backspace, Home, End.
 - The presenter sends the pointer. Pages sync through the deck (SSE at `/_hinote/events`, POST to `/_hinote/sync`), so other devices that reach the server follow; a window opened later jumps to the presenter.
 - `dev` reloads the deck and open pages when a file in the deck directory changes. A deck that fails to load is reported, and the last good one keeps serving. It serves files inside the deck directory and refuses paths outside it.
-- The presenter view, sync, and pointer are on only when `dev` serves this machine. With `--host 0.0.0.0`, or in a server of your own, they stay off unless the process runs with `HINOTE_PRESENTER=1` (read per request with Hono's `env(c)`: `process.env` on Node and Bun, the bindings on Workers, such as a wrangler var); until then `/presenter` and the sync endpoints answer 404 and no other page carries the notes. Anyone who reaches a deck with the presenter on can read the notes and move the slides.
+- The presenter view, sync, and pointer are on only when `dev` serves this machine. With `--host 0.0.0.0`, or in a server of your own, they stay off unless the process runs with `HINOTE_PRESENTER=1` (read per request with Hono's `env(c)`: `process.env` on Node and Bun, the bindings on Workers, such as a wrangler var); until then `/presenter` and the sync endpoints answer 404 and no other page carries the notes. A server of your own can decide in code instead, with the `presenter()` middleware in front of the deck, which wins over the environment; it can follow an auth check. The deck's routes read the decision as `c.var.presenter`. Anyone who reaches a deck with the presenter on can read the notes and move the slides.
+
+```ts
+import { presenter } from "hinote";
+import { basicAuth } from "hono/basic-auth";
+
+const app = new Hono()
+  .use("/talk/*", basicAuth({ username, password }))
+  .use("/talk/*", presenter({ enabled: true }))
+  .route("/talk", deck);
+```
+
+A page follows the presenter only when it is served with the presenter on too, since the same switch turns sync on. Turning it on for the presenter's routes alone gives a presenter view that no audience page follows.
+
 - A served page holds one slide, so printing it prints that slide. To make a PDF of every slide, print the `--single` file and save as PDF: one page per slide at canvas size, every step shown. `hinote snapshot` writes a PNG of each slide.
 
 ## Output of each command

@@ -1,7 +1,6 @@
 import { fnv1a } from "@hinotejs/shared";
 import type { ContentsEntry, Theme } from "@hinotejs/types";
 import { type Context, type Env, Hono } from "hono";
-import { env } from "hono/adapter";
 import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import { disableSSG, isSSGContext } from "hono/ssg";
@@ -19,6 +18,7 @@ import { contentsAt, outline } from "./contents.ts";
 import { type CssInput, type CssSource, parseCss } from "./css.ts";
 import type { StyleLayer } from "./css.ts";
 import { syncHub } from "./hub.ts";
+import { presenter } from "./presenter.ts";
 import {
   CLIENT_SCRIPT,
   type DeckInput,
@@ -72,8 +72,6 @@ export type DeckOptions = {
   // CSS for every slide in this deck, whatever its selectors.
   css?: CssInput;
 };
-
-type PresenterEnv = { HINOTE_PRESENTER?: string };
 
 export type Canvas = { width: number; height: number };
 
@@ -207,7 +205,7 @@ function parseDocument(value: unknown): DocumentOptions {
         'Document option "presenter" is gone: the environment turns the presenter on.',
         {
           code: "deck-option",
-          hint: "Remove it, and run the deck with HINOTE_PRESENTER=1 where it should serve the presenter view. hinote dev sets it on localhost.",
+          hint: "Remove it, and run the deck with HINOTE_PRESENTER=1 where it should serve the presenter view, or put presenter({ enabled: true }) in front of it in a server of your own. hinote dev sets HINOTE_PRESENTER on localhost.",
         },
       );
     if (!DOCUMENT_KEYS.has(key))
@@ -419,12 +417,6 @@ function nestedSlides(deck: AnyHinote): Slide[] {
 export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   readonly kind = "deck";
   readonly config: ParsedDeckOptions;
-  // Whether /presenter, sync, and the pointer are served. Left undefined,
-  // they are served only where HINOTE_PRESENTER=1 is in the environment the
-  // request runs in, as Hono's `env(c)` reads it (process.env on Node and
-  // Bun, the bindings on Workers), so a deck deployed without it keeps its
-  // notes to itself. `hinote dev` sets it when it serves localhost.
-  presenter?: boolean;
   // Set by `hinote dev`: pages listen for reloads even without the presenter.
   live = false;
   // Where the browser finds each file a slide imports by its file URL, such
@@ -451,6 +443,8 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     // A deck built while pages are open is an edited deck (`bun --hot`, `hinote dev`).
     syncHub().reloadAll();
 
+    this.use(presenter());
+
     // A deck with no slides still answers at its root, with an empty stage.
     for (const role of ["view", "presenter"] as const)
       this.get(rootRoute(role), this.#page(role, 0, rootRoute(role)));
@@ -470,7 +464,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
 
     // A stream has no end, so it is not a file `hinote build` can write.
     this.get("/_hinote/events", disableSSG(), (c) => {
-      if (!this.#presenting(c) && !this.live) return c.notFound();
+      if (!c.var.presenter && !this.live) return c.notFound();
       const id = c.req.query("id") ?? crypto.randomUUID();
       const channel = c.req.query("channel") ?? "";
       return streamSSE(c, async (stream) => {
@@ -494,7 +488,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     // the body is not read, so the message is refused.
     this.post(
       "/_hinote/sync",
-      (c, next) => (this.#presenting(c) ? next() : c.notFound()),
+      (c, next) => (c.var.presenter ? next() : c.notFound()),
       bodyLimit({
         maxSize: MAX_MESSAGE_BYTES,
         onError: (c) => c.body(null, 413),
@@ -612,7 +606,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   // The handler of a slide's route.
   #page(role: Role, index: number, route: string) {
     return async (c: Context) => {
-      const presenting = this.#presenting(c);
+      const presenting = c.var.presenter;
       if (role === "presenter" && !presenting) return c.notFound();
       const sync: Sync | undefined = presenting
         ? // Written out for a static host, pages have no server to sync
@@ -628,10 +622,6 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
         "cache-control": "no-store",
       });
     };
-  }
-
-  #presenting(c: Context): boolean {
-    return this.presenter ?? env<PresenterEnv>(c).HINOTE_PRESENTER === "1";
   }
 
   get canvas(): Canvas {
