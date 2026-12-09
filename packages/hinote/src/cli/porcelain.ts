@@ -166,7 +166,7 @@ export const dev: Command = {
 
 With --json it prints one {"event", "data"} line per event: listening (the URLs), notice (a warning about serving the network), reloaded, and reload-failed (the error).
 
---host 0.0.0.0 serves the network too. Every file in the deck directory can then be fetched, and the presenter view stays off unless the deck sets document: { presenter: true }.`,
+--host 0.0.0.0 serves the network too. Every file in the deck directory can then be fetched, and the presenter view stays off unless HINOTE_PRESENTER=1 is set.`,
   flags: {
     port: {
       type: "number",
@@ -193,12 +193,13 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // laptop on the network open the deck and follow along.
     const host = stringFlag(args, "host") ?? "127.0.0.1";
     // The presenter view, sync, and pointer are for presenting from this
-    // machine. On localhost dev turns them on; on the network only a deck that
-    // says document: { presenter: true } gets them, since anyone who can reach the server
-    // could read the notes and drive the slides.
+    // machine. On localhost dev turns them on; on the network they stay off
+    // unless HINOTE_PRESENTER=1 was set by hand, since anyone who can reach
+    // the server could read the notes and drive the slides.
+    if (isLoopback(host)) process.env.HINOTE_PRESENTER = "1";
+    const presenting = process.env.HINOTE_PRESENTER === "1";
     const prepare = async (loaded: Hinote<DocumentOptions>) => {
       loaded.live = true;
-      if (isLoopback(host)) loaded.presenter = true;
       await serveScripts(loaded);
       return loaded;
     };
@@ -208,9 +209,10 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
 
     const urls = reachableAddresses(host).map((address) => ({
       deck: `http://${address}:${server.port}/`,
-      presenter: deck.presenter
-        ? `http://${address}:${server.port}/presenter`
-        : undefined,
+      presenter:
+        (deck.presenter ?? presenting)
+          ? `http://${address}:${server.port}/presenter`
+          : undefined,
     }));
     out.event(
       "listening",
@@ -229,9 +231,9 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       notice(
         `Serving ${root} to the network: every file in it can be fetched.`,
       );
-      if (!deck.presenter)
+      if (!(deck.presenter ?? presenting))
         notice(
-          "The presenter view, sync, and pointer are off on the network. Set document: { presenter: true } on the deck to turn them on.",
+          "The presenter view, sync, and pointer are off on the network. Run with HINOTE_PRESENTER=1 to turn them on.",
         );
     }
 
@@ -275,7 +277,7 @@ export const build: Command = {
   maxArgs: 1,
   description: `Writes every page the deck serves into a directory for GitHub Pages, Cloudflare Pages, Netlify, or any static host: 1.html, 2.html, 3.html for the slides and index.html for the deck root, which shows the first, the stylesheet and runtime they share under _hinote/, and the files the slides refer to. The host answers /2 with 2.html, as those hosts do (Vercel with cleanUrls). Moving to a slide fetches its page, so the site has to be served; opened from disk it shows only the first slide. Links are relative to the deck root, so the site works under any path, such as a GitHub Pages project site.
 
-With document: { presenter: true } on the deck it also writes presenter.html and presenter/2.html, which sync with the audience pages in the same browser. Anyone can open those and read the notes.
+With HINOTE_PRESENTER=1 in the environment it also writes presenter.html and presenter/2.html, which sync with the audience pages in the same browser. Anyone can open those and read the notes.
 
 With --single it writes one HTML file instead, which opens without a server: every slide, the slide in the hash (#3), no presenter, no sync. It copies the files the slides refer to next to it, or with --embed puts them into the HTML as data: URLs, so the one file is the whole deck, to attach or send. Large images make it large.
 
