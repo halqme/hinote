@@ -1,7 +1,7 @@
 import { Qr } from "@hinotejs/qr";
 import { Hinote } from "hinote";
 
-import { door, Page, type Section } from "../parts.tsx";
+import { door, type Section, Spread } from "../parts.tsx";
 
 export const entry = {
   to: "qr",
@@ -23,27 +23,24 @@ qr.slide(
     notes:
       "Point a phone at it: github.com/halqme/hinote. Dark ink on this paper scans; a light code on a dark ground may not.",
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      headline={
-        <h2>
-          The code is the <em>text's</em> color, on the page
-        </h2>
-      }
-      standfirst={
-        <p class="standfirst">
-          Drawn while the slide renders. The address is written under it, for
-          anyone who cannot scan.
-        </p>
-      }
-    >
-      <div class="scan">
-        <Qr value={link} size={520} shape="dot" finder="rounded" />
-        <p class="scan-url">github.com/halqme/hinote</p>
-      </div>
-    </Page>
-  ),
+  <Spread
+    headline={
+      <h2>
+        The code is the <em>text's</em> color, on the page
+      </h2>
+    }
+    standfirst={
+      <p class="standfirst">
+        Drawn while the slide renders. The address is written under it, for
+        anyone who cannot scan.
+      </p>
+    }
+  >
+    <div class="scan">
+      <Qr value={link} size={520} shape="dot" finder="rounded" />
+      <p class="scan-url">github.com/halqme/hinote</p>
+    </div>
+  </Spread>,
 );
 
 export default qr;

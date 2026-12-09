@@ -1,6 +1,7 @@
 import {
   Center,
   Hinote,
+  type LayoutProps,
   Morph,
   Progress,
   SectionDots,
@@ -82,6 +83,7 @@ export function door(section: Section) {
       theme: doorTheme,
       css: doorCss,
       pageNumber: false,
+      layout: false,
       transition: "fade",
       notes:
         "Its own background, theme, and CSS. The page number is hidden here.",
@@ -121,27 +123,42 @@ export function Head(props: { slide: SlideContext; brand?: boolean }) {
   );
 }
 
-// A content page: the running head, a headline with its standfirst, and the
-// figure. `wide` puts the figure under the headline instead of beside it.
-export function Page(props: {
-  slide: SlideContext;
+// The layouts deck.tsx registers. A content page is the running head over
+// what the slide draws; "brand" is the one whose wordmark is the <Morph>
+// pair of the cover's. Slides pick one by name, and the nested decks declare
+// the names they use with Hinote<{ Layouts: Layouts }>.
+export const layouts = {
+  default: ({ children, slide }: LayoutProps) => (
+    <div class="page">
+      <Head slide={slide} />
+      {children}
+    </div>
+  ),
+  brand: ({ children, slide }: LayoutProps) => (
+    <div class="page">
+      <Head slide={slide} brand />
+      {children}
+    </div>
+  ),
+};
+export type Layouts = typeof layouts;
+
+// A headline with its standfirst, and the figure. `wide` puts the figure
+// under the headline instead of beside it.
+export function Spread(props: {
   headline: Child;
   standfirst?: Child;
   wide?: boolean;
-  brand?: boolean;
   children?: Child;
 }) {
   return (
-    <div class="page">
-      <Head slide={props.slide} brand={props.brand} />
-      <div class={props.wide ? "spread is-wide" : "spread"}>
-        {/* The figure comes first in the HTML, so its steps are numbered
-            before a step in the standfirst that comments on them. */}
-        <figure class="figure">{props.children}</figure>
-        <div class="text">
-          {props.headline}
-          {props.standfirst}
-        </div>
+    <div class={props.wide ? "spread is-wide" : "spread"}>
+      {/* The figure comes first in the HTML, so its steps are numbered
+          before a step in the standfirst that comments on them. */}
+      <figure class="figure">{props.children}</figure>
+      <div class="text">
+        {props.headline}
+        {props.standfirst}
       </div>
     </div>
   );

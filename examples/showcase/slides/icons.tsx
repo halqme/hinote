@@ -1,7 +1,7 @@
 import { Icon } from "@hinotejs/icon";
 import { Hinote } from "hinote";
 
-import { door, Page, type Section } from "../parts.tsx";
+import { door, type Section, Spread } from "../parts.tsx";
 
 export const entry = {
   to: "icons",
@@ -27,34 +27,31 @@ icons.slide(
     notes:
       "lucide:pen-line, as icones.js.org lists it. The small one is 1em, so it takes this line. The cards are the accent.",
   },
-  (slide) => (
-    <Page
-      slide={slide}
-      headline={
-        <h2>
-          An icon is a <em>name</em>, drawn as SVG
-        </h2>
-      }
-      standfirst={
-        <p class="standfirst">
-          <Icon name="lucide:pen-line" class="icon" /> At 1em it takes the color
-          of this line, and the cards are the accent.
-        </p>
-      }
-    >
-      <div class="marks">
-        {marks.map(([name, word]) => (
-          <div class="mark">
-            <Icon name={name} size={112} />
-            <div>
-              <p class="mark-name">{word}</p>
-              <code>{name}</code>
-            </div>
+  <Spread
+    headline={
+      <h2>
+        An icon is a <em>name</em>, drawn as SVG
+      </h2>
+    }
+    standfirst={
+      <p class="standfirst">
+        <Icon name="lucide:pen-line" class="icon" /> At 1em it takes the color
+        of this line, and the cards are the accent.
+      </p>
+    }
+  >
+    <div class="marks">
+      {marks.map(([name, word]) => (
+        <div class="mark">
+          <Icon name={name} size={112} />
+          <div>
+            <p class="mark-name">{word}</p>
+            <code>{name}</code>
           </div>
-        ))}
-      </div>
-    </Page>
-  ),
+        </div>
+      ))}
+    </div>
+  </Spread>,
 );
 
 export default icons;

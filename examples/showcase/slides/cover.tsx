@@ -6,6 +6,7 @@ export default new Hinote().slide(
   {
     title: "Slides you write as Hono JSX",
     class: "cover",
+    layout: false,
     transition: "none",
     notes:
       "One sentence: a deck is a TypeScript file, and the page is plain HTML.",
