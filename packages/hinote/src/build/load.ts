@@ -4,11 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import {
-  type AnyHinote,
-  isDeck,
-  isPlainObject,
-} from "@hinotejs/core/internal";
+import { type AnyHinote, isDeck, isPlainObject } from "@hinotejs/core/internal";
 import type { Plugin } from "rolldown";
 
 import { HinoteError, isHinoteError } from "../errors.ts";

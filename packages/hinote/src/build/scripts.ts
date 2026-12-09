@@ -2,10 +2,7 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  type AnyHinote,
-  fileImports,
-} from "@hinotejs/core/internal";
+import { type AnyHinote, fileImports } from "@hinotejs/core/internal";
 
 import { HinoteError } from "../errors.ts";
 import { type BrowserChunk, bundleBrowser } from "./runtime.ts";
