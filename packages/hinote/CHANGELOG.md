@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
 - `hinote skills get core --ref embed` adds a guide for embedding decks in an existing static site (Astro, Vite, static hosts): placing built decks, dev server proxying, `<iframe>` focus, fullscreen, and lazy loading, trailing slashes and mount paths, separating `tsconfig.json`, and presenter and speaker notes visibility.
 
 ## 0.7.1

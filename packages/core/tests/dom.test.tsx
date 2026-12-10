@@ -65,7 +65,11 @@ async function pageAt(
 ): Promise<string | undefined> {
   if (!path.startsWith(mount)) return undefined;
   const route = path.slice(mount.length) || "/";
-  const match = /^(\/presenter)?(?:\/(\d+))?$/.exec(route === "/" ? "" : route);
+  const trailing = from.config.document?.trailingSlash === true;
+  if (trailing && route !== "/" && !route.endsWith("/")) return undefined;
+  if (!trailing && route !== "/" && route.endsWith("/")) return undefined;
+  const trimmed = route === "/" ? "" : trailing ? route.slice(0, -1) : route;
+  const match = /^(\/presenter)?(?:\/(\d+))?$/.exec(trimmed);
   if (!match || match[2] === "0") return undefined;
   const role = match[1] ? "presenter" : "view";
   const index = match[2] ? Number(match[2]) - 1 : 0;
@@ -1558,5 +1562,69 @@ describe("a view that syncs", () => {
     expect(hinote.sync).toBe("none");
     expect(channels).toHaveLength(0);
     expect(document.getElementById("hinote-pointer")).toBeNull();
+  });
+
+  test("trailingSlash keeps URLs, prefetching, <Link>, prev/next icons, and presenter sync on trailing-slash routes", async () => {
+    const slashed = new Hinote({ document: { trailingSlash: true } })
+      .slide(
+        <p>
+          <Link to="last">jump</Link>
+        </p>,
+      )
+      .slide(<p>middle</p>)
+      .slide({ id: "last" }, <p>last</p>);
+
+    const channel = await open(
+      "http://localhost/slides/talk/",
+      slashed,
+      "broadcast",
+      "/slides/talk",
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    expect(location.pathname).toBe("/slides/talk/1/");
+    expect(fetched).toContainEqual({
+      path: "/slides/talk/2/",
+      purpose: "prefetch",
+    });
+
+    const pressNav = async (action: string) => {
+      document
+        .querySelector<HTMLElement>(`#hinote-nav [data-action="${action}"]`)
+        ?.click();
+      await settle();
+    };
+    await pressNav("next");
+    expect(active()).toBe(1);
+    expect(location.pathname).toBe("/slides/talk/2/");
+    expect(document.baseURI).toBe("http://localhost/slides/talk/");
+
+    await pressNav("prev");
+    expect(active()).toBe(0);
+    expect(location.pathname).toBe("/slides/talk/1/");
+    document.querySelector<HTMLAnchorElement>("a[data-hinote-to]")?.click();
+    await settle();
+    expect(active()).toBe(2);
+    expect(location.pathname).toBe("/slides/talk/3/");
+
+    channel?.deliver({ type: "navigate", slide: 1, step: 0 });
+    await settle();
+    expect(active()).toBe(1);
+    expect(location.pathname).toBe("/slides/talk/2/");
+  });
+
+  test("trailingSlash presenter view navigates on /presenter/N/ routes", async () => {
+    const slashed = new Hinote({ document: { trailingSlash: true } })
+      .slide(<p>one</p>)
+      .slide(<p>two</p>);
+    await open(
+      "http://localhost/slides/talk/presenter/",
+      slashed,
+      "broadcast",
+      "/slides/talk",
+    );
+    await settle();
+    expect(location.pathname).toBe("/slides/talk/presenter/1/");
+    await press("ArrowRight");
+    expect(location.pathname).toBe("/slides/talk/presenter/2/");
   });
 });
