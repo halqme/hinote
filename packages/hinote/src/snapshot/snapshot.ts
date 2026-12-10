@@ -6,6 +6,7 @@ import { dirname, relative, resolve } from "node:path";
 
 import type { Canvas } from "@hinotejs/core/internal";
 
+import { resolveAssetRoots } from "../build/assets.ts";
 import { loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
 import { serveScripts } from "../build/scripts.ts";
@@ -37,6 +38,7 @@ export async function takeSnapshots(
   entry: string,
   outDir: string,
   only?: readonly number[],
+  cliAssets?: readonly string[],
 ): Promise<Snapshot> {
   const deck = await loadDeckFile(entry);
   if (deck.slides.length === 0)
@@ -54,7 +56,12 @@ export async function takeSnapshots(
   // <Script> runs as it does in dev and build, so what it inserts at load is
   // in the picture and the layout report.
   await serveScripts(deck);
-  const app = createDevApp(() => deck, dirname(entry));
+  const deckDir = dirname(entry);
+  const app = createDevApp(
+    () => deck,
+    deckDir,
+    resolveAssetRoots(deckDir, deck.config.document?.assets, cliAssets),
+  );
   const server = await serve({
     port: 0,
     hostname: "127.0.0.1",

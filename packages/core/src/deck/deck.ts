@@ -57,6 +57,9 @@ export type DocumentOptions = {
   // `n / total` on each slide, counted after nested decks are flattened. A
   // slide can hide its own with `pageNumber: false`.
   pageNumber?: boolean;
+  // Directories outside the deck directory whose files slides and CSS may load
+  // by relative path, resolved relative to the deck file's directory.
+  assets?: readonly string[];
   // Serve slides with trailing slashes (`/2/`, `/presenter/2/`), write
   // `2/index.html` in static builds, and redirect slashless slide URLs.
   trailingSlash?: boolean;
@@ -212,6 +215,7 @@ const DOCUMENT_KEYS = new Set([
   "lang",
   "aspect",
   "pageNumber",
+  "assets",
   "trailingSlash",
 ]);
 
@@ -266,6 +270,18 @@ function parseDocument(value: unknown): DocumentOptions {
   }
   const pageNumber = boolean("pageNumber");
   if (pageNumber !== undefined) options.pageNumber = pageNumber;
+  if (value.assets !== undefined) {
+    if (
+      !Array.isArray(value.assets) ||
+      value.assets.some(
+        (item) => typeof item !== "string" || item.trim() === "",
+      )
+    )
+      throw new HinoteError(
+        'Document option "assets" must be an array of non-empty directory paths.',
+      );
+    options.assets = [...value.assets];
+  }
   const trailingSlash = boolean("trailingSlash");
   if (trailingSlash !== undefined) options.trailingSlash = trailingSlash;
   return options;

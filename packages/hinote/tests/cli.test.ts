@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 
 import { loadDeckFile } from "../src/build/load.ts";
+import { serve } from "../src/build/runtime.ts";
 import { scriptPath } from "../src/build/scripts.ts";
 import { createDevApp, resolveInside } from "../src/build/server.ts";
 import {
@@ -733,9 +734,174 @@ test("dev explains a port that is already in use", async () => {
     );
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`Port ${busy.port} is in use`);
+
+    const tooHigh = await run(["dev", "deck.tsx", "--port", "65536"], dir);
+    expect(tooHigh.code).toBe(2);
+    expect(tooHigh.stderr).toContain("--port must be from 0 to 65535.");
   } finally {
     await busy.stop(true);
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("dev --port 0 picks a free port and reports the bound URLs", async () => {
+  const dir = await tempDir();
+  try {
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`export default new Hinote().slide(() => <p>ephemeral</p>)`),
+    );
+
+    const jsonProc = Bun.spawn(
+      ["bun", cli, "dev", "deck.tsx", "--port", "0", "--json"],
+      { cwd: dir, stdout: "pipe", stderr: "pipe" },
+    );
+    try {
+      const [line] = await readLines(jsonProc.stdout, 1);
+      const event = JSON.parse(line ?? "{}") as {
+        event: string;
+        data: { urls: Array<{ deck: string; presenter?: string }> };
+      };
+      expect(event.event).toBe("listening");
+      const url = event.data.urls[0];
+      expect(url).toBeDefined();
+      const match = /^http:\/\/127\.0\.0\.1:(\d+)\/$/.exec(url?.deck ?? "");
+      const port = Number(match?.[1]);
+      expect(port).toBeGreaterThan(0);
+      expect(url?.presenter).toBe(`http://127.0.0.1:${port}/presenter`);
+      expect(await (await fetch(url!.deck)).text()).toContain("ephemeral");
+      expect((await fetch(url!.presenter!)).status).toBe(200);
+    } finally {
+      jsonProc.kill();
+      await jsonProc.exited;
+    }
+
+    const textProc = Bun.spawn(["bun", cli, "dev", "deck.tsx", "--port", "0"], {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      const lines = await readLines(textProc.stdout, 2);
+      const match = /^hinote dev (http:\/\/127\.0\.0\.1:(\d+))$/.exec(
+        lines[0] ?? "",
+      );
+      const port = Number(match?.[2]);
+      expect(port).toBeGreaterThan(0);
+      expect(lines[1]).toBe(`presenter http://127.0.0.1:${port}/presenter`);
+      expect(await (await fetch(`${match![1]}/`)).text()).toContain(
+        "ephemeral",
+      );
+    } finally {
+      textProc.kill();
+      await textProc.exited;
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+function occupyPortIfFree(
+  port: number,
+): ReturnType<typeof Bun.serve> | undefined {
+  try {
+    return Bun.serve({
+      port,
+      hostname: "127.0.0.1",
+      fetch: () => new Response("busy"),
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "EADDRINUSE") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+test("dev advances to the next free port when default port 4321 is in use", async () => {
+  const dir = await tempDir();
+  const blocker = occupyPortIfFree(4321);
+  try {
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`export default new Hinote().slide(() => <p>fallback</p>)`),
+    );
+    const proc = Bun.spawn(["bun", cli, "dev", "deck.tsx", "--json"], {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      const [listeningLine, noticeLine] = await readLines(proc.stdout, 2);
+      const listening = JSON.parse(listeningLine ?? "{}") as {
+        event: string;
+        data: { urls: Array<{ deck: string; presenter?: string }> };
+      };
+      expect(listening.event).toBe("listening");
+      const url = listening.data.urls[0];
+      const match = /^http:\/\/127\.0\.0\.1:(\d+)\/$/.exec(url?.deck ?? "");
+      const port = Number(match?.[1]);
+      expect(port).toBeGreaterThan(4321);
+      expect(url?.presenter).toBe(`http://127.0.0.1:${port}/presenter`);
+
+      const notice = JSON.parse(noticeLine ?? "{}") as {
+        event: string;
+        data: { message: string };
+      };
+      expect(notice.event).toBe("notice");
+      expect(notice.data.message).toBe(
+        `Port 4321 is in use; listening on ${port} instead.`,
+      );
+      expect(await (await fetch(url!.deck)).text()).toContain("fallback");
+    } finally {
+      proc.kill();
+      await proc.exited;
+    }
+  } finally {
+    await blocker?.stop(true);
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("serve advances past busy ports only when fallback is enabled", async () => {
+  const busy = await serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response("busy"),
+  });
+  const servers = [busy];
+  try {
+    await expect(
+      serve({
+        port: busy.port,
+        hostname: "127.0.0.1",
+        fetch: () => new Response("strict"),
+      }),
+    ).rejects.toThrow(`Port ${busy.port} is in use`);
+
+    await expect(
+      serve({
+        port: busy.port,
+        hostname: "127.0.0.1",
+        fetch: () => new Response("limited"),
+        fallback: true,
+        maxAttempts: 1,
+      }),
+    ).rejects.toThrow(`Port ${busy.port} is in use`);
+
+    const next = await serve({
+      port: busy.port,
+      hostname: "127.0.0.1",
+      fetch: () => new Response("next"),
+      fallback: true,
+    });
+    servers.push(next);
+    expect(next.port).toBeGreaterThan(busy.port);
+    expect(await (await fetch(`http://127.0.0.1:${next.port}/`)).text()).toBe(
+      "next",
+    );
+  } finally {
+    for (const server of servers) server.stop();
   }
 });
 
@@ -1203,6 +1369,7 @@ test("skills prints the guide and its references, and names what exists when ask
   inTempDir(async (dir) => {
     const list = JSON.parse((await run(["skills", "--json"], dir)).stdout);
     const core = list.data.find((s: { name: string }) => s.name === "core");
+    expect(core.references).toContain("embed");
     expect(core.references.length).toBeGreaterThan(0);
 
     const guide = await run(["skills", "get", "core"], dir);
@@ -1409,9 +1576,306 @@ test("static paths cannot escape the deck directory", () =>
     }
   }));
 
+test("shared external assets: build copies and rewrites HTML and CSS, --single and --embed work", () =>
+  inTempDir(async (dir) => {
+    const talkDir = join(dir, "talks/2026");
+    const sharedDir = join(dir, "talks/shared");
+    const fontsDir = join(dir, "fonts");
+    await mkdir(talkDir, { recursive: true });
+    await mkdir(sharedDir, { recursive: true });
+    await mkdir(fontsDir, { recursive: true });
+
+    await writeFile(join(sharedDir, "logo.svg"), "<svg>shared-logo</svg>");
+    await writeFile(join(sharedDir, "unused.svg"), "<svg>unused</svg>");
+    await writeFile(join(sharedDir, "bg.png"), "shared-bg");
+    await writeFile(join(fontsDir, "inter.woff2"), "font-bytes");
+    await writeFile(join(dir, "secret.txt"), "top-secret");
+
+    await writeFile(
+      join(talkDir, "deck.tsx"),
+      deckSource(`export default new Hinote({
+  document: { assets: ["../shared", "../../fonts"] },
+  css: '@font-face { font-family: "Inter"; src: url("../../fonts/inter.woff2"); }',
+})
+.slide({ css: "& { background: url(../shared/bg.png); }" }, () => <div><img src="../shared/logo.svg" /><img src="../../secret.txt" /></div>)`),
+    );
+
+    const site = await run(
+      ["build", "talks/2026/deck.tsx", "-o", "out-site", "--json"],
+      dir,
+    );
+    expect(site.code).toBe(0);
+    const siteData = JSON.parse(site.stdout).data;
+    expect(siteData.copied).toHaveLength(3);
+    expect(
+      siteData.copied.every((file: string) => file.includes("_hinote/assets/")),
+    ).toBe(true);
+
+    const indexHtml = await readFile(join(dir, "out-site/index.html"), "utf8");
+    const logoMatch = /src="(_hinote\/assets\/[0-9a-f]+\/logo\.svg)"/.exec(
+      indexHtml,
+    );
+    expect(logoMatch).not.toBeNull();
+    expect(await readFile(join(dir, "out-site", logoMatch![1]!), "utf8")).toBe(
+      "<svg>shared-logo</svg>",
+    );
+    const bgMatch = /url\((_hinote\/assets\/[0-9a-f]+\/bg\.png)\)/.exec(
+      indexHtml,
+    );
+    expect(bgMatch).not.toBeNull();
+    expect(await readFile(join(dir, "out-site", bgMatch![1]!), "utf8")).toBe(
+      "shared-bg",
+    );
+    expect(indexHtml).toContain('src="../../secret.txt"');
+
+    const deckCss = await readFile(
+      join(dir, "out-site/_hinote/deck.css"),
+      "utf8",
+    );
+    const fontMatch = /url\("(assets\/[0-9a-f]+\/inter\.woff2)"\)/.exec(
+      deckCss,
+    );
+    expect(fontMatch).not.toBeNull();
+    expect(
+      await readFile(join(dir, "out-site/_hinote", fontMatch![1]!), "utf8"),
+    ).toBe("font-bytes");
+
+    const single = await run(
+      [
+        "build",
+        "talks/2026/deck.tsx",
+        "--single",
+        "-o",
+        "out-single/index.html",
+      ],
+      dir,
+    );
+    expect(single.code).toBe(0);
+    const singleHtml = await readFile(
+      join(dir, "out-single/index.html"),
+      "utf8",
+    );
+    const singleFontMatch =
+      /url\("(_hinote\/assets\/[0-9a-f]+\/inter\.woff2)"\)/.exec(singleHtml);
+    expect(singleFontMatch).not.toBeNull();
+    expect(
+      await readFile(join(dir, "out-single", singleFontMatch![1]!), "utf8"),
+    ).toBe("font-bytes");
+
+    const embedded = await run(
+      [
+        "build",
+        "talks/2026/deck.tsx",
+        "--single",
+        "--embed",
+        "-o",
+        "out-embed/index.html",
+        "--json",
+      ],
+      dir,
+    );
+    expect(embedded.code).toBe(0);
+    const embeddedData = JSON.parse(embedded.stdout).data;
+    expect(embeddedData.embedded.sort()).toEqual([
+      "../../fonts/inter.woff2",
+      "../shared/bg.png",
+      "../shared/logo.svg",
+    ]);
+    const embeddedHtml = await readFile(
+      join(dir, "out-embed/index.html"),
+      "utf8",
+    );
+    expect(embeddedHtml).toContain("data:image/svg+xml;base64,");
+    expect(embeddedHtml).toContain("data:font/woff2;base64,");
+    expect(embeddedHtml).toContain('src="../../secret.txt"');
+  }));
+
+test("shared external assets: check and refs report outside-asset and accept document.assets or --assets", () =>
+  inTempDir(async (dir) => {
+    const talkDir = join(dir, "talks/2026");
+    const sharedDir = join(dir, "talks/shared");
+    await mkdir(talkDir, { recursive: true });
+    await mkdir(sharedDir, { recursive: true });
+    await writeFile(join(sharedDir, "logo.svg"), "<svg/>");
+    await writeFile(join(dir, "secret.txt"), "secret");
+
+    await writeFile(
+      join(talkDir, "deck.tsx"),
+      deckSource(`export default new Hinote()
+.slide(() => <img src="../shared/logo.svg" />)
+.slide(() => <p>ok</p>)`),
+    );
+
+    const refsOutside = await run(
+      ["refs", "talks/2026/deck.tsx", "--json"],
+      dir,
+    );
+    expect(refsOutside.code).toBe(0);
+    expect(JSON.parse(refsOutside.stdout).data).toEqual([
+      { path: "../shared/logo.svg", exists: false, outside: true },
+    ]);
+    const refsOutsideText = await run(["refs", "talks/2026/deck.tsx"], dir);
+    expect(refsOutsideText.stdout).toContain("../shared/logo.svg\t(outside)");
+
+    const checkOutside = await run(
+      ["check", "talks/2026/deck.tsx", "--json"],
+      dir,
+    );
+    expect(checkOutside.code).toBe(1);
+    expect(JSON.parse(checkOutside.stdout).data.problems).toEqual([
+      expect.objectContaining({
+        code: "outside-asset",
+        slides: [1],
+        hint: expect.stringContaining("document.assets"),
+      }),
+    ]);
+
+    const refsCli = await run(
+      ["refs", "talks/2026/deck.tsx", "--assets", "talks/shared", "--json"],
+      dir,
+    );
+    expect(refsCli.code).toBe(0);
+    expect(JSON.parse(refsCli.stdout).data).toEqual([
+      { path: "../shared/logo.svg", exists: true, external: true },
+    ]);
+    const checkCli = await run(
+      ["check", "talks/2026/deck.tsx", "--assets", "talks/shared", "--json"],
+      dir,
+    );
+    expect(checkCli.code).toBe(0);
+    expect(JSON.parse(checkCli.stdout).data.problems).toEqual([]);
+
+    await writeFile(
+      join(talkDir, "deck.tsx"),
+      deckSource(`export default new Hinote({ document: { assets: ["../shared"] } })
+.slide(() => <img src="../shared/logo.svg" />)
+.slide(() => <img src="../shared/missing.svg" />)
+.slide(() => <img src="../../secret.txt" />)`),
+    );
+    const checkMixed = await run(
+      ["check", "talks/2026/deck.tsx", "--json"],
+      dir,
+    );
+    expect(checkMixed.code).toBe(1);
+    expect(JSON.parse(checkMixed.stdout).data.problems).toEqual([
+      expect.objectContaining({ code: "missing-file", slides: [2] }),
+      expect.objectContaining({ code: "outside-asset", slides: [3] }),
+    ]);
+  }));
+
+test("dev serves allowed external assets and rejects disallowed paths and symlink escapes", () =>
+  inTempDir(async (dir) => {
+    const root = join(dir, "talks/2026");
+    const shared = join(dir, "talks/shared");
+    await mkdir(root, { recursive: true });
+    await mkdir(shared, { recursive: true });
+    await writeFile(join(shared, "logo.svg"), "<svg>dev-logo</svg>");
+    await writeFile(join(shared, "inter.woff2"), "dev-font");
+    await writeFile(join(dir, "secret.txt"), "dev-secret");
+    await symlink(join(dir, "secret.txt"), join(shared, "leak.txt"));
+
+    const deck = new Hono()
+      .get("/", (c) =>
+        c.html(
+          '<img src="../shared/logo.svg" /><img src="../../secret.txt" /><img src="../shared/leak.txt" />',
+        ),
+      )
+      .get("/_hinote/deck.css", (c) =>
+        c.body('@font-face { src: url("../shared/inter.woff2"); }', 200, {
+          "content-type": "text/css; charset=utf-8",
+        }),
+      );
+
+    let roots = [shared];
+    const app = createDevApp(
+      () => deck,
+      root,
+      () => roots,
+    );
+
+    const html = await (await app.request("http://local/")).text();
+    const logoMatch = /src="(_hinote\/assets\/[0-9a-f]+\/logo\.svg)"/.exec(
+      html,
+    );
+    expect(logoMatch).not.toBeNull();
+    expect(html).toContain('src="../../secret.txt"');
+    expect(html).toContain('src="../shared/leak.txt"');
+
+    const logoRes = await app.request(`http://local/${logoMatch![1]}`);
+    expect(logoRes.status).toBe(200);
+    expect(logoRes.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await logoRes.text()).toBe("<svg>dev-logo</svg>");
+
+    const css = await (
+      await app.request("http://local/_hinote/deck.css")
+    ).text();
+    const fontMatch = /url\("(assets\/[0-9a-f]+\/inter\.woff2)"\)/.exec(css);
+    expect(fontMatch).not.toBeNull();
+    const fontRes = await app.request(`http://local/_hinote/${fontMatch![1]}`);
+    expect(fontRes.status).toBe(200);
+    expect(await fontRes.text()).toBe("dev-font");
+
+    expect(
+      (await app.request("http://local/%2e%2e/%2e%2e/secret.txt")).status,
+    ).toBe(404);
+    expect(
+      (await app.request("http://local/%2e%2e/shared/leak.txt")).status,
+    ).toBe(404);
+    expect(
+      (await app.request("http://local/_hinote/assets/unknown/secret.txt"))
+        .status,
+    ).toBe(404);
+
+    roots = [];
+    expect((await app.request(`http://local/${logoMatch![1]}`)).status).toBe(
+      404,
+    );
+  }));
+
 async function realpathFile(file: string): Promise<string> {
   const { realpath } = await import("node:fs/promises");
   return realpath(file);
+}
+
+async function readLines(
+  stream: ReadableStream<Uint8Array>,
+  count: number,
+  timeoutMs = 8000,
+): Promise<string[]> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const lines: string[] = [];
+  let buffer = "";
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (lines.length < count) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0)
+        throw new Error(
+          `Timed out waiting for ${count} line(s); got ${lines.length}.`,
+        );
+      const result = await Promise.race([
+        reader.read(),
+        Bun.sleep(remaining).then(() => "timeout" as const),
+      ]);
+      if (result === "timeout")
+        throw new Error(
+          `Timed out waiting for ${count} line(s); got ${lines.length}.`,
+        );
+      if (result.done) break;
+      buffer += decoder.decode(result.value, { stream: true });
+      for (;;) {
+        const nl = buffer.indexOf("\n");
+        if (nl < 0) break;
+        lines.push(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 1);
+        if (lines.length === count) break;
+      }
+    }
+    return lines;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 async function waitFor(url: string, proc?: Bun.Subprocess): Promise<Response> {
