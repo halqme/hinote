@@ -1430,33 +1430,27 @@ export function boot(): void {
   };
   const fullscreenButton = document.getElementById("hinote-fullscreen");
   fullscreenButton?.addEventListener("click", toggleFullscreen);
-  const slideNav = document.getElementById("hinote-nav");
-  if (fullscreenButton || slideNav) {
-    const chrome = [fullscreenButton, slideNav].filter(
-      (el): el is HTMLElement => el instanceof HTMLElement,
-    );
-    // The controls show and hide together, and stay while the pointer rests
-    // on one of them: a transition takes :hover away from the page.
-    let hideChrome = 0;
+  const controls = document.getElementById("hinote-controls");
+  if (controls) {
+    // They stay while the pointer rests on them: a transition takes :hover
+    // away from the page.
+    let hideControls = 0;
     let resting = false;
-    const revealChrome = () => {
-      for (const el of chrome) el.classList.add("is-shown");
-      window.clearTimeout(hideChrome);
-      hideChrome = window.setTimeout(() => {
-        if (resting) return;
-        for (const el of chrome) el.classList.remove("is-shown");
+    const revealControls = () => {
+      controls.classList.add("is-shown");
+      window.clearTimeout(hideControls);
+      hideControls = window.setTimeout(() => {
+        if (!resting) controls.classList.remove("is-shown");
       }, 1600);
     };
-    document.addEventListener("pointermove", revealChrome);
-    for (const el of chrome) {
-      el.addEventListener("pointerenter", () => {
-        resting = true;
-      });
-      el.addEventListener("pointerleave", () => {
-        resting = false;
-        revealChrome();
-      });
-    }
+    document.addEventListener("pointermove", revealControls);
+    controls.addEventListener("pointerenter", () => {
+      resting = true;
+    });
+    controls.addEventListener("pointerleave", () => {
+      resting = false;
+      revealControls();
+    });
   }
   document.addEventListener("fullscreenchange", () => {
     const on = document.fullscreenElement != null;

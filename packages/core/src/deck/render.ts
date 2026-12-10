@@ -198,17 +198,17 @@ html[data-page="presenter"] #hinote-toolbar{grid-column:1;grid-row:2;padding:0 1
 #hinote-toolbar button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 #hinote-toolbar button[aria-pressed="true"]{border-color:#ff2d2d;color:#ff8a8a}
 #hinote-toolbar u{text-decoration:underline;text-underline-offset:2px}
-#hinote-nav button,#hinote-fullscreen{all:unset;cursor:pointer;display:grid;place-items:center;width:2rem;height:2rem;border-radius:999px;color:rgb(255 255 255 / .8)}
-#hinote-nav,#hinote-fullscreen{position:fixed;bottom:1rem;z-index:5;background:rgb(17 19 24 / .45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .25s ease}
-#hinote-nav{left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border-radius:999px;view-transition-name:hinote-nav}
-#hinote-fullscreen{right:1rem;view-transition-name:hinote-fullscreen}
-#hinote-nav.is-shown,#hinote-fullscreen.is-shown,#hinote-nav:has(:focus-visible),#hinote-fullscreen:focus-visible{opacity:1;pointer-events:auto}
-#hinote-nav button:hover{color:#fff;background:rgb(255 255 255 / .14)}
-#hinote-fullscreen:hover{color:#fff;background:rgb(17 19 24 / .7)}
-#hinote-nav button:focus-visible,#hinote-fullscreen:focus-visible{outline:2px solid #38bdf8;outline-offset:1px}
-#hinote-nav svg,#hinote-fullscreen svg{width:1.125rem;height:1.125rem}
-::view-transition-group(hinote-nav),::view-transition-group(hinote-fullscreen),::view-transition-new(hinote-nav),::view-transition-new(hinote-fullscreen){animation:none}
-::view-transition-old(hinote-nav),::view-transition-old(hinote-fullscreen){display:none}
+#hinote-controls{position:fixed;left:1rem;bottom:1rem;z-index:5;display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgb(17 19 24 / .45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .25s ease;view-transition-name:hinote-controls}
+#hinote-controls.is-shown,#hinote-controls:has(:focus-visible){opacity:1;pointer-events:auto}
+#hinote-nav{display:flex;gap:2px}
+#hinote-nav+#hinote-fullscreen{margin-left:5px}
+#hinote-nav+#hinote-fullscreen::before{content:"";position:absolute;left:-4px;top:.5rem;bottom:.5rem;width:1px;background:rgb(255 255 255 / .2)}
+#hinote-controls button{all:unset;position:relative;cursor:pointer;display:grid;place-items:center;width:2rem;height:2rem;border-radius:999px;color:rgb(255 255 255 / .8)}
+#hinote-controls button:hover{color:#fff;background:rgb(255 255 255 / .14)}
+#hinote-controls button:focus-visible{outline:2px solid #38bdf8;outline-offset:1px}
+#hinote-controls svg{width:1.125rem;height:1.125rem}
+::view-transition-group(hinote-controls),::view-transition-new(hinote-controls){animation:none}
+::view-transition-old(hinote-controls){display:none}
 #hinote-fullscreen svg[data-icon="exit"]{display:none}
 #hinote-fullscreen[aria-pressed="true"] svg[data-icon="enter"]{display:none}
 #hinote-fullscreen[aria-pressed="true"] svg[data-icon="exit"]{display:block}
@@ -231,7 +231,7 @@ html[data-page] body{display:block}
 [data-hinote-step][data-hinote-space="drop"].is-hidden{display:revert-layer}
 [data-hinote-states]>[data-hinote-state]:not(:last-child){display:none}
 [data-hinote-states]>[data-hinote-state]:last-child{display:contents}
-#hinote-panel,#hinote-notes,#hinote-toolbar,#hinote-nav,#hinote-fullscreen,#hinote-overview,#hinote-pointer{display:none}
+#hinote-panel,#hinote-notes,#hinote-toolbar,#hinote-controls,#hinote-overview,#hinote-pointer{display:none}
 }
 `.trim();
 
@@ -324,7 +324,7 @@ function hasSomewhereToMove(count: number, slideHtml: string): boolean {
 }
 
 function audienceChrome(page: Page, movable: boolean) {
-  return [
+  const controls = [
     movable
       ? jsx(
           "div",
@@ -355,7 +355,10 @@ function audienceChrome(page: Page, movable: boolean) {
           },
         })
       : null,
-  ];
+  ].filter((control) => control !== null);
+  return controls.length > 0
+    ? jsx("div", { id: "hinote-controls" }, ...controls)
+    : null;
 }
 
 // Layers, weakest first: hinote's SLIDE_CSS, then the top-level deck (hinote-0),
