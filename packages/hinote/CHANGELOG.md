@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `hinote skills get core --ref embed` adds a guide for embedding decks in an existing static site (Astro, Vite, static hosts): placing built decks, dev server proxying, `<iframe>` focus, fullscreen, and lazy loading, trailing slashes and mount paths, separating `tsconfig.json`, and presenter and speaker notes visibility.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

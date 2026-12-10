@@ -1153,6 +1153,7 @@ test("skills prints the guide and its references, and names what exists when ask
   inTempDir(async (dir) => {
     const list = JSON.parse((await run(["skills", "--json"], dir)).stdout);
     const core = list.data.find((s: { name: string }) => s.name === "core");
+    expect(core.references).toContain("embed");
     expect(core.references.length).toBeGreaterThan(0);
 
     const guide = await run(["skills", "get", "core"], dir);

@@ -114,6 +114,7 @@ Load one with `hinote skills get core --ref <name>`:
 - `api`: `Hinote`, `.slide()`, and every option, the components (`Row`, `Column`, `Center`, `Grid`, `Card`, `Flow`, `Table`, `Link`, `Cite`, `References`, `Contents`, `SectionBar`, `SectionDots`, `Progress`, `Step`, `Play`, `States`, `Morph`, `Script`), themes, and CSS.
 - `client`: `<Script>` and the `hinote` browser API, with sync between presenter and audience.
 - `serving`: presenting with `dev`, what `build` and `snapshot` write, mounting the deck in Bun, Node, or Cloudflare Workers, middleware in front of each slide, and the one-step commands.
+- `embed`: embedding built decks in an existing static site (Astro, Vite, static hosts), dev proxying, `<iframe>` focus and fullscreen, trailing slashes, separate `tsconfig.json`, and speaker notes visibility.
 - `design`: what makes a slide say something, how hinote supports it, and how to check it.
 - `recipes`: a background image beside text, two columns, a chart drawn by hand, and other common slides.
 
