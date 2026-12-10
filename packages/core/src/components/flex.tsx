@@ -47,7 +47,6 @@ export type FlexProps = {
   gap?: Gap;
   align?: Align;
   justify?: Justify;
-  // Added after the component's own class, such as `hinote-row grow`.
   class?: string;
   children?: Child;
 };
