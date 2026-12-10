@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `hinote/build` exports `build` and `check` (along with `HinoteError`, `isHinoteError`, and their TypeScript types) to build and check decks programmatically without spawning the CLI. `build(deck, options?)` supports `outDir` (returning `{ path, content }` files in memory when omitted), `presenter`, `single`, and `embed`, returns `files`, `problems`, and `warnings` in the same shape as `check`, and throws `HinoteError` on errors.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

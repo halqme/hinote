@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, posix, resolve } from "node:path";
 
 import { resolveInside } from "./server.ts";
 
@@ -76,6 +76,41 @@ export function decode(text: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
+}
+
+export type ReadAsset = {
+  // Normalized POSIX path relative to the output root (e.g. "images/a.png").
+  path: string;
+  // Resolved realpath of the source file inside the deck directory.
+  source: string;
+  content: Uint8Array;
+};
+
+// Reads the files a built page refers to from the deck directory into memory,
+// keeping their relative paths. A reference that leaves the deck directory, or
+// that is not a file there, is left alone.
+export async function readAssets(
+  html: string,
+  deckDir: string,
+): Promise<ReadAsset[]> {
+  const seen = new Set<string>();
+  const assets: ReadAsset[] = [];
+  for (const refPath of referencedPaths(html)) {
+    const source = resolveInside(deckDir, refPath);
+    if (!source) continue;
+    const normalized = posix
+      .normalize(decodeURIComponent(refPath).replaceAll("\\", "/"))
+      .replace(/^\.\//, "");
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    const data = await readFile(source);
+    assets.push({
+      path: normalized,
+      source,
+      content: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    });
+  }
+  return assets;
 }
 
 // Copies the files a built page refers to from the deck directory to the
