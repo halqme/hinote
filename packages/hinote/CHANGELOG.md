@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- A deck can load shared files outside its directory (such as `../shared/logo.svg` or `../../node_modules/@fontsource/.../font.woff2`) by listing their directories in `new Hinote({ document: { assets: ["../shared"] } })` or passing repeatable `--assets <dir>` to `dev`, `build`, `check`, `refs`, `assets`, and `snapshot`. `build` copies referenced files from allowed external roots into `_hinote/assets/` and rewrites HTML and CSS references (`--single --embed` inlines them as `data:` URLs), `dev` serves them while still rejecting anything outside the deck directory and configured roots, `refs` marks external and out-of-bounds references, and `check` reports references outside allowed roots as `outside-asset`.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

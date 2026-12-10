@@ -416,6 +416,10 @@ describe("Hinote", () => {
       textSlide("x"),
     );
     expect(() => new Hinote().slide(numbered)).toThrow(HinoteError);
+    const withAssets = new Hinote({
+      document: { assets: ["../shared"] },
+    }).slide(textSlide("x"));
+    expect(() => new Hinote().slide(withAssets)).toThrow(HinoteError);
     // The error names what was set and where it belongs.
     expect(() => new Hinote().slide(inner)).toThrow(
       expect.objectContaining({
@@ -423,6 +427,34 @@ describe("Hinote", () => {
         message: expect.stringContaining('"document"'),
         hint: expect.stringContaining("the Hinote that deck.tsx exports"),
       }),
+    );
+  });
+
+  test("document.assets accepts an array of non-empty directory paths and rejects invalid values", () => {
+    const dirs = ["../shared", "../../node_modules"];
+    const deck = new Hinote({ document: { assets: dirs } });
+    expect(deck.config.document?.assets).toEqual([
+      "../shared",
+      "../../node_modules",
+    ]);
+    // Mutating the caller's array does not mutate deck config.
+    dirs.push("../other");
+    expect(deck.config.document?.assets).toEqual([
+      "../shared",
+      "../../node_modules",
+    ]);
+
+    expect(
+      () => new Hinote({ document: { assets: "../shared" as never } }),
+    ).toThrow(HinoteError);
+    expect(() => new Hinote({ document: { assets: [""] } })).toThrow(
+      HinoteError,
+    );
+    expect(() => new Hinote({ document: { assets: ["   "] } })).toThrow(
+      HinoteError,
+    );
+    expect(() => new Hinote({ document: { assets: [123 as never] } })).toThrow(
+      HinoteError,
     );
   });
 

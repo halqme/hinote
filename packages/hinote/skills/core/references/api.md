@@ -140,7 +140,7 @@ app.slide(results);
 export default app;
 ```
 
-`document` holds what the page has once: `title` (the page title; the first slide title when omitted), `lang` (a language tag such as `"ja"` or `"ja-JP"`; `<html>` has no `lang` when it is omitted; when its primary subtag is `ja`, slide text breaks between phrases with `word-break: auto-phrase`, while `pre` and `code` keep normal breaking), `aspect` (`"16:9"` default, `"4:3"`, or any `"W:H"`), and `pageNumber` (`true` paints `n / total` in the order of the deck; it stays where it is while a transition moves the slide, and only the number changes). An unknown option, in the deck or in `document`, is an error.
+`document` holds what the page has once: `title` (the page title; the first slide title when omitted), `lang` (a language tag such as `"ja"` or `"ja-JP"`; `<html>` has no `lang` when it is omitted; when its primary subtag is `ja`, slide text breaks between phrases with `word-break: auto-phrase`, while `pre` and `code` keep normal breaking), `aspect` (`"16:9"` default, `"4:3"`, or any `"W:H"`), `pageNumber` (`true` paints `n / total` in the order of the deck; it stays where it is while a transition moves the slide, and only the number changes), and `assets` (directories outside the deck directory, resolved relative to the deck file's directory, whose files slides and CSS may load by relative path; `build` copies them into `_hinote/assets/` and rewrites HTML and CSS references, `dev` serves them, and `check` reports references outside the deck directory and `document.assets` as `outside-asset`). An unknown option, in the deck or in `document`, is an error.
 
 ## Components
 
