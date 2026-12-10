@@ -2,6 +2,7 @@ import { UsageError } from "../errors.ts";
 
 export type FlagSpec = {
   type: "string" | "number" | "boolean";
+  multiple?: boolean;
   alias?: string;
   // Shown by `hinote help <command>`: what the value is, and what it is when
   // the flag is left out.
@@ -12,7 +13,7 @@ export type FlagSpec = {
 
 export type Parsed = {
   positionals: string[];
-  flags: Record<string, string | number | boolean>;
+  flags: Record<string, string | number | boolean | string[]>;
 };
 
 // A flag's value, read as the type its spec declares. parseArgs only stores
@@ -20,6 +21,11 @@ export type Parsed = {
 export function stringFlag(args: Parsed, name: string): string | undefined {
   const value = args.flags[name];
   return typeof value === "string" ? value : undefined;
+}
+
+export function stringListFlag(args: Parsed, name: string): string[] {
+  const value = args.flags[name];
+  return Array.isArray(value) ? value : [];
 }
 
 export function numberFlag(args: Parsed, name: string): number | undefined {
@@ -83,6 +89,9 @@ export function parseArgs(
       if (!/^\d+$/.test(value))
         throw new UsageError(`${arg} must be a whole number.`);
       parsed.flags[name] = Number(value);
+    } else if (flag.multiple) {
+      const prev = parsed.flags[name];
+      parsed.flags[name] = Array.isArray(prev) ? [...prev, value] : [value];
     } else parsed.flags[name] = value;
   }
   return parsed;

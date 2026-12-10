@@ -15,12 +15,22 @@ import {
   voidElements,
 } from "@hinotejs/core/internal";
 
-import { decode, referencedPaths, remoteUrls } from "../build/assets.ts";
+import {
+  decode,
+  referencedPaths,
+  remoteUrls,
+  resolveAsset,
+  resolveAssetRoots,
+} from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { bundleScripts, inlineScripts } from "../build/scripts.ts";
-import { resolveInside } from "../build/server.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
-import { numberFlag, stringFlag } from "./args.ts";
+import {
+  type FlagSpec,
+  numberFlag,
+  stringFlag,
+  stringListFlag,
+} from "./args.ts";
 import type { Command } from "./command.ts";
 import {
   type ContrastWarning,
@@ -38,6 +48,14 @@ export const OUTPUT_FLAG = (what: string, fallback?: string) => ({
   description: what,
   default: fallback,
 });
+
+export const ASSETS_FLAG: FlagSpec = {
+  type: "string",
+  multiple: true,
+  value: "dir",
+  description:
+    "Allow loading files from a directory outside the deck directory. Repeatable.",
+};
 
 export const plural = (n: number, word: string) =>
   `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -327,20 +345,39 @@ export const refs: Command = {
   args: DECK_ARG,
   maxArgs: 1,
   description: `Lists every relative path the slides load (src, href, srcset, and url() in CSS), relative to the deck file, and whether the file is there. A path the deck answers itself, such as another slide (7, presenter/7), is a link, not a file, and is left out. These are the files build and assets copy.`,
-  flags: {},
+  flags: { assets: ASSETS_FLAG },
   examples: ["hinote refs", "hinote refs talk/deck.tsx --json"],
   async run(args, out) {
     const file = deckPath(args.positionals[0]);
     const deck = await loadDeckFile(file);
+    const deckDir = dirname(file);
+    const allowedRoots = resolveAssetRoots(
+      deckDir,
+      deck.config.document?.assets,
+      stringListFlag(args, "assets"),
+    );
     const files = pathsNotServedByDeck(deck, await deck.render()).map(
-      (path) => ({
-        path,
-        exists: resolveInside(dirname(file), path) !== null,
-      }),
+      (path) => {
+        const resolved = resolveAsset(deckDir, allowedRoots, path);
+        return {
+          path,
+          exists: resolved.status === "inside" || resolved.status === "allowed",
+          ...(resolved.status === "allowed" ? { external: true } : {}),
+          ...(resolved.status === "outside" ? { outside: true } : {}),
+        };
+      },
     );
     out.result(
       files,
-      files.map((f) => (f.exists ? f.path : `${f.path}\t(missing)`)),
+      files.map((f) =>
+        f.exists
+          ? f.external
+            ? `${f.path}\t(external)`
+            : f.path
+          : f.outside
+            ? `${f.path}\t(outside)`
+            : `${f.path}\t(missing)`,
+      ),
     );
   },
 };
@@ -449,6 +486,7 @@ export const check: Command = {
   render                                   A slide threw while rendering
   script-src                               <Script src> is a source file as a string
   missing-file                             A slide loads a file that is not there
+  outside-asset                            A slide loads a file outside the deck directory and document.assets
   script                                   A <Script> file did not bundle
   flattened-deck                           A nested Hinote was flattened into its slides
   browser-global                           hinote was used outside a *.client.tsx file
@@ -467,7 +505,7 @@ Warnings keep exit 0:
   remote-file    A slide loads a file from the network, which a built page shows only online
 
 Exits 1 when there is a problem, so it can gate a build: hinote check && hinote build`,
-  flags: {},
+  flags: { assets: ASSETS_FLAG },
   examples: [
     "hinote check",
     "hinote check --json",
@@ -512,15 +550,30 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
             slides: [slide.number],
             hint: slide.errorHint ?? renderHint(slide.error),
           });
-      for (const [path, numbers] of slidesBy(slides, (s) => s.files))
-        if (!resolveInside(dirname(file), path))
+      const deckDir = dirname(file);
+      const allowedRoots = resolveAssetRoots(
+        deckDir,
+        deck.config.document?.assets,
+        stringListFlag(args, "assets"),
+      );
+      for (const [path, numbers] of slidesBy(slides, (s) => s.files)) {
+        const resolved = resolveAsset(deckDir, allowedRoots, path);
+        if (resolved.status === "outside")
+          problems.push({
+            code: "outside-asset",
+            message: `"${path}" is outside ${deckDir} and not in any allowed asset directory.`,
+            slides: numbers.length === slides.length ? undefined : numbers,
+            hint: 'Add its directory to document.assets in new Hinote({ document: { assets: ["..."] } }), or pass --assets <dir>.',
+          });
+        else if (resolved.status === "missing")
           problems.push({
             code: "missing-file",
-            message: `"${path}" is not in ${dirname(file)}.`,
+            message: `"${path}" is not in ${deckDir}.`,
             // The deck's own CSS reaches every slide; name it once.
             slides: numbers.length === slides.length ? undefined : numbers,
-            hint: "Paths are relative to the deck file, and must stay inside its directory.",
+            hint: "Paths are relative to the deck file, and must stay inside its directory or document.assets.",
           });
+      }
       if (problems.every((p) => p.code !== "render"))
         await bundleScripts(await deck.render()).catch((error) => {
           if (!isHinoteError(error)) throw error;

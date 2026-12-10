@@ -5,6 +5,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 ## Unreleased
 
 - `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
+- A deck can load shared files outside its directory (such as `../shared/logo.svg` or `../../node_modules/@fontsource/.../font.woff2`) by listing their directories in `new Hinote({ document: { assets: ["../shared"] } })` or passing repeatable `--assets <dir>` to `dev`, `build`, `check`, `refs`, `assets`, and `snapshot`. `build` copies referenced files from allowed external roots into `_hinote/assets/` and rewrites HTML and CSS references (`--single --embed` inlines them as `data:` URLs), `dev` serves them while still rejecting anything outside the deck directory and configured roots, `refs` marks external and out-of-bounds references, and `check` reports references outside allowed roots as `outside-asset`.
 - `hinote skills get core --ref embed` adds a guide for embedding decks in an existing static site (Astro, Vite, static hosts): placing built decks, dev server proxying, `<iframe>` focus, fullscreen, and lazy loading, trailing slashes and mount paths, separating `tsconfig.json`, and presenter and speaker notes visibility.
 
 ## 0.7.1
