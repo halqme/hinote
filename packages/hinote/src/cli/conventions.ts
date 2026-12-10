@@ -1,8 +1,7 @@
 // Source checks for mistakes a render cannot see.
 // Only reports a pattern that is not also how a slide draws data: a `.map`
 // inside a render function stays silent, and so does a `.map` that calls
-// `.slide()` or writes JSX to build new slides from data, or one whose array
-// a slide passes to a component.
+// `.slide()` or writes JSX to build new slides from data.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
@@ -75,8 +74,7 @@ function hinoteNames(program: Node): Set<string> {
 
 const FLAT = new Set(["map", "flat", "flatMap"]);
 
-// `binding` names the variable it was read through.
-type Flat = { name: string; line: number; binding?: string };
+type Flat = { name: string; line: number; readThrough?: string };
 
 // `x.slide(...)`, the call that registers a slide.
 function isSlideCall(node: Node): boolean {
@@ -122,8 +120,7 @@ function forbiddenFlat(call: Node): Flat | undefined {
   return { name, line: property.line };
 }
 
-// Wrappers that pass their value through as it is.
-const THROUGH: Record<string, string> = {
+const UNWRAP_FIELD: Record<string, string> = {
   ParenthesizedExpression: "expression",
   TSAsExpression: "expression",
   TSSatisfiesExpression: "expression",
@@ -131,21 +128,19 @@ const THROUGH: Record<string, string> = {
   SpreadElement: "argument",
 };
 
-// The flattening that builds the value of `node` itself: `parts.flat()`,
-// `...parts.flat()`, `parts.map(f).filter(g)`, `[...a, ...b]`, either branch
-// of `c ? a : b`, or a binding built that way. A value passed on to
-// something else, such as a JSX prop, a child, or a function argument, is
-// data the slide draws and is not looked at.
-function flatValue(node: Node, bound: Map<string, Flat>): Flat | undefined {
-  const field = THROUGH[node.type];
+function flattenedValue(
+  node: Node,
+  bound: Map<string, Flat>,
+): Flat | undefined {
+  const field = UNWRAP_FIELD[node.type];
   if (field) {
     const inner = child(node, field);
-    return inner && flatValue(inner, bound);
+    return inner && flattenedValue(inner, bound);
   }
   const name = identifier(node);
   if (name !== undefined) {
     const flat = bound.get(name);
-    return flat && { ...flat, line: node.line, binding: name };
+    return flat && { ...flat, line: node.line, readThrough: name };
   }
   const parts =
     node.type === "ArrayExpression"
@@ -156,17 +151,16 @@ function flatValue(node: Node, bound: Map<string, Flat>): Flat | undefined {
           ? [child(node, "left"), child(node, "right")]
           : [];
   for (const part of parts) {
-    const flat = part && flatValue(part, bound);
+    const flat = part && flattenedValue(part, bound);
     if (flat) return flat;
   }
   if (!isCall(node)) return undefined;
   const flat = forbiddenFlat(node);
   if (flat) return flat;
-  // A method called on the array, as in `parts.flat().filter(Boolean)`.
   const callee = child(node, "callee");
   const object =
     callee && isMember(callee) ? child(callee, "object") : undefined;
-  return object && flatValue(object, bound);
+  return object && flattenedValue(object, bound);
 }
 
 // Top-level bindings whose value is built by flattening.
@@ -182,7 +176,7 @@ function bindings(program: Node): Map<string, Flat> {
       const id = identifier(child(declarator, "id"));
       const init = child(declarator, "init");
       if (!id || !init) continue;
-      const flat = flatValue(init, bound);
+      const flat = flattenedValue(init, bound);
       if (flat) bound.set(id, flat);
     }
   }
@@ -256,10 +250,10 @@ function flattenProblems(program: Node, file: string): SourceProblem[] {
     const args = list(call, "arguments");
     const slots = args.length >= 2 ? args.slice(1) : args;
     for (const arg of slots) {
-      const flat = flatValue(arg, bound);
+      const flat = flattenedValue(arg, bound);
       if (!flat) continue;
-      const what = flat.binding
-        ? `"${flat.binding}", built with .${flat.name}()`
+      const what = flat.readThrough
+        ? `"${flat.readThrough}", built with .${flat.name}()`
         : `an array built with .${flat.name}()`;
       problems.push({
         code: "flattened-deck",
