@@ -17,10 +17,15 @@ import {
 } from "../cli/contrast.ts";
 import { conventionProblems } from "../cli/conventions.ts";
 import { isHinoteError } from "../errors.ts";
-import { decode, referencedPaths, remoteUrls } from "./assets.ts";
+import {
+  decode,
+  referencedPaths,
+  remoteUrls,
+  resolveAsset,
+  resolveAssetRoots,
+} from "./assets.ts";
 import { deckPath, loadDeckFile } from "./load.ts";
 import { bundleScripts } from "./scripts.ts";
-import { resolveInside } from "./server.ts";
 
 export type MarkupWarning = { code: string; message: string; hint: string };
 
@@ -196,7 +201,11 @@ function slidesBy(
 export async function inspectLoadedDeck(
   deck: AnyHinote,
   file: string,
-  options: { bundleScripts?: boolean; includeConventions?: boolean } = {},
+  options: {
+    bundleScripts?: boolean;
+    includeConventions?: boolean;
+    assets?: readonly string[];
+  } = {},
 ): Promise<{
   slides: number;
   problems: CheckProblem[];
@@ -233,14 +242,29 @@ export async function inspectLoadedDeck(
         slides: [slide.number],
         hint: slide.errorHint ?? renderHint(slide.error),
       });
-  for (const [path, numbers] of slidesBy(slides, (s) => s.files))
-    if (!resolveInside(dirname(file), path))
+  const deckDir = dirname(file);
+  const allowedRoots = resolveAssetRoots(
+    deckDir,
+    deck.config.document?.assets,
+    options.assets,
+  );
+  for (const [path, numbers] of slidesBy(slides, (s) => s.files)) {
+    const resolved = resolveAsset(deckDir, allowedRoots, path);
+    if (resolved.status === "outside")
+      problems.push({
+        code: "outside-asset",
+        message: `"${path}" is outside ${deckDir} and not in any allowed asset directory.`,
+        slides: numbers.length === slides.length ? undefined : numbers,
+        hint: 'Add its directory to document.assets in new Hinote({ document: { assets: ["..."] } }), or pass --assets <dir>.',
+      });
+    else if (resolved.status === "missing")
       problems.push({
         code: "missing-file",
-        message: `"${path}" is not in ${dirname(file)}.`,
+        message: `"${path}" is not in ${deckDir}.`,
         slides: numbers.length === slides.length ? undefined : numbers,
-        hint: "Paths are relative to the deck file, and must stay inside its directory.",
+        hint: "Paths are relative to the deck file, and must stay inside its directory or document.assets.",
       });
+  }
   if (
     options.bundleScripts !== false &&
     problems.every((p) => p.code !== "render")
@@ -255,7 +279,10 @@ export async function inspectLoadedDeck(
   return { slides: slides.length, problems, warnings };
 }
 
-export async function checkDeck(deckFile?: string): Promise<CheckResult> {
+export async function checkDeck(
+  deckFile?: string,
+  options: { assets?: readonly string[] } = {},
+): Promise<CheckResult> {
   const file = deckPath(deckFile);
   let problems: CheckProblem[] = [];
   let warnings: CheckWarning[] = [];
@@ -264,6 +291,7 @@ export async function checkDeck(deckFile?: string): Promise<CheckResult> {
     const deck = await loadDeckFile(file);
     const inspected = await inspectLoadedDeck(deck, file, {
       includeConventions: false,
+      assets: options.assets,
     });
     count = inspected.slides;
     problems = inspected.problems;

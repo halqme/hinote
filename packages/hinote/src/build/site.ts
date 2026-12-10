@@ -1,12 +1,17 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 
 import { type AnyHinote, presenter } from "@hinotejs/core/internal";
 import { Hono } from "hono";
 import { toSSG } from "hono/ssg";
 
 import { HinoteError, isHinoteError } from "../errors.ts";
-import { copyAssets, readAssets } from "./assets.ts";
+import {
+  copyAssets,
+  readAssets,
+  rewriteCssUrls,
+  rewriteHtmlUrls,
+} from "./assets.ts";
 import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 
 export type BuildFile = {
@@ -63,20 +68,22 @@ export async function buildSite(
   return { files, assetSources };
 }
 
-// Writes every page the deck answers, by asking the deck for each of its
-// routes as Hono's static site generation does: index.html for the first
-// slide, 2.html, 3.html for the rest, and, when the deck turns the presenter
-// on, presenter.html and presenter/2.html; then the stylesheet, the runtime,
-// and the bundled <Script> files the pages share, under _hinote/, and the
-// files the slides refer to. Pages link to each other relative to the deck
-// root, so the site works under any path.
+export type WriteSiteOptions = {
+  presenter?: boolean;
+  allowedRoots?: readonly string[];
+};
 export async function writeSite(
   deck: AnyHinote,
   deckDir: string,
   outDir: string,
-): Promise<{ pages: string[]; copied: string[] }> {
+  options: WriteSiteOptions = {},
+): Promise<{ pages: string[]; copied: string[]; presenter: boolean }> {
   const { files } = await serveScripts(deck);
-  const result = await toSSG(deck, { mkdir, writeFile }, { dir: outDir });
+  const app = new Hono();
+  if (options.presenter !== undefined)
+    app.use(presenter({ enabled: options.presenter }));
+  app.route("/", deck);
+  const result = await toSSG(app, { mkdir, writeFile }, { dir: outDir });
   if (!result.success)
     throw result.error instanceof HinoteError
       ? result.error
@@ -89,7 +96,32 @@ export async function writeSite(
   for (const [name, code] of files)
     await writeFile(join(outDir, SCRIPTS_DIR, name), code);
   // Every slide is in the single page, so it names every file they load.
-  const copied = await copyAssets(await deck.render(), deckDir, outDir);
+  const { copied, rewrites } = await copyAssets(
+    await deck.render(),
+    deckDir,
+    outDir,
+    options.allowedRoots ?? [],
+  );
+  if (rewrites.size > 0) {
+    for (const file of result.files ?? []) {
+      if (file.endsWith(".html")) {
+        const html = await readFile(file, "utf8");
+        const updated = rewriteHtmlUrls(html, rewrites, { keepSuffix: true });
+        if (updated !== html) await writeFile(file, updated);
+      } else if (file.endsWith(".css")) {
+        const cssDir = dirname(file);
+        const cssRewrites = new Map(
+          [...rewrites].map(([from, to]) => [
+            from,
+            relative(cssDir, join(outDir, to)).replaceAll("\\", "/"),
+          ]),
+        );
+        const css = await readFile(file, "utf8");
+        const updated = rewriteCssUrls(css, cssRewrites);
+        if (updated !== css) await writeFile(file, updated);
+      }
+    }
+  }
   const pages = (result.files ?? [])
     .filter((file) => file.endsWith(".html"))
     .sort((a, b) =>
@@ -97,5 +129,9 @@ export async function writeSite(
         numeric: true,
       }),
     );
-  return { pages, copied };
+  const wrotePresenter = pages.some((page) => {
+    const rel = relative(outDir, page).replaceAll("\\", "/");
+    return rel === "presenter.html" || rel === "presenter/index.html";
+  });
+  return { pages, copied, presenter: wrotePresenter };
 }

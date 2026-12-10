@@ -1,8 +1,148 @@
-import { existsSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
-import { dirname, extname, join, posix, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  join,
+  posix,
+  resolve,
+  sep,
+} from "node:path";
 
-import { resolveInside } from "./server.ts";
+export const ASSETS_DIR = "_hinote/assets";
+
+const inside = (path: string, root: string) =>
+  path === root || path.startsWith(`${root}${sep}`);
+
+const throughNodeModules = (path: string) =>
+  path.split(sep).includes("node_modules");
+
+export function resolveAssetRoots(
+  deckDir: string,
+  documentAssets?: readonly string[],
+  cliAssets?: readonly string[],
+): string[] {
+  const roots = new Set<string>();
+  for (const dir of documentAssets ?? []) roots.add(resolve(deckDir, dir));
+  for (const dir of cliAssets ?? []) roots.add(resolve(dir));
+  return [...roots];
+}
+
+// The file a URL path names inside `root`, or null. A symbolic link that leads
+// out of `root` is refused, except where a package manager put it: a path
+// through node_modules may end in a package stored in another node_modules,
+// such as Bun's or pnpm's store at the workspace root.
+export function resolveInside(root: string, urlPath: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes("\0")) return null;
+  const relative = decoded.replace(/^[/\\]+/, "");
+  if (relative === "") return null;
+  const rootReal = realpathSync(root);
+  const target = resolve(rootReal, relative);
+  if (!inside(target, rootReal)) return null;
+  if (!existsSync(target) || !statSync(target).isFile()) return null;
+  const real = realpathSync(target);
+  if (inside(real, rootReal)) return real;
+  const linked =
+    throughNodeModules(target.slice(rootReal.length)) &&
+    throughNodeModules(real);
+  return linked ? real : null;
+}
+
+export type ResolvedAsset =
+  | { status: "inside"; path: string }
+  | { status: "allowed"; path: string; outputPath: string; urlPath: string }
+  | { status: "outside" }
+  | { status: "missing" };
+
+type NormalizedRoot = {
+  // The configured directory path with parent symlinks (e.g. /var -> /private/var)
+  // normalized, but preserving a symlink on the directory's own leaf name.
+  logical: string;
+  real: string;
+};
+
+function normalizeRoots(allowedRoots: readonly string[]): NormalizedRoot[] {
+  const result: NormalizedRoot[] = [];
+  for (const dir of allowedRoots) {
+    const abs = resolve(dir);
+    if (!existsSync(abs)) continue;
+    const real = realpathSync(abs);
+    const parent = dirname(abs);
+    const logical =
+      parent === abs ? real : join(realpathSync(parent), basename(abs));
+    result.push({ logical, real });
+  }
+  return result;
+}
+
+export function resolveAsset(
+  deckDir: string,
+  allowedRoots: readonly string[],
+  urlPath: string,
+): ResolvedAsset {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return { status: "missing" };
+  }
+  if (decoded.includes("\0")) return { status: "missing" };
+  const relative = decoded.replace(/^[/\\]+/, "");
+  if (relative === "") return { status: "missing" };
+  const rootReal = realpathSync(deckDir);
+  const target = resolve(rootReal, relative);
+  const roots = normalizeRoots(allowedRoots);
+
+  if (inside(target, rootReal)) {
+    if (!existsSync(target) || !statSync(target).isFile())
+      return { status: "missing" };
+    const real = realpathSync(target);
+    if (
+      inside(real, rootReal) ||
+      (throughNodeModules(target.slice(rootReal.length)) &&
+        throughNodeModules(real)) ||
+      roots.some((root) => inside(real, root.real))
+    )
+      return { status: "inside", path: real };
+    return { status: "outside" };
+  }
+
+  if (existsSync(target) && statSync(target).isFile()) {
+    const real = realpathSync(target);
+    const allowed = roots.some(
+      (root) =>
+        inside(real, root.real) ||
+        (inside(target, root.logical) &&
+          throughNodeModules(target) &&
+          throughNodeModules(real)),
+    );
+    if (!allowed) return { status: "outside" };
+    const hash = createHash("sha256").update(real).digest("hex").slice(0, 12);
+    const name = basename(real);
+    return {
+      status: "allowed",
+      path: real,
+      outputPath: `${ASSETS_DIR}/${hash}/${name}`,
+      urlPath: `${ASSETS_DIR}/${hash}/${encodeURIComponent(name)}`,
+    };
+  }
+
+  if (
+    roots.some(
+      (root) => inside(target, root.logical) || inside(target, root.real),
+    )
+  )
+    return { status: "missing" };
+  return { status: "outside" };
+}
 
 // The URLs a page loads: src, href, poster, and srcset attributes, and url()
 // in <style> and style attributes. Text such as code on a slide is left out,
@@ -57,12 +197,27 @@ export function remoteUrls(html: string): string[] {
   ];
 }
 
+function isRelativeUrl(url: string): boolean {
+  return Boolean(url) && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(url);
+}
+
 // Relative paths a built page loads, which hinote copies next to it.
 export function referencedPaths(html: string): string[] {
   const paths = new Set<string>();
   for (const url of loadedUrls(html, { links: true, scripts: false })) {
     // Only plain relative paths: no scheme, no //host, no root, no fragment.
-    if (!url || /^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(url)) continue;
+    if (!isRelativeUrl(url)) continue;
+    const path = url.replace(/[?#].*$/, "");
+    if (path) paths.add(path);
+  }
+  return [...paths];
+}
+
+export function cssReferencedPaths(css: string): string[] {
+  const paths = new Set<string>();
+  for (const match of css.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi)) {
+    const url = (match[2] ?? "").trim();
+    if (!isRelativeUrl(url)) continue;
     const path = url.replace(/[?#].*$/, "");
     if (path) paths.add(path);
   }
@@ -87,49 +242,122 @@ export type ReadAsset = {
 export async function readAssets(
   html: string,
   deckDir: string,
+  allowedRoots: readonly string[] = [],
 ): Promise<ReadAsset[]> {
   const seen = new Set<string>();
   const assets: ReadAsset[] = [];
   for (const refPath of referencedPaths(html)) {
-    const source = resolveInside(deckDir, refPath);
-    if (!source) continue;
-    const normalized = posix
-      .normalize(decodeURIComponent(refPath).replaceAll("\\", "/"))
-      .replace(/^\.\//, "");
+    const resolved = resolveAsset(deckDir, allowedRoots, refPath);
+    if (resolved.status !== "inside" && resolved.status !== "allowed") continue;
+    const normalized =
+      resolved.status === "inside"
+        ? posix
+            .normalize(decodeURIComponent(refPath).replaceAll("\\", "/"))
+            .replace(/^\.\//, "")
+        : resolved.outputPath;
     if (!normalized || seen.has(normalized)) continue;
     seen.add(normalized);
-    const data = await readFile(source);
+    const data = await readFile(resolved.path);
     assets.push({
       path: normalized,
-      source,
+      source: resolved.path,
       content: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
     });
   }
   return assets;
 }
 
-// Copies the files a built page refers to from the deck directory to the
-// directory of the page, keeping their relative paths. A reference that leaves
-// the deck directory, or that is not a file there, is left alone.
+export function rewriteHtmlUrls(
+  html: string,
+  urls: ReadonlyMap<string, string>,
+  { keepSuffix = true }: { keepSuffix?: boolean } = {},
+): string {
+  if (urls.size === 0) return html;
+  const swap = (raw: string): string => {
+    const url = decode(raw).trim();
+    const match = /^([^?#]*)(.*)$/.exec(url);
+    const path = match?.[1] ?? url;
+    const replacement = urls.get(path);
+    if (replacement === undefined) return raw;
+    return keepSuffix ? replacement + (match?.[2] ?? "") : replacement;
+  };
+  return html
+    .replace(
+      /(\s(?:src|href|poster)=")([^"]*)(")/gi,
+      (_, before: string, url: string, after: string) =>
+        before + swap(url) + after,
+    )
+    .replace(
+      /(\ssrcset=")([^"]*)(")/gi,
+      (_, before: string, list: string, after: string) =>
+        before +
+        list
+          .split(",")
+          .map((candidate) =>
+            candidate.replace(
+              /^(\s*)(\S+)/,
+              (__, space: string, url: string) => space + swap(url),
+            ),
+          )
+          .join(",") +
+        after,
+    )
+    .replace(
+      /url\(\s*((?:&quot;|&#39;|['"])?)([^'")&]+)\1\s*\)/gi,
+      (whole: string, quote: string, url: string) => {
+        const path = decode(url)
+          .trim()
+          .replace(/[?#].*$/, "");
+        return urls.has(path) ? `url(${quote}${swap(url)}${quote})` : whole;
+      },
+    );
+}
+
+export function rewriteCssUrls(
+  css: string,
+  urls: ReadonlyMap<string, string>,
+): string {
+  if (urls.size === 0) return css;
+  return css.replace(
+    /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi,
+    (whole: string, quote: string, raw: string) => {
+      const trimmed = raw.trim();
+      const match = /^([^?#]*)(.*)$/.exec(trimmed);
+      const path = match?.[1] ?? trimmed;
+      const replacement = urls.get(path);
+      return replacement !== undefined
+        ? `url(${quote}${replacement}${match?.[2] ?? ""}${quote})`
+        : whole;
+    },
+  );
+}
+
 export async function copyAssets(
   html: string,
   deckDir: string,
   outDir: string,
-): Promise<string[]> {
+  allowedRoots: readonly string[] = [],
+): Promise<{ copied: string[]; rewrites: Map<string, string> }> {
   const copied: string[] = [];
+  const rewrites = new Map<string, string>();
+  const seenTargets = new Set<string>();
   for (const path of referencedPaths(html)) {
-    // resolveInside decodes the URL path itself and refuses one that leaves the
-    // directory, so the decoded path below stays inside outDir as well.
-    const source = resolveInside(deckDir, path);
-    if (!source) continue;
-    const target = resolve(join(outDir, decodeURIComponent(path)));
+    const resolved = resolveAsset(deckDir, allowedRoots, path);
+    if (resolved.status !== "inside" && resolved.status !== "allowed") continue;
+    const target =
+      resolved.status === "inside"
+        ? resolve(join(outDir, decodeURIComponent(path)))
+        : resolve(join(outDir, resolved.outputPath));
+    if (resolved.status === "allowed") rewrites.set(path, resolved.urlPath);
+    if (seenTargets.has(target)) continue;
+    seenTargets.add(target);
     // Building into the deck directory itself: the file is already there.
-    if (existsSync(target) && realpathSync(target) === source) continue;
+    if (existsSync(target) && realpathSync(target) === resolved.path) continue;
     await mkdir(dirname(target), { recursive: true });
-    await copyFile(source, target);
+    await copyFile(resolved.path, target);
     copied.push(target);
   }
-  return copied;
+  return { copied, rewrites };
 }
 
 const TYPES: Record<string, string> = {
@@ -161,50 +389,22 @@ const TYPES: Record<string, string> = {
 export async function embedAssets(
   html: string,
   deckDir: string,
+  allowedRoots: readonly string[] = [],
 ): Promise<{ html: string; embedded: string[]; bytes: number }> {
   const urls = new Map<string, string>();
   let bytes = 0;
   for (const path of referencedPaths(html)) {
-    const source = resolveInside(deckDir, path);
-    if (!source) continue;
-    const data = await readFile(source);
+    const resolved = resolveAsset(deckDir, allowedRoots, path);
+    if (resolved.status !== "inside" && resolved.status !== "allowed") continue;
+    const data = await readFile(resolved.path);
     bytes += data.length;
     const type =
-      TYPES[extname(source).toLowerCase()] ?? "application/octet-stream";
+      TYPES[extname(resolved.path).toLowerCase()] ?? "application/octet-stream";
     urls.set(path, `data:${type};base64,${data.toString("base64")}`);
   }
-  // The same places referencedPaths reads, with the URL as written there.
-  const swap = (raw: string): string => {
-    const url = decode(raw).trim();
-    return urls.get(url.replace(/[?#].*$/, "")) ?? raw;
+  return {
+    html: rewriteHtmlUrls(html, urls, { keepSuffix: false }),
+    embedded: [...urls.keys()],
+    bytes,
   };
-  const out = html
-    .replace(
-      /(\s(?:src|href|poster)=")([^"]*)(")/gi,
-      (_, before: string, url: string, after: string) =>
-        before + swap(url) + after,
-    )
-    .replace(
-      /(\ssrcset=")([^"]*)(")/gi,
-      (_, before: string, list: string, after: string) =>
-        before +
-        list
-          .split(",")
-          .map((candidate) =>
-            candidate.replace(
-              /^(\s*)(\S+)/,
-              (__, space: string, url: string) => space + swap(url),
-            ),
-          )
-          .join(",") +
-        after,
-    )
-    .replace(
-      /url\(\s*((?:&quot;|&#39;|['"])?)([^'")&]+)\1\s*\)/gi,
-      (whole: string, quote: string, url: string) =>
-        urls.has(decode(url).trim())
-          ? `url(${quote}${swap(url)}${quote})`
-          : whole,
-    );
-  return { html: out, embedded: [...urls.keys()], bytes };
 }
