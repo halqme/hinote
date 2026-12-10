@@ -1,11 +1,11 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 
 import type { AnyHinote } from "@hinotejs/core/internal";
 import { toSSG } from "hono/ssg";
 
 import { HinoteError } from "../errors.ts";
-import { copyAssets } from "./assets.ts";
+import { copyAssets, rewriteCssUrls, rewriteHtmlUrls } from "./assets.ts";
 import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 
 // Writes every page the deck answers, by asking the deck for each of its
@@ -19,6 +19,7 @@ export async function writeSite(
   deck: AnyHinote,
   deckDir: string,
   outDir: string,
+  allowedRoots: readonly string[] = [],
 ): Promise<{ pages: string[]; copied: string[] }> {
   const { files } = await serveScripts(deck);
   const result = await toSSG(deck, { mkdir, writeFile }, { dir: outDir });
@@ -34,7 +35,32 @@ export async function writeSite(
   for (const [name, code] of files)
     await writeFile(join(outDir, SCRIPTS_DIR, name), code);
   // Every slide is in the single page, so it names every file they load.
-  const copied = await copyAssets(await deck.render(), deckDir, outDir);
+  const { copied, rewrites } = await copyAssets(
+    await deck.render(),
+    deckDir,
+    outDir,
+    allowedRoots,
+  );
+  if (rewrites.size > 0) {
+    for (const file of result.files ?? []) {
+      if (file.endsWith(".html")) {
+        const html = await readFile(file, "utf8");
+        const updated = rewriteHtmlUrls(html, rewrites, { keepSuffix: true });
+        if (updated !== html) await writeFile(file, updated);
+      } else if (file.endsWith(".css")) {
+        const cssDir = dirname(file);
+        const cssRewrites = new Map(
+          [...rewrites].map(([from, to]) => [
+            from,
+            relative(cssDir, join(outDir, to)).replaceAll("\\", "/"),
+          ]),
+        );
+        const css = await readFile(file, "utf8");
+        const updated = rewriteCssUrls(css, cssRewrites);
+        if (updated !== css) await writeFile(file, updated);
+      }
+    }
+  }
   const pages = (result.files ?? [])
     .filter((file) => file.endsWith(".html"))
     .sort((a, b) =>
