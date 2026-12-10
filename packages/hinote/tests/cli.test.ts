@@ -751,18 +751,26 @@ test("dev --port 0 picks a free port and reports the bound URLs", async () => {
   }
 }, 20_000);
 
-test("dev advances to the next free port when default port 4321 is in use", async () => {
-  const dir = await tempDir();
-  let blocker: ReturnType<typeof Bun.serve> | undefined;
+function occupyPortIfFree(
+  port: number,
+): ReturnType<typeof Bun.serve> | undefined {
   try {
-    blocker = Bun.serve({
-      port: 4321,
+    return Bun.serve({
+      port,
       hostname: "127.0.0.1",
       fetch: () => new Response("busy"),
     });
-  } catch {
-    // 4321 is already occupied by another process, which exercises the same path.
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "EADDRINUSE") {
+      return undefined;
+    }
+    throw error;
   }
+}
+
+test("dev advances to the next free port when default port 4321 is in use", async () => {
+  const dir = await tempDir();
+  const blocker = occupyPortIfFree(4321);
   try {
     await writeFile(
       join(dir, "deck.tsx"),
