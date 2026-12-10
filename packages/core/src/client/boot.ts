@@ -220,6 +220,10 @@ function isStyled(node: Node | null | undefined): node is Styled {
   return node instanceof HTMLElement || node instanceof SVGElement;
 }
 
+function pageNumberIn(slide: HTMLElement): HTMLElement | undefined {
+  return slide.querySelector<HTMLElement>(":scope > .hinote-page") ?? undefined;
+}
+
 // The <Morph> elements showing once `revealed` steps are out. A twin inside
 // a later step, or in another scene, stays out of a pair.
 function morphsAt(
@@ -1020,11 +1024,13 @@ export function boot(): void {
     for (const el of named) el.style.removeProperty("view-transition-name");
     named = [];
   };
-  const nameMorph = (el: Styled | undefined, key: string) => {
+  const nameAs = (el: Styled | undefined, name: string) => {
     if (!el) return;
-    el.style.setProperty("view-transition-name", `hinote-morph-${key}`);
+    el.style.setProperty("view-transition-name", name);
     named.push(el);
   };
+  const nameMorph = (el: Styled | undefined, key: string) =>
+    nameAs(el, `hinote-morph-${key}`);
   const remember = (slide: HTMLElement, revealed: number) => {
     const memory =
       remembered.get(slide) ?? new Map<string, { box: SlideBox; el: Styled }>();
@@ -1074,6 +1080,7 @@ export function boot(): void {
     timing: HTMLElement,
     change: () => void,
     skip: boolean,
+    pageNumber?: { before: Styled; after: Styled },
   ) => {
     const pairs: string[] = [];
     const arrived: {
@@ -1132,6 +1139,7 @@ export function boot(): void {
     }
     unname();
     for (const key of pairs) nameMorph(before.get(key), key);
+    nameAs(pageNumber?.before, "hinote-page");
     const ghosts = arrived.map(({ name, box, source, host }) =>
       placeGhost(host, box, name, source),
     );
@@ -1152,6 +1160,7 @@ export function boot(): void {
       change();
       for (const key of [...pairs, ...arrived.map(({ name }) => name)])
         nameMorph(after.get(key), key);
+      nameAs(pageNumber?.after, "hinote-page");
     };
     pending = apply;
     let transitionRun: ViewTransition;
@@ -1217,6 +1226,8 @@ export function boot(): void {
     }
     const entering = activeCopy(drawn);
     showStep(entering, position.step);
+    const pageBefore = slideEl ? pageNumberIn(slideEl) : undefined;
+    const pageAfter = pageNumberIn(entering);
     if (slideEl) remember(slideEl, from?.step ?? 0);
     const change = () => {
       swap(drawn, entering, position.slide);
@@ -1232,6 +1243,9 @@ export function boot(): void {
       entering,
       change,
       from === undefined,
+      pageBefore && pageAfter
+        ? { before: pageBefore, after: pageAfter }
+        : undefined,
     );
   };
 
