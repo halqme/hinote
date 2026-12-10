@@ -1,16 +1,17 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 
 import { type AnyHinote, presenter } from "@hinotejs/core/internal";
 import { Hono } from "hono";
 import { toSSG } from "hono/ssg";
 
 import { HinoteError } from "../errors.ts";
-import { copyAssets } from "./assets.ts";
+import { copyAssets, rewriteCssUrls, rewriteHtmlUrls } from "./assets.ts";
 import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 
 export type WriteSiteOptions = {
   presenter?: boolean;
+  allowedRoots?: readonly string[];
 };
 
 export async function writeSite(
@@ -37,7 +38,32 @@ export async function writeSite(
   for (const [name, code] of files)
     await writeFile(join(outDir, SCRIPTS_DIR, name), code);
   // Every slide is in the single page, so it names every file they load.
-  const copied = await copyAssets(await deck.render(), deckDir, outDir);
+  const { copied, rewrites } = await copyAssets(
+    await deck.render(),
+    deckDir,
+    outDir,
+    options.allowedRoots ?? [],
+  );
+  if (rewrites.size > 0) {
+    for (const file of result.files ?? []) {
+      if (file.endsWith(".html")) {
+        const html = await readFile(file, "utf8");
+        const updated = rewriteHtmlUrls(html, rewrites, { keepSuffix: true });
+        if (updated !== html) await writeFile(file, updated);
+      } else if (file.endsWith(".css")) {
+        const cssDir = dirname(file);
+        const cssRewrites = new Map(
+          [...rewrites].map(([from, to]) => [
+            from,
+            relative(cssDir, join(outDir, to)).replaceAll("\\", "/"),
+          ]),
+        );
+        const css = await readFile(file, "utf8");
+        const updated = rewriteCssUrls(css, cssRewrites);
+        if (updated !== css) await writeFile(file, updated);
+      }
+    }
+  }
   const pages = (result.files ?? [])
     .filter((file) => file.endsWith(".html"))
     .sort((a, b) =>
@@ -45,8 +71,9 @@ export async function writeSite(
         numeric: true,
       }),
     );
-  const wrotePresenter = pages.some(
-    (page) => relative(outDir, page) === "presenter.html",
-  );
+  const wrotePresenter = pages.some((page) => {
+    const rel = relative(outDir, page).replaceAll("\\", "/");
+    return rel === "presenter.html" || rel === "presenter/index.html";
+  });
   return { pages, copied, presenter: wrotePresenter };
 }

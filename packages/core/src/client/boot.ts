@@ -220,8 +220,25 @@ function isStyled(node: Node | null | undefined): node is Styled {
   return node instanceof HTMLElement || node instanceof SVGElement;
 }
 
-function pageNumberIn(slide: HTMLElement): HTMLElement | undefined {
-  return slide.querySelector<HTMLElement>(":scope > .hinote-page") ?? undefined;
+function chromeAt(
+  root: HTMLElement | undefined,
+  revealed: number,
+): Map<string, Styled> {
+  const found = new Map<string, Styled>();
+  if (!root) return found;
+  const page = root.querySelector<HTMLElement>(":scope > .hinote-page");
+  if (page) found.set("hinote-page", page);
+  for (const el of root.querySelectorAll("[data-hinote-chrome]")) {
+    if (!isStyled(el) || el.closest("[data-hinote-morph]") !== null) continue;
+    const key = el.dataset.hinoteChrome ?? "";
+    if (!/^[\w-]+$/.test(key)) continue;
+    const name = `hinote-chrome-${key}`;
+    if (found.has(name)) continue;
+    if (inHiddenScene(el, revealed) || inHiddenStep(el, root, revealed))
+      continue;
+    found.set(name, el);
+  }
+  return found;
 }
 
 // The <Morph> elements showing once `revealed` steps are out. A twin inside
@@ -1083,7 +1100,7 @@ export function boot(): void {
     timing: HTMLElement,
     change: () => void,
     skip: boolean,
-    pageNumber?: { before: Styled; after: Styled },
+    chrome: { name: string; before: Styled; after: Styled }[] = [],
   ) => {
     const pairs: string[] = [];
     const arrived: {
@@ -1140,9 +1157,10 @@ export function boot(): void {
       if (value) root.style.setProperty(property, value);
       else root.style.removeProperty(property);
     }
+    const pinned = transition === "none" ? [] : chrome;
     unname();
     for (const key of pairs) nameMorph(before.get(key), key);
-    nameAs(pageNumber?.before, "hinote-page");
+    for (const item of pinned) nameAs(item.before, item.name);
     const ghosts = arrived.map(({ name, box, source, host }) =>
       placeGhost(host, box, name, source),
     );
@@ -1163,7 +1181,7 @@ export function boot(): void {
       change();
       for (const key of [...pairs, ...arrived.map(({ name }) => name)])
         nameMorph(after.get(key), key);
-      nameAs(pageNumber?.after, "hinote-page");
+      for (const item of pinned) nameAs(item.after, item.name);
     };
     pending = apply;
     let transitionRun: ViewTransition;
@@ -1229,8 +1247,13 @@ export function boot(): void {
     }
     const entering = activeCopy(drawn);
     showStep(entering, position.step);
-    const pageBefore = slideEl ? pageNumberIn(slideEl) : undefined;
-    const pageAfter = pageNumberIn(entering);
+    const chromeBefore = chromeAt(slideEl, from?.step ?? 0);
+    const chromeAfter = chromeAt(entering, position.step);
+    const chrome: { name: string; before: Styled; after: Styled }[] = [];
+    for (const [name, afterEl] of chromeAfter) {
+      const beforeEl = chromeBefore.get(name);
+      if (beforeEl) chrome.push({ name, before: beforeEl, after: afterEl });
+    }
     if (slideEl) remember(slideEl, from?.step ?? 0);
     const change = () => {
       swap(drawn, entering, position.slide);
@@ -1246,9 +1269,7 @@ export function boot(): void {
       entering,
       change,
       from === undefined,
-      pageBefore && pageAfter
-        ? { before: pageBefore, after: pageAfter }
-        : undefined,
+      chrome,
     );
   };
 

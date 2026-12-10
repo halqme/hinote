@@ -142,26 +142,130 @@ export default clientModule(import.meta.url, () => {
       "h1 { color: teal; }",
     );
 
-    const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-    const port = probe.port;
-    await probe.stop(true);
     const dev = Bun.spawn(
-      [node!, "node_modules/hinote/dist/cli.js", "dev", "--port", String(port)],
+      [
+        node!,
+        "node_modules/hinote/dist/cli.js",
+        "dev",
+        "--port",
+        "0",
+        "--json",
+      ],
       { cwd: app, stdout: "pipe", stderr: "pipe" },
     );
     try {
-      let page = "";
-      for (let i = 0; i < 100 && !page; i++) {
-        page = await fetch(`http://127.0.0.1:${port}/presenter`)
-          .then((response) => response.text())
-          .catch(() => "");
-        if (!page) await Bun.sleep(50);
+      const reader = dev.stdout.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let line = "";
+      while (!line) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const nl = buffer.indexOf("\n");
+        if (nl >= 0) line = buffer.slice(0, nl);
       }
+      await reader.cancel().catch(() => {});
+      const listening = JSON.parse(line) as {
+        event: string;
+        data: { urls: Array<{ deck: string; presenter?: string }> };
+      };
+      expect(listening.event).toBe("listening");
+      const presenterUrl = listening.data.urls[0]?.presenter;
+      expect(presenterUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/presenter$/);
+      const page = await (await fetch(presenterUrl!)).text();
       expect(page).toContain("<h1>node</h1>");
     } finally {
       dev.kill();
       await dev.exited;
     }
+  }, 30_000);
+
+  test("the CLI resolves import.meta.url, import.meta.resolve, and createRequire under Node", async () => {
+    await mkdir(join(app, "node_modules/@test-scope/fake-font"), {
+      recursive: true,
+    });
+    await mkdir(join(app, "node_modules/fake-esm-only"), { recursive: true });
+    await mkdir(join(app, "helpers"), { recursive: true });
+    await writeFile(
+      join(app, "node_modules/@test-scope/fake-font/package.json"),
+      JSON.stringify({
+        name: "@test-scope/fake-font",
+        exports: { "./400.css": "./400.css" },
+      }),
+    );
+    await writeFile(
+      join(app, "node_modules/@test-scope/fake-font/400.css"),
+      "node-fake-font-400",
+    );
+    await writeFile(
+      join(app, "node_modules/fake-esm-only/package.json"),
+      JSON.stringify({
+        name: "fake-esm-only",
+        type: "module",
+        exports: { ".": { import: "./index.mjs" } },
+      }),
+    );
+    await writeFile(
+      join(app, "node_modules/fake-esm-only/index.mjs"),
+      "export const ok = true;\n",
+    );
+    await writeFile(join(app, "helpers/sibling.txt"), "node-sibling-content");
+    await writeFile(
+      join(app, "helpers/read.ts"),
+      `import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+export const fromUrl = readFileSync(new URL("./sibling.txt", import.meta.url), "utf8");
+export const fromResolve = readFileSync(
+  fileURLToPath(import.meta.resolve("./sibling.txt")),
+  "utf8",
+);
+`,
+    );
+    await writeFile(
+      join(app, "resolve-deck.tsx"),
+      `import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { Hinote } from "hinote";
+import { fromResolve, fromUrl } from "./helpers/read.ts";
+
+const fontCss = readFileSync(
+  fileURLToPath(import.meta.resolve("@test-scope/fake-font/400.css")),
+  "utf8",
+);
+const esmEntry = import.meta.resolve("fake-esm-only");
+const req = createRequire(import.meta.url);
+const fontViaRequire = readFileSync(
+  req.resolve("@test-scope/fake-font/400.css"),
+  "utf8",
+);
+
+export default new Hinote().slide(() => (
+  <div>
+    <p>{fromUrl}</p>
+    <p>{fromResolve}</p>
+    <p>{fontCss}</p>
+    <p>{fontViaRequire}</p>
+    <p>{esmEntry.endsWith("fake-esm-only/index.mjs") ? "node-esm-ok" : esmEntry}</p>
+  </div>
+));
+`,
+    );
+    const built = hinote(app, [
+      "build",
+      "resolve-deck.tsx",
+      "--single",
+      "-o",
+      "resolved.html",
+    ]);
+    expect(built.stderr.toString()).toBe("");
+    expect(built.exitCode).toBe(0);
+    const html = await Bun.file(join(app, "resolved.html")).text();
+    expect(html).toContain("node-sibling-content");
+    expect(html).toContain("node-fake-font-400");
+    expect(html).toContain("node-esm-ok");
   }, 30_000);
 
   test("the deck init writes typechecks with tsc, CSS import included", async () => {

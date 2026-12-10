@@ -7,7 +7,12 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 import type { AnyHinote } from "@hinotejs/core/internal";
 
-import { copyAssets, embedAssets } from "../build/assets.ts";
+import {
+  copyAssets,
+  embedAssets,
+  resolveAssetRoots,
+  rewriteHtmlUrls,
+} from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
 import { renderSingle, serveScripts } from "../build/scripts.ts";
@@ -15,10 +20,11 @@ import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { takeSnapshots } from "../snapshot/snapshot.ts";
-import { booleanFlag, numberFlag, stringFlag } from "./args.ts";
+import { booleanFlag, numberFlag, stringFlag, stringListFlag } from "./args.ts";
 import type { Command } from "./command.ts";
 import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
 import {
+  ASSETS_FLAG,
   DECK_ARG,
   issueLines,
   OUTPUT_FLAG,
@@ -156,6 +162,8 @@ export const init: Command = {
   },
 };
 
+const DEFAULT_PORT = 4321;
+
 export const dev: Command = {
   name: "dev",
   group: "porcelain",
@@ -164,7 +172,9 @@ export const dev: Command = {
   maxArgs: 1,
   description: `Serves the deck at / and, on this machine, the presenter view at /presenter, and reloads open pages when a file in the deck directory changes. A deck that fails to load is reported, and the last one keeps serving. It runs until stopped.
 
-With --json it prints one {"event", "data"} line per event: listening (the URLs), notice (a warning about serving the network), reloaded, and reload-failed (the error).
+Without --port it tries 4321 and advances to the next free port if it is in use. Pass --port 0 to let the OS pick a free port, or a specific port to require that port.
+
+With --json it prints one {"event", "data"} line per event: listening (the URLs), notice (a warning, such as serving the network or switching from a busy port), reloaded, and reload-failed (the error).
 
 --host 0.0.0.0 serves the network too. Every file in the deck directory can then be fetched, and the presenter view stays off unless HINOTE_PRESENTER=1 is set.`,
   flags: {
@@ -173,7 +183,8 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       alias: "p",
       value: "port",
       default: "4321",
-      description: "Port to listen on.",
+      description:
+        "Port to listen on (0 for a free port; default advances if busy).",
     },
     host: {
       type: "string",
@@ -181,14 +192,24 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       default: "127.0.0.1",
       description: "Address to listen on.",
     },
+    assets: ASSETS_FLAG,
   },
-  examples: ["hinote dev", "hinote dev talk/deck.tsx --port 5000 --json"],
+  examples: [
+    "hinote dev",
+    "hinote dev --port 0 --json",
+    "hinote dev talk/deck.tsx --port 5000 --json",
+  ],
   async run(args, out) {
     const deckFile = deckPath(args.positionals[0]);
     const root = dirname(deckFile);
-    const port = numberFlag(args, "port") ?? 4321;
-    if (port < 1 || port > 65535)
-      throw new UsageError("--port must be from 1 to 65535.");
+    const cliAssets = stringListFlag(args, "assets");
+    const requestedPort = numberFlag(args, "port");
+    if (
+      requestedPort !== undefined &&
+      (requestedPort < 0 || requestedPort > 65535)
+    )
+      throw new UsageError("--port must be from 0 to 65535.");
+    const port = requestedPort ?? DEFAULT_PORT;
     // Only this machine by default. --host 0.0.0.0 lets a phone or another
     // laptop on the network open the deck and follow along.
     const host = stringFlag(args, "host") ?? "127.0.0.1";
@@ -204,8 +225,17 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       return loaded;
     };
     let deck = await prepare(await loadDeckFile(deckFile));
-    const app = createDevApp(() => deck, root);
-    const server = await serve({ port, hostname: host, fetch: app.fetch });
+    const app = createDevApp(
+      () => deck,
+      root,
+      () => resolveAssetRoots(root, deck.config.document?.assets, cliAssets),
+    );
+    const server = await serve({
+      port,
+      hostname: host,
+      fetch: app.fetch,
+      fallback: requestedPort === undefined,
+    });
 
     const presenterPath = deck.config.document?.trailingSlash
       ? "/presenter/"
@@ -227,9 +257,14 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
         .join("\n"),
     );
     // Agents need these as much as people do, so they are events, not notes.
+    const notice = (message: string) =>
+      out.event("notice", { message }, message);
+    if (requestedPort === undefined && server.port !== DEFAULT_PORT) {
+      notice(
+        `Port ${DEFAULT_PORT} is in use; listening on ${server.port} instead.`,
+      );
+    }
     if (!isLoopback(host)) {
-      const notice = (message: string) =>
-        out.event("notice", { message }, message);
       notice(
         `Serving ${root} to the network: every file in it can be fetched.`,
       );
@@ -305,6 +340,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
       description:
         "With --single, put the files the slides load into the HTML, so it is one file to send.",
     },
+    assets: ASSETS_FLAG,
   },
   examples: [
     "hinote build",
@@ -327,13 +363,19 @@ With --single it writes one HTML file instead, which opens without a server: eve
         "Run without --single to write presenter pages: hinote build --presenter",
       );
     const deck = await loadDeckFile(deckFile);
+    const deckDir = dirname(deckFile);
+    const allowedRoots = resolveAssetRoots(
+      deckDir,
+      deck.config.document?.assets,
+      stringListFlag(args, "assets"),
+    );
     if (!single) {
       const outDir = resolve(stringFlag(args, "output") ?? "dist");
       const {
         pages,
         copied,
         presenter: wrotePresenter,
-      } = await writeSite(deck, dirname(deckFile), outDir, { presenter });
+      } = await writeSite(deck, deckDir, outDir, { presenter, allowedRoots });
       out.result({ output: outDir, pages, copied, presenter: wrotePresenter }, [
         outDir,
         plural(pages.length, "page") +
@@ -347,7 +389,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
     const output = resolve(stringFlag(args, "output") ?? "dist/index.html");
     const html = await renderSingle(deck);
     if (args.flags.embed) {
-      const embedded = await embedAssets(html, dirname(deckFile));
+      const embedded = await embedAssets(html, deckDir, allowedRoots);
       await writeOutput(output, embedded.html);
       out.result(
         { output, embedded: embedded.embedded, bytes: embedded.bytes },
@@ -362,9 +404,16 @@ With --single it writes one HTML file instead, which opens without a server: eve
       );
       return;
     }
-    await writeOutput(output, html);
-    // The page keeps relative URLs, so bring the files they name along.
-    const copied = await copyAssets(html, dirname(deckFile), dirname(output));
+    const { copied, rewrites } = await copyAssets(
+      html,
+      deckDir,
+      dirname(output),
+      allowedRoots,
+    );
+    await writeOutput(
+      output,
+      rewriteHtmlUrls(html, rewrites, { keepSuffix: true }),
+    );
     out.result({ output, copied }, [
       output,
       ...(copied.length > 0 ? [`copied ${plural(copied.length, "file")}`] : []),
@@ -379,16 +428,26 @@ export const assets: Command = {
   args: DECK_ARG,
   maxArgs: 1,
   description: `Copies only the files the slides refer to (see hinote refs) into one directory, keeping their paths. Serve that directory beside the deck: serveStatic({ root: "./public" }) on Bun and Node, or [assets] directory = "./public" in wrangler.toml. Nothing else in the deck directory, such as its source, ends up there.`,
-  flags: { output: OUTPUT_FLAG("The directory to copy into.", "public") },
+  flags: {
+    output: OUTPUT_FLAG("The directory to copy into.", "public"),
+    assets: ASSETS_FLAG,
+  },
   examples: ["hinote assets", "hinote assets talk/deck.tsx -o talk/public"],
   async run(args, out) {
     const deckFile = deckPath(args.positionals[0]);
     const outDir = resolve(stringFlag(args, "output") ?? "public");
     const deck = await loadDeckFile(deckFile);
-    const copied = await copyAssets(
+    const deckDir = dirname(deckFile);
+    const allowedRoots = resolveAssetRoots(
+      deckDir,
+      deck.config.document?.assets,
+      stringListFlag(args, "assets"),
+    );
+    const { copied } = await copyAssets(
       await deck.render(),
-      dirname(deckFile),
+      deckDir,
       outDir,
+      allowedRoots,
     );
     out.result(
       { output: outDir, copied },
@@ -428,6 +487,7 @@ The pictures are taken by a Chromium hinote drives over the Chrome DevTools Prot
       description:
         "Only these slide numbers, comma-separated, counted as in /<n>.",
     },
+    assets: ASSETS_FLAG,
   },
   examples: [
     "hinote snapshot",
@@ -440,7 +500,12 @@ The pictures are taken by a Chromium hinote drives over the Chrome DevTools Prot
     const only = slides === undefined ? undefined : slideNumbers(slides);
     const deckFile = deckPath(args.positionals[0]);
     const outDir = resolve(stringFlag(args, "output") ?? "shots");
-    const shot = await takeSnapshots(deckFile, outDir, only);
+    const shot = await takeSnapshots(
+      deckFile,
+      outDir,
+      only,
+      stringListFlag(args, "assets"),
+    );
     const ok = shot.problems.length === 0;
     const lines = [...shot.files, ...issueLines(shot.problems, shot.warnings)];
     out.result(shot, lines, ok);
