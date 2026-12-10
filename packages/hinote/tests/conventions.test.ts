@@ -53,6 +53,53 @@ export default new Hinote().slide(
   expect(data).toEqual([]);
 });
 
+test("a deck flattened through a spread, a chain, or a binding is reported where it is read", () => {
+  for (const [body, read] of [
+    ["app.slide(...parts.flat());", "an array built with .flat()"],
+    [
+      "app.slide(parts.flatMap((part) => part.slides).filter(Boolean));",
+      "an array built with .flatMap()",
+    ],
+    ["app.slide([...parts.flat()]);", "an array built with .flat()"],
+    [
+      "const slides = parts.flat();\nconst all = [...slides];\napp.slide(...all);",
+      `"all", built with .flat()`,
+    ],
+  ]) {
+    const problems = problemsInSource(
+      deckSource(`const parts = [new Hinote()];
+const app = new Hinote();
+${body}
+export default app;`),
+      "deck.tsx",
+    );
+    expect(problems.map((problem) => problem.message)).toEqual([
+      expect.stringContaining(`.slide() receives ${read}.`),
+    ]);
+  }
+});
+
+test("an array a slide passes to a component is data, not a flattened deck", () => {
+  const preamble = `const rows = [{ tool: "a", n: 1 }, { tool: "b", n: 2 }];
+const chart = (count: number) => rows.slice(0, count);
+const Chart = (props: { steps: unknown[]; children?: unknown }) => <div />;`;
+  for (const body of [
+    `${preamble}
+export default new Hinote().slide(<Chart steps={[1, 2].map(chart)} />);`,
+    `${preamble}
+const steps = [1, 2].map(chart);
+export default new Hinote().slide(<Chart steps={steps} />);`,
+    `${preamble}
+const names = rows.map((row) => row.tool);
+export default new Hinote().slide(<p>{names.join(", ")}</p>);`,
+    `${preamble}
+const slide = <Chart steps={[1, 2].map(chart)} />;
+export default new Hinote().slide({ title: "Data" }, slide);`,
+  ]) {
+    expect(problemsInSource(deckSource(body), "deck.tsx")).toEqual([]);
+  }
+});
+
 test("a .map on a later binding is not blamed on a slide with embedded expressions", () => {
   for (const body of [
     `<pre>{"B > Z"}</pre>`,

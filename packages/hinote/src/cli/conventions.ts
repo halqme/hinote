@@ -1,7 +1,8 @@
 // Source checks for mistakes a render cannot see.
 // Only reports a pattern that is not also how a slide draws data: a `.map`
 // inside a render function stays silent, and so does a `.map` that calls
-// `.slide()` or writes JSX to build new slides from data.
+// `.slide()` or writes JSX to build new slides from data, or one whose array
+// a slide passes to a component.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
@@ -48,13 +49,6 @@ function bySource<T extends { at: number }>(items: T[]): T[] {
   return items.sort((a, b) => a.at - b.at);
 }
 
-// A method is a FunctionExpression in its property or class member.
-const FUNCTIONS = new Set([
-  "ArrowFunctionExpression",
-  "FunctionExpression",
-  "FunctionDeclaration",
-]);
-
 function isMember(node: Node): boolean {
   return node.type === "MemberExpression";
 }
@@ -81,7 +75,8 @@ function hinoteNames(program: Node): Set<string> {
 
 const FLAT = new Set(["map", "flat", "flatMap"]);
 
-type Flat = { name: string; line: number; at: number };
+// `binding` names the variable it was read through.
+type Flat = { name: string; line: number; binding?: string };
 
 // `x.slide(...)`, the call that registers a slide.
 function isSlideCall(node: Node): boolean {
@@ -124,20 +119,54 @@ function forbiddenFlat(call: Node): Flat | undefined {
     list(call, "arguments").some((arg) => buildsSlide(arg))
   )
     return undefined;
-  return { name, line: property.line, at: property.start };
+  return { name, line: property.line };
 }
 
-// The flattening calls in `node`, leaving out function bodies, which run
-// later or not at all.
-function flatsIn(node: Node): Flat[] {
-  const found: Flat[] = [];
-  walk(node, (inner) => {
-    if (FUNCTIONS.has(inner.type)) return false;
-    const flat = isCall(inner) ? forbiddenFlat(inner) : undefined;
-    if (flat) found.push(flat);
-    return true;
-  });
-  return bySource(found);
+// Wrappers that pass their value through as it is.
+const THROUGH: Record<string, string> = {
+  ParenthesizedExpression: "expression",
+  TSAsExpression: "expression",
+  TSSatisfiesExpression: "expression",
+  TSNonNullExpression: "expression",
+  SpreadElement: "argument",
+};
+
+// The flattening that builds the value of `node` itself: `parts.flat()`,
+// `...parts.flat()`, `parts.map(f).filter(g)`, `[...a, ...b]`, either branch
+// of `c ? a : b`, or a binding built that way. A value passed on to
+// something else, such as a JSX prop, a child, or a function argument, is
+// data the slide draws and is not looked at.
+function flatValue(node: Node, bound: Map<string, Flat>): Flat | undefined {
+  const field = THROUGH[node.type];
+  if (field) {
+    const inner = child(node, field);
+    return inner && flatValue(inner, bound);
+  }
+  const name = identifier(node);
+  if (name !== undefined) {
+    const flat = bound.get(name);
+    return flat && { ...flat, line: node.line, binding: name };
+  }
+  const parts =
+    node.type === "ArrayExpression"
+      ? list(node, "elements")
+      : node.type === "ConditionalExpression"
+        ? [child(node, "consequent"), child(node, "alternate")]
+        : node.type === "LogicalExpression"
+          ? [child(node, "left"), child(node, "right")]
+          : [];
+  for (const part of parts) {
+    const flat = part && flatValue(part, bound);
+    if (flat) return flat;
+  }
+  if (!isCall(node)) return undefined;
+  const flat = forbiddenFlat(node);
+  if (flat) return flat;
+  // A method called on the array, as in `parts.flat().filter(Boolean)`.
+  const callee = child(node, "callee");
+  const object =
+    callee && isMember(callee) ? child(callee, "object") : undefined;
+  return object && flatValue(object, bound);
 }
 
 // Top-level bindings whose value is built by flattening.
@@ -153,24 +182,11 @@ function bindings(program: Node): Map<string, Flat> {
       const id = identifier(child(declarator, "id"));
       const init = child(declarator, "init");
       if (!id || !init) continue;
-      const flat = flatsIn(init)[0];
+      const flat = flatValue(init, bound);
       if (flat) bound.set(id, flat);
     }
   }
   return bound;
-}
-
-// An identifier read as a value: not a property name, not a callee, and not
-// the object of a member access.
-function isValueRead(parent: Node | undefined, key: string | undefined) {
-  if (!parent) return true;
-  if (isMember(parent))
-    return key === "property" ? Boolean(parent.computed) : key !== "object";
-  if (isCall(parent) || parent.type === "NewExpression")
-    return key !== "callee";
-  if (parent.type === "Property" && key === "key")
-    return Boolean(parent.computed);
-  return true;
 }
 
 function browserProblems(
@@ -240,38 +256,22 @@ function flattenProblems(program: Node, file: string): SourceProblem[] {
     const args = list(call, "arguments");
     const slots = args.length >= 2 ? args.slice(1) : args;
     for (const arg of slots) {
-      if (FUNCTIONS.has(arg.type) || arg.type === "ObjectExpression") continue;
-      for (const flat of flatsIn(arg))
-        problems.push({
-          code: "flattened-deck",
-          message: `${file}:${flat.line}: .slide() receives an array built with .${flat.name}().`,
-          hint: FLAT_HINT,
-        });
-      const reads: { name: string; flat: Flat; line: number; at: number }[] =
-        [];
-      walk(arg, (node, parent, key) => {
-        if (FUNCTIONS.has(node.type)) return false;
-        const name = identifier(node);
-        const flat = name === undefined ? undefined : bound.get(name);
-        if (name && flat && isValueRead(parent, key))
-          reads.push({ name, flat, line: node.line, at: node.start });
-        return true;
+      const flat = flatValue(arg, bound);
+      if (!flat) continue;
+      const what = flat.binding
+        ? `"${flat.binding}", built with .${flat.name}()`
+        : `an array built with .${flat.name}()`;
+      problems.push({
+        code: "flattened-deck",
+        message: `${file}:${flat.line}: .slide() receives ${what}.`,
+        hint: FLAT_HINT,
       });
-      for (const read of bySource(reads))
-        problems.push({
-          code: "flattened-deck",
-          message: `${file}:${read.line}: .slide() receives "${read.name}", built with .${read.flat.name}().`,
-          hint: FLAT_HINT,
-        });
     }
     // Chained and nested calls are visited too: `app.slide(a).slide(b)` has
     // the call before it as its callee.
     return true;
   });
-  // A nested call's argument is inside the outer one's as well.
-  return [
-    ...new Map(problems.map((problem) => [problem.message, problem])).values(),
-  ];
+  return problems;
 }
 
 function jsxName(node: Node | undefined): string {
