@@ -220,7 +220,6 @@ function isStyled(node: Node | null | undefined): node is Styled {
   return node instanceof HTMLElement || node instanceof SVGElement;
 }
 
-// The page number hinote draws as the last child of a slide.
 function pageNumberIn(slide: HTMLElement): HTMLElement | undefined {
   return slide.querySelector<HTMLElement>(":scope > .hinote-page") ?? undefined;
 }
@@ -1081,7 +1080,7 @@ export function boot(): void {
     timing: HTMLElement,
     change: () => void,
     skip: boolean,
-    frame?: { before: Styled; after: Styled },
+    pageNumber?: { before: Styled; after: Styled },
   ) => {
     const pairs: string[] = [];
     const arrived: {
@@ -1140,7 +1139,7 @@ export function boot(): void {
     }
     unname();
     for (const key of pairs) nameMorph(before.get(key), key);
-    nameAs(frame?.before, "hinote-page");
+    nameAs(pageNumber?.before, "hinote-page");
     const ghosts = arrived.map(({ name, box, source, host }) =>
       placeGhost(host, box, name, source),
     );
@@ -1161,7 +1160,7 @@ export function boot(): void {
       change();
       for (const key of [...pairs, ...arrived.map(({ name }) => name)])
         nameMorph(after.get(key), key);
-      nameAs(frame?.after, "hinote-page");
+      nameAs(pageNumber?.after, "hinote-page");
     };
     pending = apply;
     let transitionRun: ViewTransition;
@@ -1227,8 +1226,6 @@ export function boot(): void {
     }
     const entering = activeCopy(drawn);
     showStep(entering, position.step);
-    // The page number is the deck's frame, not the slide's: it stays where it
-    // is and only its digits change, as a <Morph> pair would.
     const pageBefore = slideEl ? pageNumberIn(slideEl) : undefined;
     const pageAfter = pageNumberIn(entering);
     if (slideEl) remember(slideEl, from?.step ?? 0);

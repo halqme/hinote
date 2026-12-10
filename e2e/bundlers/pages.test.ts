@@ -1,6 +1,3 @@
-// The page number is the deck's frame: while a slide or zoom transition moves
-// the slide, the number stays where it is and only its digits change, in the
-// view and in the presenter view, whose previews carry page numbers too.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,9 +30,7 @@ afterAll(() => rm(out, { recursive: true, force: true }));
 
 const MOVING = `document.getAnimations().some((a) => a.effect?.pseudoElement === "::view-transition-new(hinote-stage)")`;
 
-// Where the page number is drawn at the start and the end of the transition
-// that is running, or null when it moves with the slide.
-const PAGE = `(() => {
+const PAGE_TRANSFORMS = `(() => {
   const group = document.getAnimations().find((a) => a.effect?.pseudoElement === "::view-transition-group(hinote-page)");
   const frames = group?.effect?.getKeyframes() ?? [];
   return frames.length > 0 ? [frames[0].transform, frames.at(-1).transform] : null;
@@ -43,12 +38,10 @@ const PAGE = `(() => {
 
 const NUMBER = `document.querySelector(".is-active > .hinote-page")?.textContent`;
 
-// Moves forward once, and reports the page number's place mid-transition and
-// its text afterwards.
 async function turn(page: Page) {
   await page.press("ArrowRight");
   await page.until(MOVING);
-  const place = await page.read(PAGE);
+  const place = await page.read(PAGE_TRANSFORMS);
   await page.until(`!(${MOVING})`);
   return { place, number: await page.read(NUMBER) };
 }

@@ -1,5 +1,3 @@
-// Three slides with page numbers, entered by a slow slide and a slow zoom, so
-// a test can look at the page while a transition runs.
 import { Hinote } from "@hinotejs/core";
 
 export default new Hinote({
