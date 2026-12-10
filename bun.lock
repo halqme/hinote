@@ -55,7 +55,7 @@
     },
     "packages/chart": {
       "name": "@hinotejs/chart",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "@tanstack/charts": "^1.5.0",
@@ -64,7 +64,7 @@
     },
     "packages/code": {
       "name": "@hinotejs/code",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "@pierre/highlights": "^0.6.0",
@@ -73,7 +73,7 @@
     },
     "packages/core": {
       "name": "@hinotejs/core",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "@hinotejs/types": "workspace:^",
@@ -88,7 +88,7 @@
     },
     "packages/d2": {
       "name": "@hinotejs/d2",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@d2lang/d2": "^0.3.0",
         "@hinotejs/shared": "workspace:^",
@@ -97,7 +97,7 @@
     },
     "packages/hinote": {
       "name": "hinote",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "bin": {
         "hinote": "dist/cli.js",
       },
@@ -114,7 +114,7 @@
     },
     "packages/icon": {
       "name": "@hinotejs/icon",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "@iconify/types": "^2.0.0",
@@ -128,7 +128,7 @@
     },
     "packages/katex": {
       "name": "@hinotejs/katex",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "hono": "catalog:",
@@ -137,7 +137,7 @@
     },
     "packages/mermaid": {
       "name": "@hinotejs/mermaid",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "beautiful-mermaid": "^1.1.3",
@@ -146,7 +146,7 @@
     },
     "packages/qr": {
       "name": "@hinotejs/qr",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/shared": "workspace:^",
         "hono": "catalog:",
@@ -159,14 +159,14 @@
     },
     "packages/shared": {
       "name": "@hinotejs/shared",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@hinotejs/types": "workspace:^",
       },
     },
     "packages/types": {
       "name": "@hinotejs/types",
-      "version": "0.7.0",
+      "version": "0.7.1",
     },
   },
   "catalog": {
