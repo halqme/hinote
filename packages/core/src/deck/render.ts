@@ -201,8 +201,8 @@ html[data-page="presenter"] #hinote-toolbar{grid-column:1;grid-row:2;padding:0 1
 #hinote-controls{position:fixed;left:1rem;bottom:1rem;z-index:5;display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgb(17 19 24 / .45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .25s ease;view-transition-name:hinote-controls}
 #hinote-controls.is-shown,#hinote-controls:has(:focus-visible){opacity:1;pointer-events:auto}
 #hinote-nav{display:flex;gap:2px}
-#hinote-nav+#hinote-fullscreen{margin-left:5px}
-#hinote-nav+#hinote-fullscreen::before{content:"";position:absolute;left:-4px;top:.5rem;bottom:.5rem;width:1px;background:rgb(255 255 255 / .2)}
+#hinote-nav:has(~button:not([hidden]))::after{content:"";align-self:center;width:1px;height:1rem;margin:0 3px;background:rgb(255 255 255 / .2)}
+#hinote-controls button[hidden]{display:none}
 #hinote-controls button{all:unset;position:relative;cursor:pointer;display:grid;place-items:center;width:2rem;height:2rem;border-radius:999px;color:rgb(255 255 255 / .8)}
 #hinote-controls button:hover{color:#fff;background:rgb(255 255 255 / .14)}
 #hinote-controls button:focus-visible{outline:2px solid #38bdf8;outline-offset:1px}
@@ -212,6 +212,12 @@ html[data-page="presenter"] #hinote-toolbar{grid-column:1;grid-row:2;padding:0 1
 #hinote-fullscreen svg[data-icon="exit"]{display:none}
 #hinote-fullscreen[aria-pressed="true"] svg[data-icon="enter"]{display:none}
 #hinote-fullscreen[aria-pressed="true"] svg[data-icon="exit"]{display:block}
+html[data-hinote-pip] #hinote-fullscreen{display:none}
+html[data-hinote-pip] #hinote-controls{left:.5rem;bottom:.5rem}
+#hinote-pip-away{position:fixed;inset:0;display:grid;place-content:center;gap:1rem;justify-items:center;background:#0b0d12;color:#a1a1aa;font:16px/1.5 system-ui,sans-serif}
+#hinote-pip-away button{all:unset;cursor:pointer;padding:.4rem .9rem;border:1px solid #3a4150;border-radius:999px;color:#e4e4e7;font-size:14px}
+#hinote-pip-away button:hover{background:#262b36}
+#hinote-pip-away button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 #hinote-timer{all:unset;cursor:pointer;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
 #hinote-clock{margin:0;color:#a1a1aa;font-size:13px;font-variant-numeric:tabular-nums}
 
@@ -316,6 +322,8 @@ function presenterPanel(slideCount: number, notes: string) {
 // fetch them. https://iconoven.com/icons
 const FULLSCREEN_ENTER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-icon="enter" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.75 8.75v-3a2 2 0 0 1 2-2h3m11.5 11.5v3a2 2 0 0 1-2 2h-3m0-16.5h3a2 2 0 0 1 2 2v3m-11.5 11.5h-3a2 2 0 0 1-2-2v-3"/></svg>`;
 const FULLSCREEN_EXIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-icon="exit" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8.75 3.75v3a2 2 0 0 1-2 2h-3m11.5 11.5v-3a2 2 0 0 1 2-2h3m0-6.5h-3a2 2 0 0 1-2-2v-3m-11.5 11.5h3a2 2 0 0 1 2 2v3"/></svg>`;
+// The slide in a small window over the corner of a larger one.
+const PICTURE_IN_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.25 11.25v-4.5a2 2 0 0 0-2-2H5.75a2 2 0 0 0-2 2v10.5a2 2 0 0 0 2 2h4.5"/><rect width="8.5" height="6.5" x="12.75" y="13.75" fill="currentColor" rx="1.25"/></svg>`;
 const CHEVRON_LEFT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5.25L8.25 12L15 18.75"/></svg>`;
 const CHEVRON_RIGHT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5.25L15.75 12L9 18.75"/></svg>`;
 
@@ -342,6 +350,17 @@ function audienceChrome(page: Page, movable: boolean) {
             dangerouslySetInnerHTML: { __html: CHEVRON_RIGHT },
           }),
         )
+      : null,
+    page === "view"
+      ? jsx("button", {
+          id: "hinote-pip",
+          type: "button",
+          hidden: true,
+          "aria-pressed": "false",
+          "aria-label": "Picture in picture",
+          title: "Picture in picture (I)",
+          dangerouslySetInnerHTML: { __html: PICTURE_IN_PICTURE },
+        })
       : null,
     page === "view"
       ? jsx("button", {
