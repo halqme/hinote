@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `hinote dev` accepts `--port 0` to let the OS pick a free port, and automatically advances to the next available port when the default port (4321) is already in use; `--json` reports the bound URLs in the `listening` event. Passing a specific `--port <n>` still fails if that port is in use.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

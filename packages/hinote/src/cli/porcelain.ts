@@ -156,6 +156,8 @@ export const init: Command = {
   },
 };
 
+const DEFAULT_PORT = 4321;
+
 export const dev: Command = {
   name: "dev",
   group: "porcelain",
@@ -164,7 +166,9 @@ export const dev: Command = {
   maxArgs: 1,
   description: `Serves the deck at / and, on this machine, the presenter view at /presenter, and reloads open pages when a file in the deck directory changes. A deck that fails to load is reported, and the last one keeps serving. It runs until stopped.
 
-With --json it prints one {"event", "data"} line per event: listening (the URLs), notice (a warning about serving the network), reloaded, and reload-failed (the error).
+Without --port it tries 4321 and advances to the next free port if it is in use. Pass --port 0 to let the OS pick a free port, or a specific port to require that port.
+
+With --json it prints one {"event", "data"} line per event: listening (the URLs), notice (a warning, such as serving the network or switching from a busy port), reloaded, and reload-failed (the error).
 
 --host 0.0.0.0 serves the network too. Every file in the deck directory can then be fetched, and the presenter view stays off unless HINOTE_PRESENTER=1 is set.`,
   flags: {
@@ -173,7 +177,8 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       alias: "p",
       value: "port",
       default: "4321",
-      description: "Port to listen on.",
+      description:
+        "Port to listen on (0 for a free port; default advances if busy).",
     },
     host: {
       type: "string",
@@ -182,13 +187,21 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       description: "Address to listen on.",
     },
   },
-  examples: ["hinote dev", "hinote dev talk/deck.tsx --port 5000 --json"],
+  examples: [
+    "hinote dev",
+    "hinote dev --port 0 --json",
+    "hinote dev talk/deck.tsx --port 5000 --json",
+  ],
   async run(args, out) {
     const deckFile = deckPath(args.positionals[0]);
     const root = dirname(deckFile);
-    const port = numberFlag(args, "port") ?? 4321;
-    if (port < 1 || port > 65535)
-      throw new UsageError("--port must be from 1 to 65535.");
+    const requestedPort = numberFlag(args, "port");
+    if (
+      requestedPort !== undefined &&
+      (requestedPort < 0 || requestedPort > 65535)
+    )
+      throw new UsageError("--port must be from 0 to 65535.");
+    const port = requestedPort ?? DEFAULT_PORT;
     // Only this machine by default. --host 0.0.0.0 lets a phone or another
     // laptop on the network open the deck and follow along.
     const host = stringFlag(args, "host") ?? "127.0.0.1";
@@ -205,7 +218,12 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     };
     let deck = await prepare(await loadDeckFile(deckFile));
     const app = createDevApp(() => deck, root);
-    const server = await serve({ port, hostname: host, fetch: app.fetch });
+    const server = await serve({
+      port,
+      hostname: host,
+      fetch: app.fetch,
+      fallback: requestedPort === undefined,
+    });
 
     const urls = reachableAddresses(host).map((address) => ({
       deck: `http://${address}:${server.port}/`,
@@ -224,9 +242,14 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
         .join("\n"),
     );
     // Agents need these as much as people do, so they are events, not notes.
+    const notice = (message: string) =>
+      out.event("notice", { message }, message);
+    if (requestedPort === undefined && server.port !== DEFAULT_PORT) {
+      notice(
+        `Port ${DEFAULT_PORT} is in use; listening on ${server.port} instead.`,
+      );
+    }
     if (!isLoopback(host)) {
-      const notice = (message: string) =>
-        out.event("notice", { message }, message);
       notice(
         `Serving ${root} to the network: every file in it can be fetched.`,
       );
