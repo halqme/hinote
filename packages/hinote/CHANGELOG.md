@@ -2,6 +2,11 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## 0.8.1
+
+- The audience view's previous and next icons and the full screen icon sit together in one translucent pill at the bottom left, so they no longer cover the middle of the slide or a page number at the bottom right. They stay in place over the slide while a transition moves it, instead of being wiped or faded with it, and show and hide together, staying while the pointer rests on them.
+- In Chrome and Edge, the audience view has a picture-in-picture icon, and `I`, that moves the slide and its icons into a small window floating over other apps, such as during a live demo. The arrow keys and slide links work there, what runs on the slide keeps running, and closing the window, the icon, `I`, or the page's "Bring them back" button puts them back. The icon is left out where the browser has no Document Picture-in-Picture and inside an iframe.
+
 ## 0.8.0
 
 - `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
