@@ -129,7 +129,10 @@ export async function bundleBrowser(
 
 export type Server = { port: number; stop(): void };
 
-export async function serve(options: {
+const MAX_PORT = 65535;
+const DEFAULT_FALLBACK_ATTEMPTS = 100;
+
+async function listenOnce(options: {
   port: number;
   hostname: string;
   fetch: (request: Request) => Response | Promise<Response>;
@@ -137,6 +140,7 @@ export async function serve(options: {
   const inUse = () =>
     new HinoteError(
       `Port ${options.port} is in use. Stop the other server or pass --port <number>.`,
+      { code: "port-in-use" },
     );
   if (isBun) {
     try {
@@ -169,6 +173,41 @@ export async function serve(options: {
       });
     });
   });
+}
+
+export async function serve(options: {
+  port: number;
+  hostname: string;
+  fetch: (request: Request) => Response | Promise<Response>;
+  fallback?: boolean;
+  maxAttempts?: number;
+}): Promise<Server> {
+  if (!options.fallback || options.port === 0) return listenOnce(options);
+  const attempts = Math.max(
+    1,
+    options.maxAttempts ?? DEFAULT_FALLBACK_ATTEMPTS,
+  );
+  const end = Math.min(MAX_PORT, options.port + attempts - 1);
+  for (let port = options.port; port <= end; port++) {
+    try {
+      return await listenOnce({
+        port,
+        hostname: options.hostname,
+        fetch: options.fetch,
+      });
+    } catch (error) {
+      if (error instanceof HinoteError && error.code === "port-in-use") {
+        if (port < end) continue;
+        if (end > options.port)
+          throw new HinoteError(
+            `Ports ${options.port}-${end} are in use. Stop another server or pass --port <number>.`,
+            { code: "port-in-use" },
+          );
+      }
+      throw error;
+    }
+  }
+  return listenOnce(options);
 }
 
 // Node's server speaks IncomingMessage and ServerResponse, the app Request and
