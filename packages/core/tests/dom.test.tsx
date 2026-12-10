@@ -525,6 +525,20 @@ describe("morphing between slides", () => {
         <Morph name="bar">
           <Progress slide={slide} />
         </Morph>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="footer">
+          <footer>
+            <Progress slide={slide} />
+          </footer>
+        </Morph>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="footer">
+          <footer>
+            <Progress slide={slide} />
+          </footer>
+        </Morph>
       ));
     await open("http://localhost/index.html#1", noneDeck);
     stubTransitions();
@@ -548,6 +562,18 @@ describe("morphing between slides", () => {
       {
         before: ["4:hinote-morph-bar", "4:hinote-page"],
         after: ["5:hinote-morph-bar", "5:hinote-page"],
+      },
+    ]);
+
+    // Slide 5 -> Slide 6 -> Slide 7: <Morph name="footer"> wrapping a container with <Progress>
+    // keeps the indicator inside the morph snapshot rather than naming it separately.
+    await press("ArrowRight");
+    runs.length = 0;
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: ["6:hinote-morph-footer", "6:hinote-page"],
+        after: ["7:hinote-morph-footer", "7:hinote-page"],
       },
     ]);
     expect(named()).toEqual([]);

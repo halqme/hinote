@@ -232,7 +232,7 @@ function chromeAt(
   const page = root.querySelector<HTMLElement>(":scope > .hinote-page");
   if (page) found.set("hinote-page", page);
   for (const el of root.querySelectorAll("[data-hinote-chrome]")) {
-    if (!isStyled(el) || el.hasAttribute("data-hinote-morph")) continue;
+    if (!isStyled(el) || el.closest("[data-hinote-morph]") !== null) continue;
     const key = el.dataset.hinoteChrome ?? "";
     if (!/^[\w-]+$/.test(key)) continue;
     const name = `hinote-chrome-${key}`;
