@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/chart",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "<Chart> for hinote: TanStack Charts drawn while the slide renders, and again in the page to animate step by step",
   "keywords": [
     "chart",
