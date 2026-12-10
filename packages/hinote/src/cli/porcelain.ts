@@ -225,10 +225,13 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       fallback: requestedPort === undefined,
     });
 
+    const presenterPath = deck.config.document?.trailingSlash
+      ? "/presenter/"
+      : "/presenter";
     const urls = reachableAddresses(host).map((address) => ({
       deck: `http://${address}:${server.port}/`,
       presenter: presenting
-        ? `http://${address}:${server.port}/presenter`
+        ? `http://${address}:${server.port}${presenterPath}`
         : undefined,
     }));
     out.event(

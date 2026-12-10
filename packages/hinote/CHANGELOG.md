@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
 - `hinote dev` accepts `--port 0` to let the OS pick a free port, and automatically advances to the next available port when the default port (4321) is already in use; `--json` reports the bound URLs in the `listening` event. Passing a specific `--port <n>` still fails if that port is in use.
 
 ## 0.7.1
