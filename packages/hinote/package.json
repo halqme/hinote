@@ -1,6 +1,6 @@
 {
   "name": "hinote",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": false,
   "description": "Write slides with Hono and Hono/JSX: the CLI, with @hinotejs/core",
   "keywords": [
