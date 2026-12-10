@@ -10,6 +10,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 - `hinote dev` accepts `--port 0` to let the OS pick a free port, and automatically advances to the next available port when the default port (4321) is already in use; `--json` reports the bound URLs in the `listening` event. Passing a specific `--port <n>` still fails if that port is in use.
 - `<Progress>`, `<SectionBar>`, and `<SectionDots>` stay in place while a `"slide"`, `"zoom"`, or other transition moves the slide, as the page number does, without wrapping them in `<Morph>`. Pass `morph={false}` to let one move with the slide, or `morph="name"` when the same component appears more than once on a slide.
 - `import.meta.resolve(...)` in a deck or its imported modules now resolves relative to each original source file and finds packages installed in the project's `node_modules` under both Bun and Node, and temporary deck bundles run under `node_modules/.cache/hinote/` (falling back to the OS temp directory when unwritable) and are cleaned up after loading.
+- `hinote build --presenter` writes `presenter.html` and `presenter/<n>.html` without setting `HINOTE_PRESENTER=1`, and `--no-presenter` leaves them out even when `HINOTE_PRESENTER=1` is set. When neither flag is passed, `HINOTE_PRESENTER=1` still decides. `hinote build --json` now reports `presenter: boolean` for site builds, and human output notes when presenter pages are included.
 
 ## 0.7.1
 

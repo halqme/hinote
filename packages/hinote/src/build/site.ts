@@ -1,28 +1,31 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 
-import type { AnyHinote } from "@hinotejs/core/internal";
+import { type AnyHinote, presenter } from "@hinotejs/core/internal";
+import { Hono } from "hono";
 import { toSSG } from "hono/ssg";
 
 import { HinoteError } from "../errors.ts";
 import { copyAssets, rewriteCssUrls, rewriteHtmlUrls } from "./assets.ts";
 import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 
-// Writes every page the deck answers, by asking the deck for each of its
-// routes as Hono's static site generation does: index.html for the first
-// slide, 2.html, 3.html for the rest, and, when the deck turns the presenter
-// on, presenter.html and presenter/2.html; then the stylesheet, the runtime,
-// and the bundled <Script> files the pages share, under _hinote/, and the
-// files the slides refer to. Pages link to each other relative to the deck
-// root, so the site works under any path.
+export type WriteSiteOptions = {
+  presenter?: boolean;
+  allowedRoots?: readonly string[];
+};
+
 export async function writeSite(
   deck: AnyHinote,
   deckDir: string,
   outDir: string,
-  allowedRoots: readonly string[] = [],
-): Promise<{ pages: string[]; copied: string[] }> {
+  options: WriteSiteOptions = {},
+): Promise<{ pages: string[]; copied: string[]; presenter: boolean }> {
   const { files } = await serveScripts(deck);
-  const result = await toSSG(deck, { mkdir, writeFile }, { dir: outDir });
+  const app = new Hono();
+  if (options.presenter !== undefined)
+    app.use(presenter({ enabled: options.presenter }));
+  app.route("/", deck);
+  const result = await toSSG(app, { mkdir, writeFile }, { dir: outDir });
   if (!result.success)
     throw result.error instanceof HinoteError
       ? result.error
@@ -39,7 +42,7 @@ export async function writeSite(
     await deck.render(),
     deckDir,
     outDir,
-    allowedRoots,
+    options.allowedRoots ?? [],
   );
   if (rewrites.size > 0) {
     for (const file of result.files ?? []) {
@@ -68,5 +71,9 @@ export async function writeSite(
         numeric: true,
       }),
     );
-  return { pages, copied };
+  const wrotePresenter = pages.some((page) => {
+    const rel = relative(outDir, page).replaceAll("\\", "/");
+    return rel === "presenter.html" || rel === "presenter/index.html";
+  });
+  return { pages, copied, presenter: wrotePresenter };
 }

@@ -33,6 +33,11 @@ export function numberFlag(args: Parsed, name: string): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
+export function booleanFlag(args: Parsed, name: string): boolean | undefined {
+  const value = args.flags[name];
+  return typeof value === "boolean" ? value : undefined;
+}
+
 // Parses `argv` against the flags a command declares. Every command also takes
 // --json and --help. A boolean flag can be turned off with --no-<name>.
 export function parseArgs(
