@@ -61,6 +61,7 @@ Embed a deck with an `<iframe>` sized to its aspect ratio (`16 / 9` by default, 
 
 - **Focus and keyboard navigation:** Arrow keys, Space, and `F` listen on the iframe's own `document`, so they work only after the reader clicks inside the iframe. Before it has focus, those keys scroll the host page instead. The audience view's previous and next icons appear when the pointer moves over the slide, so readers can click to advance (which also focuses the iframe for keyboard navigation).
 - **Fullscreen:** The fullscreen icon and `F` call `document.documentElement.requestFullscreen()`. Browsers block fullscreen inside an iframe unless `allow="fullscreen"` is set on the `<iframe>`.
+- **Picture-in-picture:** The audience view leaves out its picture-in-picture icon and `I` inside an iframe, as browsers open that window only from a top-level page.
 - **Lazy loading:** `loading="lazy"` defers loading the deck's HTML, runtime, and images until the reader scrolls near it, which is right for decks embedded further down an article. Omit `loading="lazy"` when the deck sits above the fold so it paints immediately.
 
 ## Trailing slashes, relative links, and mount paths

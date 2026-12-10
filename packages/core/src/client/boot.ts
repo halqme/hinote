@@ -8,6 +8,7 @@ import type { HinoteClient, Observed } from "./api.ts";
 // file holds every slide in a <template> and takes them from there.
 import { parseHash, slideHash, slideHref } from "./location.ts";
 import { renderNotes } from "./notes.ts";
+import { float, type Floating, pictureInPicture } from "./pip.ts";
 import {
   clampPosition,
   createPlayer,
@@ -807,7 +808,9 @@ export function boot(): void {
 
   const fit = () => {
     if (!deck || !stage) return;
-    const style = getComputedStyle(deck);
+    const style = (deck.ownerDocument.defaultView ?? window).getComputedStyle(
+      deck,
+    );
     const width =
       deck.clientWidth -
       parseFloat(style.paddingLeft) -
@@ -1139,23 +1142,25 @@ export function boot(): void {
       arrived.push({ name, box: resumed.box, source: resumed.el, host });
     }
     const linked = pairs.length + arrived.length > 0;
+    const scene = stage?.ownerDocument ?? document;
+    const sceneRoot = scene.documentElement;
     if (
       skip ||
       reduceMotion.matches ||
-      !document.startViewTransition ||
+      !scene.startViewTransition ||
       (!linked && transition === "none")
     ) {
       change();
       return;
     }
-    root.dataset.transition = transition;
-    root.dataset.direction = direction;
+    sceneRoot.dataset.transition = transition;
+    sceneRoot.dataset.direction = direction;
     for (const [property, value] of [
       ["--hinote-transition-duration", timing.dataset.transitionDuration],
       ["--hinote-transition-easing", timing.dataset.transitionEasing],
     ] as const) {
-      if (value) root.style.setProperty(property, value);
-      else root.style.removeProperty(property);
+      if (value) sceneRoot.style.setProperty(property, value);
+      else sceneRoot.style.removeProperty(property);
     }
     const pinned = transition === "none" ? [] : chrome;
     unname();
@@ -1186,7 +1191,7 @@ export function boot(): void {
     pending = apply;
     let transitionRun: ViewTransition;
     try {
-      transitionRun = document.startViewTransition(apply);
+      transitionRun = scene.startViewTransition(apply);
     } catch {
       if (!applied) {
         pending = undefined;
@@ -1431,25 +1436,24 @@ export function boot(): void {
   const fullscreenButton = document.getElementById("hinote-fullscreen");
   fullscreenButton?.addEventListener("click", toggleFullscreen);
   const controls = document.getElementById("hinote-controls");
-  if (controls) {
-    let hideControls = 0;
-    let pointerOnControls = false;
-    const revealControls = () => {
-      controls.classList.add("is-shown");
-      window.clearTimeout(hideControls);
-      hideControls = window.setTimeout(() => {
-        if (!pointerOnControls) controls.classList.remove("is-shown");
-      }, 1600);
-    };
-    document.addEventListener("pointermove", revealControls);
-    controls.addEventListener("pointerenter", () => {
-      pointerOnControls = true;
-    });
-    controls.addEventListener("pointerleave", () => {
-      pointerOnControls = false;
-      revealControls();
-    });
-  }
+  let hideControls = 0;
+  let pointerOnControls = false;
+  const revealControls = () => {
+    if (!controls) return;
+    controls.classList.add("is-shown");
+    window.clearTimeout(hideControls);
+    hideControls = window.setTimeout(() => {
+      if (!pointerOnControls) controls.classList.remove("is-shown");
+    }, 1600);
+  };
+  document.addEventListener("pointermove", revealControls);
+  controls?.addEventListener("pointerenter", () => {
+    pointerOnControls = true;
+  });
+  controls?.addEventListener("pointerleave", () => {
+    pointerOnControls = false;
+    revealControls();
+  });
   document.addEventListener("fullscreenchange", () => {
     const on = document.fullscreenElement != null;
     fullscreenButton?.setAttribute("aria-pressed", String(on));
@@ -1467,18 +1471,93 @@ export function boot(): void {
     next: () => created.next(),
   });
 
-  document.addEventListener("keydown", (event) => {
+  // The slide and its controls float in a window of their own, over other
+  // apps, and come back when it closes.
+  const pipButton = document.getElementById("hinote-pip");
+  const pip =
+    page === "view" && deck && window.top === window
+      ? pictureInPicture()
+      : undefined;
+  let floating: Floating | undefined;
+  let opening = false;
+  const away = document.createElement("div");
+  away.id = "hinote-pip-away";
+  const awayText = document.createElement("p");
+  awayText.textContent = "The slides are in picture-in-picture.";
+  const awayButton = document.createElement("button");
+  awayButton.type = "button";
+  awayButton.textContent = "Bring them back";
+  away.append(awayText, awayButton);
+  const markPip = (on: boolean) => {
+    pipButton?.setAttribute("aria-pressed", String(on));
+    pipButton?.setAttribute(
+      "aria-label",
+      on ? "Back to the page" : "Picture in picture",
+    );
+    pipButton?.setAttribute(
+      "title",
+      on ? "Back to the page (I)" : "Picture in picture (I)",
+    );
+  };
+  const togglePip = () => {
+    if (floating) {
+      floating.close();
+      return;
+    }
+    if (!pip || !deck || opening) return;
+    opening = true;
+    const width = Math.min(480, Math.round(window.innerWidth / 2));
+    const ratio =
+      Number(stage?.dataset.height) / Number(stage?.dataset.width) || 9 / 16;
+    const moving = [deck, controls].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement,
+    );
+    float(pip, moving, { width, height: Math.round(width * ratio) }, () => {
+      floating = undefined;
+      away.remove();
+      markPip(false);
+      fit();
+    })
+      .then((opened) => {
+        floating = opened;
+        const doc = opened.window.document;
+        doc.addEventListener("keydown", onKey);
+        doc.addEventListener("click", onClick);
+        doc.addEventListener("pointermove", revealControls);
+        opened.window.addEventListener("resize", fit);
+        document.body.append(away);
+        markPip(true);
+        fit();
+      })
+      .catch(() => {})
+      .finally(() => {
+        opening = false;
+      });
+  };
+  if (pip && pipButton) {
+    pipButton.hidden = false;
+    pipButton.addEventListener("click", togglePip);
+  }
+  awayButton.addEventListener("click", togglePip);
+
+  const onKey = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (page === "view" && (event.key === "f" || event.key === "F")) {
       event.preventDefault();
       toggleFullscreen();
       return;
     }
+    if (pip && (event.key === "i" || event.key === "I")) {
+      event.preventDefault();
+      togglePip();
+      return;
+    }
     if (presenter?.key(event.key) || created.key(event.key))
       event.preventDefault();
-  });
+  };
+  document.addEventListener("keydown", onKey);
 
-  document.addEventListener("click", (event) => {
+  const onClick = (event: MouseEvent) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
     if (event.shiftKey || event.altKey) return;
     if (!(event.target instanceof Element)) return;
@@ -1489,7 +1568,8 @@ export function boot(): void {
     if (target < 0) return;
     event.preventDefault();
     created.go({ slide: target, step: 0 }, "local");
-  });
+  };
+  document.addEventListener("click", onClick);
 
   if (role === "presenter" && deck) {
     deck.addEventListener("pointermove", (event) => {

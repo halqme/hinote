@@ -1629,6 +1629,62 @@ describe("the built page", () => {
 });
 
 describe("the audience page", () => {
+  test("has no picture-in-picture button where the browser cannot float a page", async () => {
+    await open("http://localhost/");
+    expect(document.getElementById("hinote-pip")?.hidden).toBe(true);
+  });
+
+  test("floats the slide and its controls in picture-in-picture, moves from there, and brings them back", async () => {
+    const floated = document.implementation.createHTMLDocument("");
+    const pipWindow = Object.assign(new EventTarget(), {
+      document: floated,
+      close: () => pipWindow.dispatchEvent(new Event("pagehide")),
+    });
+    const asked: { width: number; height: number }[] = [];
+    Reflect.set(globalThis, "documentPictureInPicture", {
+      requestWindow: async (size: { width: number; height: number }) => {
+        asked.push(size);
+        return pipWindow;
+      },
+    });
+    try {
+      await open("http://localhost/");
+      const button = document.getElementById("hinote-pip")!;
+      expect(button.hidden).toBe(false);
+      button.click();
+      await settle();
+      expect(asked).toHaveLength(1);
+      expect(floated.getElementById("deck")).not.toBeNull();
+      expect(floated.getElementById("hinote-controls")).not.toBeNull();
+      expect(document.getElementById("deck")).toBeNull();
+      expect(document.getElementById("hinote-pip-away")).not.toBeNull();
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      floated.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight" }),
+      );
+      await settle();
+      expect(
+        floated.querySelector<HTMLElement>("#deck .slide.is-active")?.dataset
+          .hinoteSlide,
+      ).toBe("2");
+      document.querySelector<HTMLElement>("#hinote-pip-away button")?.click();
+      await settle();
+      expect(floated.getElementById("deck")).toBeNull();
+      expect(active()).toBe(1);
+      expect(document.getElementById("hinote-controls")).not.toBeNull();
+      expect(document.getElementById("hinote-pip-away")).toBeNull();
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+      await press("i");
+      expect(floated.getElementById("deck")).not.toBeNull();
+      floated.dispatchEvent(new KeyboardEvent("keydown", { key: "I" }));
+      await settle();
+      expect(document.getElementById("deck")).not.toBeNull();
+      expect(asked).toHaveLength(2);
+    } finally {
+      Reflect.deleteProperty(globalThis, "documentPictureInPicture");
+    }
+  });
+
   test("enters full screen from the icon and from F, and the icon switches while it is full screen", async () => {
     await open("http://localhost/");
     const button = document.getElementById("hinote-fullscreen");
