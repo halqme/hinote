@@ -10,18 +10,9 @@ import { copyAssets } from "./assets.ts";
 import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 
 export type WriteSiteOptions = {
-  // true or false overrides HINOTE_PRESENTER for this build. Left out,
-  // HINOTE_PRESENTER=1 in the environment decides.
   presenter?: boolean;
 };
 
-// Writes every page the deck answers, by asking the deck for each of its
-// routes as Hono's static site generation does: index.html for the first
-// slide, 2.html, 3.html for the rest, and, when the presenter is enabled,
-// presenter.html and presenter/2.html; then the stylesheet, the runtime,
-// and the bundled <Script> files the pages share, under _hinote/, and the
-// files the slides refer to. Pages link to each other relative to the deck
-// root, so the site works under any path.
 export async function writeSite(
   deck: AnyHinote,
   deckDir: string,

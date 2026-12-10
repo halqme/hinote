@@ -379,7 +379,6 @@ test("build --presenter and --no-presenter override HINOTE_PRESENTER and report 
 .slide(() => <p>two</p>)`),
     );
 
-    // --presenter emits presenter pages even when HINOTE_PRESENTER is unset.
     const withFlag = await run(
       ["build", "deck.tsx", "--presenter", "-o", "with-flag", "--json"],
       dir,
@@ -407,7 +406,6 @@ test("build --presenter and --no-presenter override HINOTE_PRESENTER and report 
       'data-sync="broadcast"',
     );
 
-    // Human output makes it visible when presenter pages were written.
     const withFlagText = await run(
       ["build", "deck.tsx", "--presenter", "-o", "with-flag-text"],
       dir,
@@ -416,7 +414,6 @@ test("build --presenter and --no-presenter override HINOTE_PRESENTER and report 
     expect(withFlagText.code).toBe(0);
     expect(withFlagText.stdout).toContain("6 pages (including presenter)");
 
-    // --no-presenter omits presenter pages even when HINOTE_PRESENTER=1 is set.
     const noFlag = await run(
       ["build", "deck.tsx", "--no-presenter", "-o", "no-flag", "--json"],
       dir,
@@ -445,8 +442,6 @@ test("build --presenter and --no-presenter override HINOTE_PRESENTER and report 
     expect(noFlagText.code).toBe(0);
     expect(noFlagText.stdout.trim().split("\n").at(-1)).toBe("3 pages");
 
-    // Without either flag, HINOTE_PRESENTER=1 still turns presenter on,
-    // and leaving it unset keeps presenter off.
     const envOn = await run(
       ["build", "deck.tsx", "-o", "env-on", "--json"],
       dir,
@@ -463,7 +458,6 @@ test("build --presenter and --no-presenter override HINOTE_PRESENTER and report 
     expect(envOff.code).toBe(0);
     expect(JSON.parse(envOff.stdout).data.presenter).toBe(false);
 
-    // --single never writes presenter pages, so --single --presenter is a usage error.
     const singlePresenter = await run(
       ["build", "deck.tsx", "--single", "--presenter", "-o", "single.html"],
       dir,
@@ -471,7 +465,6 @@ test("build --presenter and --no-presenter override HINOTE_PRESENTER and report 
     expect(singlePresenter.code).toBe(2);
     expect(singlePresenter.stderr).toContain("--single");
 
-    // --single --no-presenter is allowed.
     const singleNoPresenter = await run(
       ["build", "deck.tsx", "--single", "--no-presenter", "-o", "single.html"],
       dir,
