@@ -1770,7 +1770,7 @@ describe("layouts", () => {
   });
 });
 
-test("the single file leaves out previous and next when there is nowhere to move", async () => {
+test("previous and next are left out when there is nowhere to move", async () => {
   const nav = 'id="hinote-nav"';
   expect(await new Hinote().slide(<p>alone</p>).render()).not.toContain(nav);
   expect(
@@ -1785,6 +1785,9 @@ test("the single file leaves out previous and next when there is nowhere to move
   expect(await deckOf(textSlide("a"), textSlide("b")).render()).toContain(nav);
   const app = new Hono().use(hinote()).get("/", (c) => c.render(<p>alone</p>));
   expect(await (await app.request("/")).text()).not.toContain(nav);
+  const view = async (from: AnyHinote) => (await from.request("/")).text();
+  expect(await view(deckOf(textSlide("a"), textSlide("b")))).toContain(nav);
+  expect(await view(new Hinote().slide(<p>alone</p>))).not.toContain(nav);
 });
 
 describe("hinote() middleware", () => {

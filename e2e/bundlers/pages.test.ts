@@ -46,8 +46,8 @@ async function turn(page: Page) {
   return { place, number: await page.read(NUMBER) };
 }
 
-test("the page number stays put while slide and zoom transitions move the slide", async () => {
-  const site = Bun.serve({
+function serveLikeStaticHost() {
+  return Bun.serve({
     port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname;
@@ -58,6 +58,10 @@ test("the page number stays put while slide and zoom transitions move the slide"
       return new Response("Not found", { status: 404 });
     },
   });
+}
+
+test("the page number stays put while slide and zoom transitions move the slide", async () => {
+  const site = serveLikeStaticHost();
   try {
     const seen = await withPage(async (page) => {
       const watch = async (path: string) => {
@@ -81,6 +85,28 @@ test("the page number stays put while slide and zoom transitions move the slide"
         expect(to).toBe(from);
       }
     }
+  } finally {
+    await site.stop(true);
+  }
+}, 120_000);
+
+test("the view moves from its previous and next icons", async () => {
+  const site = serveLikeStaticHost();
+  try {
+    const seen = await withPage(async (page) => {
+      await page.open(`http://localhost:${site.port}/1`);
+      await page.until(`${NUMBER} === "1 / 3"`);
+      await page.moveMouse();
+      await page.click('#hinote-nav [data-action="next"]');
+      await page.until(`${NUMBER} === "2 / 3" && !(${MOVING})`);
+      const forward = await page.read("location.pathname");
+      await page.moveMouse();
+      await page.click('#hinote-nav [data-action="prev"]');
+      await page.until(`${NUMBER} === "1 / 3" && !(${MOVING})`);
+      const back = await page.read("location.pathname");
+      return { forward, back, errors: await page.errors() };
+    });
+    expect(seen).toEqual({ forward: "/2", back: "/1", errors: [] });
   } finally {
     await site.stop(true);
   }

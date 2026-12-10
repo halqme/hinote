@@ -318,37 +318,43 @@ const FULLSCREEN_EXIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24
 const CHEVRON_LEFT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5.25L8.25 12L15 18.75"/></svg>`;
 const CHEVRON_RIGHT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5.25L15.75 12L9 18.75"/></svg>`;
 
-// The built file has no presenter, so previous and next float over the slide.
-// The audience page can fill the screen. The icon switches while it has.
-// Both stay hidden until the pointer moves.
-function audienceChrome(page: Page) {
-  if (page === "static")
-    return jsx(
-      "div",
-      { id: "hinote-nav", role: "toolbar", "aria-label": "Slides" },
-      jsx("button", {
-        type: "button",
-        "data-action": "prev",
-        "aria-label": "Previous",
-        dangerouslySetInnerHTML: { __html: CHEVRON_LEFT },
-      }),
-      jsx("button", {
-        type: "button",
-        "data-action": "next",
-        "aria-label": "Next",
-        dangerouslySetInnerHTML: { __html: CHEVRON_RIGHT },
-      }),
-    );
-  return jsx("button", {
-    id: "hinote-fullscreen",
-    type: "button",
-    "aria-pressed": "false",
-    "aria-label": "Full screen",
-    title: "Full screen (F)",
-    dangerouslySetInnerHTML: {
-      __html: FULLSCREEN_ENTER + FULLSCREEN_EXIT,
-    },
-  });
+function hasSomewhereToMove(count: number, slideHtml: string): boolean {
+  return count > 1 || stepsIn(slideHtml).size > 0;
+}
+
+function audienceChrome(page: Page, movable: boolean) {
+  return [
+    movable
+      ? jsx(
+          "div",
+          { id: "hinote-nav", role: "toolbar", "aria-label": "Slides" },
+          jsx("button", {
+            type: "button",
+            "data-action": "prev",
+            "aria-label": "Previous",
+            dangerouslySetInnerHTML: { __html: CHEVRON_LEFT },
+          }),
+          jsx("button", {
+            type: "button",
+            "data-action": "next",
+            "aria-label": "Next",
+            dangerouslySetInnerHTML: { __html: CHEVRON_RIGHT },
+          }),
+        )
+      : null,
+    page === "view"
+      ? jsx("button", {
+          id: "hinote-fullscreen",
+          type: "button",
+          "aria-pressed": "false",
+          "aria-label": "Full screen",
+          title: "Full screen (F)",
+          dangerouslySetInnerHTML: {
+            __html: FULLSCREEN_ENTER + FULLSCREEN_EXIT,
+          },
+        })
+      : null,
+  ];
 }
 
 // Layers, weakest first: hinote's SLIDE_CSS, then the top-level deck (hinote-0),
@@ -715,7 +721,9 @@ export async function slidePage(
       "body",
       {},
       stage(deck, section),
-      page === "view" ? audienceChrome(page) : null,
+      page === "view"
+        ? audienceChrome(page, hasSomewhereToMove(count, section ?? ""))
+        : null,
       page === "presenter"
         ? presenterPanel(count, deck.notes[index] ?? "")
         : null,
@@ -764,10 +772,10 @@ export async function singlePage(
             dangerouslySetInnerHTML: { __html: rest.join("") },
           })
         : null,
-      // One slide with no steps has nowhere to move.
-      rest.length > 0 || stepsIn(first ?? "").size > 0
-        ? audienceChrome("static")
-        : null,
+      audienceChrome(
+        "static",
+        hasSomewhereToMove(deck.sections.length, first ?? ""),
+      ),
       runtime
         ? jsx("script", { dangerouslySetInnerHTML: { __html: SCRIPT } })
         : null,

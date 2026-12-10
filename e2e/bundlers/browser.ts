@@ -7,6 +7,8 @@ export type Page = {
   // Loads the URL afresh, even when only its hash differs from this page's.
   open(url: string): Promise<void>;
   press(key: "ArrowRight"): Promise<void>;
+  moveMouse(): Promise<void>;
+  click(selector: string): Promise<void>;
   // The value of an expression in the page.
   read(expression: string): Promise<unknown>;
   // Waits until the expression is true, for up to ten seconds.
@@ -70,6 +72,12 @@ export async function withPage<T>(use: (page: Page) => Promise<T>): Promise<T> {
       },
       async press(key) {
         await run("press", key);
+      },
+      async moveMouse() {
+        await run("mouse", "move", "10", "10");
+      },
+      async click(selector) {
+        await run("click", selector);
       },
       read: value,
       async until(expression) {
