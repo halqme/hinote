@@ -215,6 +215,19 @@ describe("Hinote", () => {
     expect(first && "html" in first && href(first.html)).toBe("#3");
   });
 
+  test("Link passes target and rel on to the anchor", async () => {
+    const deck = new Hinote()
+      .slide(() => (
+        <Link to="end" target="_blank" rel="noreferrer">
+          End
+        </Link>
+      ))
+      .slide({ id: "end" }, () => <p>end</p>);
+    expect(await deck.renderSlide(0)).toContain(
+      '<a href="2" data-hinote-to="end" target="_blank" rel="noreferrer">End</a>',
+    );
+  });
+
   test("Contents lists the deck's sections, links each to its first slide, and marks the current one", async () => {
     const toc = new Hinote().slide({ title: "Contents" }, (slide) => (
       <Contents slide={slide} />

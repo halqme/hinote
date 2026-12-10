@@ -6,6 +6,9 @@ export type LinkProps = {
   // The `id` slide option of the slide to go to.
   to: string;
   class?: string;
+  // As on <a>: "_blank" opens the slide in a new tab on a plain click.
+  target?: string;
+  rel?: string;
   children?: Child;
 };
 
@@ -26,7 +29,12 @@ export function Link(props: LinkProps) {
   // CLI loads them outside a deck's JSX settings.
   return jsx(
     "a",
-    { "data-hinote-to": props.to, class: props.class },
+    {
+      "data-hinote-to": props.to,
+      class: props.class,
+      target: props.target,
+      rel: props.rel,
+    },
     props.children,
   );
 }
