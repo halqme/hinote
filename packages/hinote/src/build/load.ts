@@ -11,16 +11,6 @@ import { HinoteError, isHinoteError } from "../errors.ts";
 import { child, identifier, type Node, parseProgram, walk } from "./ast.ts";
 import { bundle } from "./runtime.ts";
 
-// Bundle the deck so hinote and hono resolve from this package. The bundle is a
-// second copy of hinote, so the deck is recognized by shape, not by class.
-// A fresh bundle per call also makes each reload see the edited files.
-// The bundle runs from a temporary file, so `import.meta.url`, `import.meta.resolve`,
-// and friends would point there. In every bundled file they are fixed to that file's
-// real path first, so `new URL("./data.json", import.meta.url)`,
-// `createRequire(import.meta.url)`, and `import.meta.resolve(...)` still resolve from
-// the original source file, in the author's files and in packages that load a worker
-// or WebAssembly from next to themselves. Only code is rewritten: the same words in a
-// string, a comment, or a slide's text stay as written.
 const META_KEYS = new Set([
   "url",
   "dir",
@@ -109,7 +99,7 @@ export function fixImportMeta(
   return result;
 }
 
-const sourceMeta: Plugin = {
+const preserveSourceImportMeta: Plugin = {
   name: "hinote-source-meta",
   resolveId(id) {
     if (id === RESOLVE_ID) return RESOLVE_VIRTUAL_ID;
@@ -135,33 +125,27 @@ const sourceMeta: Plugin = {
   },
 };
 
-// Walk up from the deck directory to find its nearest node_modules so the
-// temporary bundle runs inside the project's resolution tree when writable.
-function findNodeModules(from: string): string | undefined {
+function findNearestNodeModules(from: string): string | undefined {
   let current = from;
   for (;;) {
     const candidate = join(current, "node_modules");
     try {
       if (statSync(candidate).isDirectory()) return candidate;
-    } catch {
-      // Keep walking up.
-    }
+    } catch {}
     const parent = dirname(current);
     if (parent === current) return undefined;
     current = parent;
   }
 }
 
-async function createTempDir(deckFile: string): Promise<string> {
-  const nodeModules = findNodeModules(dirname(deckFile));
+async function createProjectCacheTempDir(deckFile: string): Promise<string> {
+  const nodeModules = findNearestNodeModules(dirname(deckFile));
   if (nodeModules) {
     const cache = join(nodeModules, ".cache", "hinote");
     try {
       await mkdir(cache, { recursive: true });
       return await mkdtemp(join(cache, "deck-"));
-    } catch {
-      // Fall back to tmpdir() when the project directory is not writable.
-    }
+    } catch {}
   }
   return mkdtemp(join(tmpdir(), "hinote-deck-"));
 }
@@ -183,14 +167,14 @@ export async function loadDeckFile(file: string): Promise<AnyHinote> {
     });
   let code: string;
   try {
-    code = await bundle(absolute, [sourceMeta]);
+    code = await bundle(absolute, [preserveSourceImportMeta]);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new HinoteError(`Could not load ${absolute}: ${message}`, {
       code: "deck-load",
     });
   }
-  const dir = await createTempDir(absolute);
+  const dir = await createProjectCacheTempDir(absolute);
   const outfile = join(dir, "deck.mjs");
   try {
     await writeFile(outfile, code);
