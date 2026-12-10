@@ -78,7 +78,6 @@ test("resolveAsset distinguishes inside, allowed external, missing, and outside 
 
     const roots = [sharedA, sharedB, rootNodeModules];
 
-    // Inside deck directory.
     expect(resolveAsset(deckDir, roots, "./local.png")).toEqual({
       status: "inside",
       path: await realpath(join(deckDir, "local.png")),
@@ -87,7 +86,6 @@ test("resolveAsset distinguishes inside, allowed external, missing, and outside 
       status: "missing",
     });
 
-    // Allowed external roots get deterministic, collision-free paths.
     const a = resolveAsset(deckDir, roots, "../shared-a/logo.svg");
     const b = resolveAsset(deckDir, roots, "../shared-b/logo.svg");
     expect(a.status).toBe("allowed");
@@ -99,12 +97,10 @@ test("resolveAsset distinguishes inside, allowed external, missing, and outside 
       expect(a.urlPath).toBe(a.outputPath);
     }
 
-    // Missing file inside an allowed root is missing, not outside.
     expect(resolveAsset(deckDir, roots, "../shared-a/missing.svg")).toEqual({
       status: "missing",
     });
 
-    // Paths outside deckDir and allowed roots, and symlink escapes, are outside.
     expect(resolveAsset(deckDir, roots, "../../secret.txt")).toEqual({
       status: "outside",
     });
@@ -115,7 +111,6 @@ test("resolveAsset distinguishes inside, allowed external, missing, and outside 
       status: "outside",
     });
 
-    // External node_modules symlink into a package store resolves; symlink to secret does not.
     const font = resolveAsset(
       deckDir,
       roots,

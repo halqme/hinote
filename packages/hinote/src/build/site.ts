@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import type { AnyHinote } from "@hinotejs/core/internal";
 import { toSSG } from "hono/ssg";
@@ -42,16 +42,19 @@ export async function writeSite(
     allowedRoots,
   );
   if (rewrites.size > 0) {
-    // External stylesheet `_hinote/deck.css` resolves url() relative to `_hinote/`.
-    const cssRewrites = new Map(
-      [...rewrites].map(([from, to]) => [from, to.slice("_hinote/".length)]),
-    );
     for (const file of result.files ?? []) {
       if (file.endsWith(".html")) {
         const html = await readFile(file, "utf8");
         const updated = rewriteHtmlUrls(html, rewrites, { keepSuffix: true });
         if (updated !== html) await writeFile(file, updated);
       } else if (file.endsWith(".css")) {
+        const cssDir = dirname(file);
+        const cssRewrites = new Map(
+          [...rewrites].map(([from, to]) => [
+            from,
+            relative(cssDir, join(outDir, to)).replaceAll("\\", "/"),
+          ]),
+        );
         const css = await readFile(file, "utf8");
         const updated = rewriteCssUrls(css, cssRewrites);
         if (updated !== css) await writeFile(file, updated);

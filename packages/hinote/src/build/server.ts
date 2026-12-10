@@ -19,17 +19,12 @@ export type FetchApp = {
   fetch(request: Request): Response | Promise<Response>;
 };
 
-// `hinote dev` serves the current deck and falls back to files next to deck.tsx,
-// such as images, plus any configured external asset roots. `current` and
-// `allowedRoots` are read per request so a reload swaps the deck in place.
 export function createDevApp(
   current: () => FetchApp,
   rootDir: string,
   allowedRoots: readonly string[] | (() => readonly string[]) = [],
 ) {
   const app = new Hono();
-  // Maps `<hash>/<basename>` (under `/_hinote/assets/`) back to the original
-  // relative reference, so each request re-validates against current roots.
   const externalRefs = new Map<string, string>();
   const currentRoots = () =>
     typeof allowedRoots === "function" ? allowedRoots() : allowedRoots;

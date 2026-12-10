@@ -562,7 +562,6 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
           problems.push({
             code: "outside-asset",
             message: `"${path}" is outside ${deckDir} and not in any allowed asset directory.`,
-            // The deck's own CSS reaches every slide; name it once.
             slides: numbers.length === slides.length ? undefined : numbers,
             hint: 'Add its directory to document.assets in new Hinote({ document: { assets: ["..."] } }), or pass --assets <dir>.',
           });

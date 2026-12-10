@@ -366,8 +366,6 @@ With --single it writes one HTML file instead, which opens without a server: eve
       );
       return;
     }
-    // The page keeps relative URLs, so bring the files they name along, and
-    // rewrite external asset references to point at `_hinote/assets/`.
     const { copied, rewrites } = await copyAssets(
       html,
       deckDir,

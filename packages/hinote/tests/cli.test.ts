@@ -1383,7 +1383,6 @@ test("shared external assets: build copies and rewrites HTML and CSS, --single a
 .slide({ css: "& { background: url(../shared/bg.png); }" }, () => <div><img src="../shared/logo.svg" /><img src="../../secret.txt" /></div>)`),
     );
 
-    // Multi-page static site build.
     const site = await run(
       ["build", "talks/2026/deck.tsx", "-o", "out-site", "--json"],
       dir,
@@ -1403,7 +1402,6 @@ test("shared external assets: build copies and rewrites HTML and CSS, --single a
     expect(await readFile(join(dir, "out-site", logoMatch![1]!), "utf8")).toBe(
       "<svg>shared-logo</svg>",
     );
-    // Slide-level inline <style> is rewritten relative to deck root.
     const bgMatch = /url\((_hinote\/assets\/[0-9a-f]+\/bg\.png)\)/.exec(
       indexHtml,
     );
@@ -1411,10 +1409,8 @@ test("shared external assets: build copies and rewrites HTML and CSS, --single a
     expect(await readFile(join(dir, "out-site", bgMatch![1]!), "utf8")).toBe(
       "shared-bg",
     );
-    // Disallowed external file is never copied or rewritten.
     expect(indexHtml).toContain('src="../../secret.txt"');
 
-    // External stylesheet `_hinote/deck.css` rewrites url() relative to `_hinote/`.
     const deckCss = await readFile(
       join(dir, "out-site/_hinote/deck.css"),
       "utf8",
@@ -1427,7 +1423,6 @@ test("shared external assets: build copies and rewrites HTML and CSS, --single a
       await readFile(join(dir, "out-site/_hinote", fontMatch![1]!), "utf8"),
     ).toBe("font-bytes");
 
-    // Single-file build rewrites HTML and inline <style> and copies external assets.
     const single = await run(
       [
         "build",
@@ -1450,7 +1445,6 @@ test("shared external assets: build copies and rewrites HTML and CSS, --single a
       await readFile(join(dir, "out-single", singleFontMatch![1]!), "utf8"),
     ).toBe("font-bytes");
 
-    // Single-file --embed inlines allowed external assets as data: URLs.
     const embedded = await run(
       [
         "build",
@@ -1495,7 +1489,6 @@ test("shared external assets: check and refs report outside-asset and accept doc
 .slide(() => <p>ok</p>)`),
     );
 
-    // Without configuration: refs marks it outside, check fails with outside-asset.
     const refsOutside = await run(
       ["refs", "talks/2026/deck.tsx", "--json"],
       dir,
@@ -1520,7 +1513,6 @@ test("shared external assets: check and refs report outside-asset and accept doc
       }),
     ]);
 
-    // With CLI --assets flag: refs marks it external + exists, check passes.
     const refsCli = await run(
       ["refs", "talks/2026/deck.tsx", "--assets", "talks/shared", "--json"],
       dir,
@@ -1536,8 +1528,6 @@ test("shared external assets: check and refs report outside-asset and accept doc
     expect(checkCli.code).toBe(0);
     expect(JSON.parse(checkCli.stdout).data.problems).toEqual([]);
 
-    // With document.assets: missing file inside allowed root is missing-file,
-    // while file outside allowed root is still outside-asset.
     await writeFile(
       join(talkDir, "deck.tsx"),
       deckSource(`export default new Hinote({ document: { assets: ["../shared"] } })
@@ -1586,7 +1576,6 @@ test("dev serves allowed external assets and rejects disallowed paths and symlin
       () => roots,
     );
 
-    // HTML rewrites allowed external reference and leaves disallowed ones alone.
     const html = await (await app.request("http://local/")).text();
     const logoMatch = /src="(_hinote\/assets\/[0-9a-f]+\/logo\.svg)"/.exec(
       html,
@@ -1595,13 +1584,11 @@ test("dev serves allowed external assets and rejects disallowed paths and symlin
     expect(html).toContain('src="../../secret.txt"');
     expect(html).toContain('src="../shared/leak.txt"');
 
-    // Rewritten asset URL is served with its MIME type.
     const logoRes = await app.request(`http://local/${logoMatch![1]}`);
     expect(logoRes.status).toBe(200);
     expect(logoRes.headers.get("content-type")).toContain("image/svg+xml");
     expect(await logoRes.text()).toBe("<svg>dev-logo</svg>");
 
-    // External stylesheet rewrites url() relative to `_hinote/` and serves it.
     const css = await (
       await app.request("http://local/_hinote/deck.css")
     ).text();
@@ -1611,7 +1598,6 @@ test("dev serves allowed external assets and rejects disallowed paths and symlin
     expect(fontRes.status).toBe(200);
     expect(await fontRes.text()).toBe("dev-font");
 
-    // Path traversal outside allowed roots and symlink escapes are rejected.
     expect(
       (await app.request("http://local/%2e%2e/%2e%2e/secret.txt")).status,
     ).toBe(404);
@@ -1623,7 +1609,6 @@ test("dev serves allowed external assets and rejects disallowed paths and symlin
         .status,
     ).toBe(404);
 
-    // Removing the allowed root revokes access to previously mapped URLs immediately.
     roots = [];
     expect((await app.request(`http://local/${logoMatch![1]}`)).status).toBe(
       404,

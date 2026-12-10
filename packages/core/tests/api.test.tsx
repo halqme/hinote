@@ -437,7 +437,6 @@ describe("Hinote", () => {
       "../shared",
       "../../node_modules",
     ]);
-    // Mutating the caller's array does not mutate deck config.
     dirs.push("../other");
     expect(deck.config.document?.assets).toEqual([
       "../shared",

@@ -3,7 +3,6 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 
-// Where copied external assets live under the output / deck root.
 export const ASSETS_DIR = "_hinote/assets";
 
 const inside = (path: string, root: string) =>
@@ -12,9 +11,6 @@ const inside = (path: string, root: string) =>
 const throughNodeModules = (path: string) =>
   path.split(sep).includes("node_modules");
 
-// Resolves allowed external asset directories: `document.assets` entries are
-// relative to the deck directory, and CLI `--assets` entries are relative to
-// the current working directory.
 export function resolveAssetRoots(
   deckDir: string,
   documentAssets?: readonly string[],
@@ -62,7 +58,6 @@ type NormalizedRoot = {
   // The configured directory path with parent symlinks (e.g. /var -> /private/var)
   // normalized, but preserving a symlink on the directory's own leaf name.
   logical: string;
-  // The realpath of the configured directory.
   real: string;
 };
 
@@ -80,10 +75,6 @@ function normalizeRoots(allowedRoots: readonly string[]): NormalizedRoot[] {
   return result;
 }
 
-// Resolves a relative URL path against `deckDir` and any configured external
-// asset directories. Distinguishes files inside `deckDir`, files in an allowed
-// external root (with a deterministic, collision-free path under `_hinote/assets`),
-// paths that escape allowed roots (`outside`), and missing files (`missing`).
 export function resolveAsset(
   deckDir: string,
   allowedRoots: readonly string[],
@@ -214,7 +205,6 @@ export function referencedPaths(html: string): string[] {
   return [...paths];
 }
 
-// Relative paths referenced via url() in a standalone CSS file.
 export function cssReferencedPaths(css: string): string[] {
   const paths = new Set<string>();
   for (const match of css.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi)) {
@@ -235,9 +225,6 @@ export function decode(text: string): string {
     .replace(/&amp;/g, "&");
 }
 
-// Rewrites relative asset URLs in HTML attributes (src, href, poster, srcset)
-// and inline CSS (<style> and style="") using `urls`. When `keepSuffix` is true,
-// query strings and fragments (?v=2, #icon) are preserved on the rewritten URL.
 export function rewriteHtmlUrls(
   html: string,
   urls: ReadonlyMap<string, string>,
@@ -284,7 +271,6 @@ export function rewriteHtmlUrls(
     );
 }
 
-// Rewrites relative asset URLs in a standalone CSS stylesheet.
 export function rewriteCssUrls(
   css: string,
   urls: ReadonlyMap<string, string>,
@@ -304,9 +290,6 @@ export function rewriteCssUrls(
   );
 }
 
-// Copies the files a built page refers to from the deck directory (keeping
-// their relative paths) and from allowed external roots (into `_hinote/assets/`).
-// Returns the copied destination paths and the URL rewrite map for external assets.
 export async function copyAssets(
   html: string,
   deckDir: string,
