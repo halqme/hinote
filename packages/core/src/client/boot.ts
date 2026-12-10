@@ -1432,23 +1432,21 @@ export function boot(): void {
   fullscreenButton?.addEventListener("click", toggleFullscreen);
   const controls = document.getElementById("hinote-controls");
   if (controls) {
-    // They stay while the pointer rests on them: a transition takes :hover
-    // away from the page.
     let hideControls = 0;
-    let resting = false;
+    let pointerOnControls = false;
     const revealControls = () => {
       controls.classList.add("is-shown");
       window.clearTimeout(hideControls);
       hideControls = window.setTimeout(() => {
-        if (!resting) controls.classList.remove("is-shown");
+        if (!pointerOnControls) controls.classList.remove("is-shown");
       }, 1600);
     };
     document.addEventListener("pointermove", revealControls);
     controls.addEventListener("pointerenter", () => {
-      resting = true;
+      pointerOnControls = true;
     });
     controls.addEventListener("pointerleave", () => {
-      resting = false;
+      pointerOnControls = false;
       revealControls();
     });
   }
