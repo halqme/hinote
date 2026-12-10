@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
 - `import.meta.resolve(...)` in a deck or its imported modules now resolves relative to each original source file and finds packages installed in the project's `node_modules` under both Bun and Node, and temporary deck bundles run under `node_modules/.cache/hinote/` (falling back to the OS temp directory when unwritable) and are cleaned up after loading.
 
 ## 0.7.1
