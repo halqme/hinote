@@ -19,7 +19,10 @@ import {
   observeSignal,
   Play,
   positionSignal,
+  Progress,
   renderInto,
+  SectionBar,
+  SectionDots,
   States,
   Step,
 } from "../src/index.ts";
@@ -406,6 +409,168 @@ describe("morphing between slides", () => {
     await press("ArrowRight");
     expect(active()).toBe(2);
     expect(runs).toEqual([]);
+  });
+
+  test("Progress, SectionBar, SectionDots, and page numbers stay named across slide and zoom transitions, and honor morph={false} and custom names", async () => {
+    const chromeDeck = new Hinote({
+      document: { pageNumber: true },
+      transition: "slide",
+    })
+      .slide((slide) => (
+        <>
+          <SectionBar slide={slide} />
+          <SectionDots slide={slide} />
+          <Progress slide={slide} />
+        </>
+      ))
+      .slide(
+        new Hinote({ section: "Part" })
+          .slide((slide) => (
+            <>
+              <SectionBar slide={slide} />
+              <SectionDots slide={slide} />
+              <Progress slide={slide} />
+              <Progress slide={slide} morph={false} />
+              <Progress slide={slide} morph="bottom" />
+            </>
+          ))
+          .slide({ transition: "zoom" }, (slide) => (
+            <>
+              <SectionBar slide={slide} />
+              <SectionDots slide={slide} />
+              <Progress slide={slide} />
+              <Progress slide={slide} morph={false} />
+              <Progress slide={slide} morph="bottom" />
+            </>
+          )),
+      );
+    await open("http://localhost/index.html#1", chromeDeck);
+    stubTransitions();
+
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: [
+          "1:hinote-chrome-section-bar",
+          "1:hinote-chrome-progress",
+          "1:hinote-page",
+        ],
+        after: [
+          "2:hinote-chrome-section-bar",
+          "2:hinote-chrome-progress",
+          "2:hinote-page",
+        ],
+      },
+    ]);
+    expect(named()).toEqual([]);
+
+    runs.length = 0;
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: [
+          "2:hinote-chrome-section-bar",
+          "2:hinote-chrome-section-dots",
+          "2:hinote-chrome-progress",
+          "2:hinote-chrome-bottom",
+          "2:hinote-page",
+        ],
+        after: [
+          "3:hinote-chrome-section-bar",
+          "3:hinote-chrome-section-dots",
+          "3:hinote-chrome-progress",
+          "3:hinote-chrome-bottom",
+          "3:hinote-page",
+        ],
+      },
+    ]);
+    expect(named()).toEqual([]);
+  });
+
+  test("indicators do not trigger or animate on transition: none, and an explicit <Morph> wrapper wins", async () => {
+    const noneDeck = new Hinote({
+      document: { pageNumber: true },
+      transition: "none",
+    })
+      .slide((slide) => (
+        <>
+          <Progress slide={slide} />
+          <SectionBar slide={slide} />
+        </>
+      ))
+      .slide((slide) => (
+        <>
+          <Progress slide={slide} />
+          <SectionBar slide={slide} />
+          <Morph name="title">
+            <h1>one</h1>
+          </Morph>
+        </>
+      ))
+      .slide((slide) => (
+        <>
+          <Progress slide={slide} />
+          <SectionBar slide={slide} />
+          <Morph name="title">
+            <h1>two</h1>
+          </Morph>
+        </>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="bar">
+          <Progress slide={slide} />
+        </Morph>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="bar">
+          <Progress slide={slide} />
+        </Morph>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="footer">
+          <footer>
+            <Progress slide={slide} />
+          </footer>
+        </Morph>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="footer">
+          <footer>
+            <Progress slide={slide} />
+          </footer>
+        </Morph>
+      ));
+    await open("http://localhost/index.html#1", noneDeck);
+    stubTransitions();
+
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      { before: ["2:hinote-morph-title"], after: ["3:hinote-morph-title"] },
+    ]);
+
+    await press("ArrowRight");
+    runs.length = 0;
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: ["4:hinote-morph-bar", "4:hinote-page"],
+        after: ["5:hinote-morph-bar", "5:hinote-page"],
+      },
+    ]);
+
+    await press("ArrowRight");
+    runs.length = 0;
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: ["6:hinote-morph-footer", "6:hinote-page"],
+        after: ["7:hinote-morph-footer", "7:hinote-page"],
+      },
+    ]);
+    expect(named()).toEqual([]);
   });
 });
 
