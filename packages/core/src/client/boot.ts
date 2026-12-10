@@ -1433,11 +1433,10 @@ export function boot(): void {
       on ? "Exit full screen (F)" : "Full screen (F)",
     );
   });
-  if (single)
-    bindActions("#hinote-nav", {
-      prev: () => created.prev(),
-      next: () => created.next(),
-    });
+  bindActions("#hinote-nav", {
+    prev: () => created.prev(),
+    next: () => created.next(),
+  });
 
   document.addEventListener("keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;

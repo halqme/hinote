@@ -1471,7 +1471,6 @@ describe("the audience page", () => {
     expect(getComputedStyle(button!).opacity).toBe("1");
     expect(shown("enter")).not.toBe("none");
     expect(shown("exit")).toBe("none");
-    expect(document.getElementById("hinote-nav")).toBeNull();
     let entered = 0;
     document.documentElement.requestFullscreen = () => {
       entered += 1;
@@ -1495,6 +1494,31 @@ describe("the audience page", () => {
 });
 
 describe("a view that syncs", () => {
+  test("moves from the previous and next icons, and other windows follow", async () => {
+    const channel = await open("http://localhost/", deck, "broadcast");
+    const nav = document.getElementById("hinote-nav");
+    expect(getComputedStyle(nav!).opacity).toBe("0");
+    document.dispatchEvent(new Event("pointermove"));
+    expect(getComputedStyle(nav!).opacity).toBe("1");
+    const pressNav = async (action: string) => {
+      nav?.querySelector<HTMLElement>(`[data-action="${action}"]`)?.click();
+      await settle();
+    };
+    await pressNav("next");
+    expect(active()).toBe(1);
+    expect(location.pathname).toBe("/2");
+    await pressNav("next");
+    expect(hidden()).toEqual([false, true]);
+    expect(channel?.posted.at(-1)).toEqual({
+      type: "navigate",
+      slide: 1,
+      step: 1,
+    });
+    await pressNav("prev");
+    await pressNav("prev");
+    expect(active()).toBe(0);
+  });
+
   test("follows navigation and hears events from other windows", async () => {
     const channel = await open("http://localhost/", deck, "broadcast");
     expect(channel?.posted[0]).toEqual({ type: "hello" });
