@@ -221,11 +221,22 @@ export async function describeSlides(deck: AnyHinote): Promise<SlideInfo[]> {
       ...markupContrastWarnings(body, theme),
     ];
     if (warnings.length > 0) info.warnings = warnings;
-    info.files = referencedPaths(result.html);
+    info.files = pathsNotServedByDeck(deck, result.html);
     const remote = remoteUrls(result.html);
     if (remote.length > 0) info.remote = remote;
     return info;
   });
+}
+
+function pathsNotServedByDeck(deck: AnyHinote, html: string): string[] {
+  const routes = new Set(
+    deck.routes
+      .filter((route) => route.method === "GET" || route.method === "ALL")
+      .map((route) => route.path),
+  );
+  return referencedPaths(html).filter(
+    (path) => !routes.has(new URL(path, "http://deck/").pathname),
+  );
 }
 
 function firstHeading(html: string): string | undefined {
@@ -315,16 +326,18 @@ export const refs: Command = {
   summary: "List the files the slides refer to",
   args: DECK_ARG,
   maxArgs: 1,
-  description: `Lists every relative path the slides load (src, href, srcset, and url() in CSS), relative to the deck file, and whether the file is there. These are the files build and assets copy.`,
+  description: `Lists every relative path the slides load (src, href, srcset, and url() in CSS), relative to the deck file, and whether the file is there. A path the deck answers itself, such as another slide (7, presenter/7), is a link, not a file, and is left out. These are the files build and assets copy.`,
   flags: {},
   examples: ["hinote refs", "hinote refs talk/deck.tsx --json"],
   async run(args, out) {
     const file = deckPath(args.positionals[0]);
     const deck = await loadDeckFile(file);
-    const files = referencedPaths(await deck.render()).map((path) => ({
-      path,
-      exists: resolveInside(dirname(file), path) !== null,
-    }));
+    const files = pathsNotServedByDeck(deck, await deck.render()).map(
+      (path) => ({
+        path,
+        exists: resolveInside(dirname(file), path) !== null,
+      }),
+    );
     out.result(
       files,
       files.map((f) => (f.exists ? f.path : `${f.path}\t(missing)`)),

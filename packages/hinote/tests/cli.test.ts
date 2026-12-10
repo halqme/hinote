@@ -930,6 +930,25 @@ export default clientModule(import.meta.url, () => console.log(1));`,
     );
   }));
 
+test("check takes a link to a route of the deck for a link, not a missing file", () =>
+  inTempDir(async (dir) => {
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`export default new Hinote()
+.slide(() => <a href="2" target="_blank">next</a>)
+.slide(() => <div><a href="presenter/1">notes</a><a href="./">start</a><a href="handout">handout</a></div>)
+.slide(() => <div><a href="9">past the end</a><img src="./gone.png" /></div>)
+.get("/handout", (c) => c.text("handout"))`),
+    );
+    const report = JSON.parse((await run(["check", "--json"], dir)).stdout);
+    expect(
+      report.data.problems.map((p: { message: string }) => p.message),
+    ).toEqual([
+      expect.stringContaining('"9"'),
+      expect.stringContaining('"./gone.png"'),
+    ]);
+  }));
+
 test("check warns on colors a component was given that are too close", () =>
   inTempDir(async (dir) => {
     await writeFile(

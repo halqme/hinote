@@ -273,6 +273,24 @@ describe("navigating a page", () => {
     },
   );
 
+  test("a plain click on a Link with target _blank is left to the browser", async () => {
+    await open(
+      "http://localhost/",
+      new Hinote()
+        .slide(() => (
+          <Link to="end" target="_blank">
+            to the end
+          </Link>
+        ))
+        .slide({ id: "end" }, () => <p>end</p>),
+    );
+    const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+    document.querySelector("a[data-hinote-to]")!.dispatchEvent(plain);
+    await settle();
+    expect(plain.defaultPrevented).toBe(false);
+    expect(active()).toBe(0);
+  });
+
   test("a deck mounted under a path finds its slides there", async () => {
     await open("http://localhost/talk/2", deck, undefined, "/talk");
     expect(active()).toBe(1);
