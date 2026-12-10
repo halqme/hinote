@@ -47,33 +47,22 @@ export type CheckResult = {
 };
 
 export type SlideInfo = {
-  // Counted from 1, as in the URL /3.
   number: number;
-  // What <Link to> names it by.
   id?: string;
-  // The section of each nested Hinote around it, outermost first.
   sections?: string[];
   title?: string;
   notes?: string;
-  // Key presses that reveal a step before the slide moves on.
   steps: number;
   class?: string;
   transition?: string;
-  // Relative paths the slide loads, as written.
   files: string[];
-  // Files it loads from the network, which a built page shows only online.
   remote?: string[];
-  // Why the slide did not render, and the code and hint of an error that
-  // carries them, such as one a component threw.
   error?: string;
   errorCode?: string;
   errorHint?: string;
-  // What renders but is likely not what was meant.
   warnings?: MarkupWarning[];
 };
 
-// A <Step> left as a <div> directly inside a list makes the list invalid
-// HTML: a list holds only <li>.
 export function markupWarnings(html: string): MarkupWarning[] {
   const stack: string[] = [];
   let found = false;
@@ -106,7 +95,6 @@ export function markupWarnings(html: string): MarkupWarning[] {
     : [];
 }
 
-// Errors any code can throw, read back with what to do about them.
 export function renderHint(message: string): string | undefined {
   if (message.includes("hinote is not defined"))
     return "hinote exists only in the page. Use the one a client module gets, clientModule(import.meta.url, (hinote) => { ... }). See: hinote skills get core --ref client";
@@ -123,7 +111,6 @@ function firstHeading(html: string): string | undefined {
   return text || undefined;
 }
 
-// Renders each slide by itself and reads back what a person would see.
 export async function describeSlides(deck: AnyHinote): Promise<SlideInfo[]> {
   const rendered = await deck.renderEach();
   return deck.slides.map((slide, index) => {
@@ -179,8 +166,6 @@ export function pathsNotServedByDeck(deck: AnyHinote, html: string): string[] {
   );
 }
 
-// Effective colors after default -> deck -> slide (nested Hinotes already merged
-// into each slide's theme). Group identical failures across slides.
 function themeContrastWarnings(deck: AnyHinote): ContrastWarning[] {
   const base = mergeTheme(defaultTheme, deck.config.theme);
   const groups = new Map<string, ContrastWarning>();
@@ -197,7 +182,6 @@ function themeContrastWarnings(deck: AnyHinote): ContrastWarning[] {
   return [...groups.values()];
 }
 
-// The numbers of the slides each key belongs to, in order of first appearance.
 function slidesBy(
   slides: SlideInfo[],
   keys: (slide: SlideInfo) => string[],
@@ -209,11 +193,10 @@ function slidesBy(
   return found;
 }
 
-// Checks an already-loaded deck without re-bundling deck.tsx.
 export async function inspectLoadedDeck(
   deck: AnyHinote,
   file: string,
-  options: { bundleScripts?: boolean } = {},
+  options: { bundleScripts?: boolean; includeConventions?: boolean } = {},
 ): Promise<{
   slides: number;
   problems: CheckProblem[];
@@ -255,7 +238,6 @@ export async function inspectLoadedDeck(
       problems.push({
         code: "missing-file",
         message: `"${path}" is not in ${dirname(file)}.`,
-        // The deck's own CSS reaches every slide; name it once.
         slides: numbers.length === slides.length ? undefined : numbers,
         hint: "Paths are relative to the deck file, and must stay inside its directory.",
       });
@@ -268,12 +250,11 @@ export async function inspectLoadedDeck(
       problems.push({ code: "script", message: error.message });
     });
   for (const warning of themeContrastWarnings(deck)) warnings.push(warning);
-  if (existsSync(file))
+  if (options.includeConventions !== false && existsSync(file))
     for (const problem of conventionProblems(file)) problems.push(problem);
   return { slides: slides.length, problems, warnings };
 }
 
-// Loads and checks a deck file, returning the same report `hinote check` produces.
 export async function checkDeck(deckFile?: string): Promise<CheckResult> {
   const file = deckPath(deckFile);
   let problems: CheckProblem[] = [];
@@ -281,7 +262,9 @@ export async function checkDeck(deckFile?: string): Promise<CheckResult> {
   let count = 0;
   try {
     const deck = await loadDeckFile(file);
-    const inspected = await inspectLoadedDeck(deck, file);
+    const inspected = await inspectLoadedDeck(deck, file, {
+      includeConventions: false,
+    });
     count = inspected.slides;
     problems = inspected.problems;
     warnings = inspected.warnings;
@@ -292,11 +275,9 @@ export async function checkDeck(deckFile?: string): Promise<CheckResult> {
       message: error.message,
       hint: error.hint,
     });
-    // Read the source even when the deck failed to load: flattening a deck is
-    // often why the array is rejected, and that hint is the one to follow.
-    if (existsSync(file))
-      for (const problem of conventionProblems(file)) problems.push(problem);
   }
+  if (existsSync(file))
+    for (const problem of conventionProblems(file)) problems.push(problem);
   return {
     ok: problems.length === 0,
     file,

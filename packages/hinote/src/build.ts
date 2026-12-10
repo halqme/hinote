@@ -130,7 +130,6 @@ async function writeBuildFiles(
   for (const file of files) {
     const target = resolve(join(outDir, file.path));
     const source = assetSources.get(file.path);
-    // Building into the deck directory itself: the source asset is already there.
     if (source && existsSync(target) && realpathSync(target) === source)
       continue;
     await mkdir(dirname(target), { recursive: true });

@@ -10,15 +10,10 @@ import { copyAssets, readAssets } from "./assets.ts";
 import { SCRIPTS_DIR, serveScripts } from "./scripts.ts";
 
 export type BuildFile = {
-  // Path relative to the output root, using forward slashes (e.g. "index.html", "_hinote/deck.css").
   path: string;
-  // UTF-8 text for HTML, CSS, and JS; bytes for binary assets.
   content: string | Uint8Array;
 };
 
-// Builds every page the deck answers, its shared stylesheet and runtime,
-// bundled <Script> files, and referenced assets into memory without touching
-// the filesystem.
 export async function buildSite(
   deck: AnyHinote,
   deckDir: string,

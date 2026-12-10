@@ -79,16 +79,11 @@ export function decode(text: string): string {
 }
 
 export type ReadAsset = {
-  // Normalized POSIX path relative to the output root (e.g. "images/a.png").
   path: string;
-  // Resolved realpath of the source file inside the deck directory.
   source: string;
   content: Uint8Array;
 };
 
-// Reads the files a built page refers to from the deck directory into memory,
-// keeping their relative paths. A reference that leaves the deck directory, or
-// that is not a file there, is left alone.
 export async function readAssets(
   html: string,
   deckDir: string,

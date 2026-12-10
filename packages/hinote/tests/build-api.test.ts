@@ -207,7 +207,6 @@ export default new Hinote().slide(
 
 test("build() throws HinoteError with code and hint on errors", () =>
   inTempDir(async (dir) => {
-    // Missing deck file
     try {
       await build(join(dir, "nope.tsx"));
       expect.unreachable("should have thrown");
@@ -220,7 +219,6 @@ test("build() throws HinoteError with code and hint on errors", () =>
       }
     }
 
-    // Wrong default export
     const badExport = join(dir, "bad-export.tsx");
     await writeFile(badExport, "export default 42;\n");
     try {
@@ -234,7 +232,6 @@ test("build() throws HinoteError with code and hint on errors", () =>
       }
     }
 
-    // Syntax error
     const badSyntax = join(dir, "bad-syntax.tsx");
     await writeFile(badSyntax, "export default new Hinote(\n");
     try {
@@ -247,7 +244,6 @@ test("build() throws HinoteError with code and hint on errors", () =>
       }
     }
 
-    // Slide render error
     const badRender = join(dir, "bad-render.tsx");
     await writeFile(
       badRender,
@@ -266,7 +262,6 @@ test("build() throws HinoteError with code and hint on errors", () =>
       }
     }
 
-    // Invalid option combinations
     const valid = join(dir, "valid.tsx");
     await writeFile(
       valid,
@@ -283,8 +278,9 @@ test("build() throws HinoteError with code and hint on errors", () =>
       code: "build-option",
     });
     await expect(
-      // @ts-expect-error testing runtime validation of unknown option
-      build(valid, { unknownOption: true }),
+      build(valid, { unknownOption: true } as unknown as Parameters<
+        typeof build
+      >[1]),
     ).rejects.toMatchObject({
       name: "HinoteError",
       code: "build-option",
