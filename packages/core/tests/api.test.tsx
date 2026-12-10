@@ -375,7 +375,6 @@ describe("Hinote", () => {
         new Hinote()
           .slide((slide) => <SectionBar slide={slide} morph="bad name" />)
           .render(),
-      // SectionDots validates morph even outside every section.
       () =>
         new Hinote()
           .slide((slide) => <SectionDots slide={slide} morph="bad name" />)

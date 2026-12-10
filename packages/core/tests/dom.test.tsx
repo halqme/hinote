@@ -443,8 +443,6 @@ describe("morphing between slides", () => {
     await open("http://localhost/index.html#1", chromeDeck);
     stubTransitions();
 
-    // Slide 1 (outside a section) -> Slide 2 (inside "Part"): no SectionDots on slide 1,
-    // no bottom progress on slide 1, so only the shared chrome pairs.
     await press("ArrowRight");
     expect(runs).toEqual([
       {
@@ -462,8 +460,6 @@ describe("morphing between slides", () => {
     ]);
     expect(named()).toEqual([]);
 
-    // Slide 2 -> Slide 3 (zoom, both inside "Part"): all three indicators, custom name,
-    // and page number pair; morph={false} stays unnamed.
     runs.length = 0;
     await press("ArrowRight");
     expect(runs).toEqual([
@@ -543,18 +539,14 @@ describe("morphing between slides", () => {
     await open("http://localhost/index.html#1", noneDeck);
     stubTransitions();
 
-    // Slide 1 -> Slide 2: transition is "none" and no <Morph> pair, so no view transition.
     await press("ArrowRight");
     expect(runs).toEqual([]);
 
-    // Slide 2 -> Slide 3: <Morph name="title"> triggers a view transition on "none",
-    // but chrome is not named so it snaps with the stage.
     await press("ArrowRight");
     expect(runs).toEqual([
       { before: ["2:hinote-morph-title"], after: ["3:hinote-morph-title"] },
     ]);
 
-    // Slide 3 -> Slide 4 -> Slide 5: <Morph name="bar"> wrapping <Progress> owns the name.
     await press("ArrowRight");
     runs.length = 0;
     await press("ArrowRight");
@@ -565,8 +557,6 @@ describe("morphing between slides", () => {
       },
     ]);
 
-    // Slide 5 -> Slide 6 -> Slide 7: <Morph name="footer"> wrapping a container with <Progress>
-    // keeps the indicator inside the morph snapshot rather than naming it separately.
     await press("ArrowRight");
     runs.length = 0;
     await press("ArrowRight");

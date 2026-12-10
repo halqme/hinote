@@ -220,9 +220,6 @@ function isStyled(node: Node | null | undefined): node is Styled {
   return node instanceof HTMLElement || node instanceof SVGElement;
 }
 
-// Page numbers and indicators (<Progress>, <SectionBar>, <SectionDots>)
-// stay where they are while a slide transition moves the slide. An element
-// wrapped in <Morph> belongs to <Morph> instead.
 function chromeAt(
   root: HTMLElement | undefined,
   revealed: number,
