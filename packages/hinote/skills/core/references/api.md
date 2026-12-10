@@ -100,6 +100,7 @@ export default new Hinote<{ Layouts: Layouts }>({ section: "Results" }).slide(
 
 - The nearest `Hinote` with a name wins: a nested one may register its own `"default"` for its slides, as its `theme` and `css` win over the deck's.
 - A name no `Hinote` around the slide registered is an error when the slide is drawn (`layout`), with the nearest registered name in its hint. A name registered twice on one `Hinote` is an error at once.
+- A layout is drawn inside the slide, so a running head or footer it draws, such as `<SectionBar>`, `<SectionDots>`, or `<Progress>`, moves with the slide on a `"slide"` or `"zoom"` transition. Wrap the box that holds it in a `<Morph>` and it stays where it is while the rest moves, as the deck's page number does: `<Morph name="footer"><footer><SectionDots slide={slide} /><Progress slide={slide} /></footer></Morph>`. Wrap the box rather than `<SectionDots>` alone, since it draws nothing outside a section and a `<Morph>` around nothing is an error. The name may appear once on a slide, so give each piece of chrome its own name.
 
 ### hinote() middleware
 
@@ -139,7 +140,7 @@ app.slide(results);
 export default app;
 ```
 
-`document` holds what the page has once: `title` (the page title; the first slide title when omitted), `lang` (a language tag such as `"ja"` or `"ja-JP"`; `<html>` has no `lang` when it is omitted; when its primary subtag is `ja`, slide text breaks between phrases with `word-break: auto-phrase`, while `pre` and `code` keep normal breaking), `aspect` (`"16:9"` default, `"4:3"`, or any `"W:H"`), and `pageNumber` (`true` paints `n / total` in the order of the deck). An unknown option, in the deck or in `document`, is an error.
+`document` holds what the page has once: `title` (the page title; the first slide title when omitted), `lang` (a language tag such as `"ja"` or `"ja-JP"`; `<html>` has no `lang` when it is omitted; when its primary subtag is `ja`, slide text breaks between phrases with `word-break: auto-phrase`, while `pre` and `code` keep normal breaking), `aspect` (`"16:9"` default, `"4:3"`, or any `"W:H"`), and `pageNumber` (`true` paints `n / total` in the order of the deck; it stays where it is while a transition moves the slide, and only the number changes). An unknown option, in the deck or in `document`, is an error.
 
 ## Components
 

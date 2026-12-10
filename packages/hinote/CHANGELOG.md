@@ -8,7 +8,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 - `hinote check` reports `flattened-deck` only when the value given to `.slide()` is itself a flattened array, such as `app.slide(...parts.flat())`, `app.slide(parts.flatMap((part) => part.slides))`, or a variable built that way. An array a slide passes to a component, such as `<Chart steps={[1, 2].map(chart)} />`, or a variable built with `.map()` and read inside the slide, is no longer reported.
 - `hinote check`, `inspect`, and `refs` take a relative link to a route the deck answers, such as another slide (`<a href="7">`, `presenter/7`) or a route registered on the `Hinote`, for a link rather than a file, so it is no longer `missing-file`.
 - `<Link>` takes `target` and `rel` and puts them on its `<a>`. `<Link to="method" target="_blank">` opens the slide in a new tab on a plain click, which the page leaves to the browser.
-- The page number (`document: { pageNumber: true }`) stays where it is while a `"slide"`, `"zoom"`, or other transition moves the slide, and only the number changes. In the presenter view too, where the previews of the next slide keep their page numbers.
+- The page number (`document: { pageNumber: true }`) stays where it is while a `"slide"`, `"zoom"`, or other transition moves the slide, and only the number changes. In the presenter view too, where the previews of the next slide keep their page numbers. A running head or footer a layout draws, such as `<Progress>`, still moves with the slide; wrap its box in `<Morph>` to keep it in place, as the API reference describes under Layouts.
 
 ## 0.7.0
 
