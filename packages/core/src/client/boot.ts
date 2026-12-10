@@ -1435,15 +1435,28 @@ export function boot(): void {
     const chrome = [fullscreenButton, slideNav].filter(
       (el): el is HTMLElement => el instanceof HTMLElement,
     );
+    // The controls show and hide together, and stay while the pointer rests
+    // on one of them: a transition takes :hover away from the page.
     let hideChrome = 0;
+    let resting = false;
     const revealChrome = () => {
       for (const el of chrome) el.classList.add("is-shown");
       window.clearTimeout(hideChrome);
       hideChrome = window.setTimeout(() => {
+        if (resting) return;
         for (const el of chrome) el.classList.remove("is-shown");
       }, 1600);
     };
     document.addEventListener("pointermove", revealChrome);
+    for (const el of chrome) {
+      el.addEventListener("pointerenter", () => {
+        resting = true;
+      });
+      el.addEventListener("pointerleave", () => {
+        resting = false;
+        revealChrome();
+      });
+    }
   }
   document.addEventListener("fullscreenchange", () => {
     const on = document.fullscreenElement != null;

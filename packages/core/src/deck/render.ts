@@ -198,14 +198,17 @@ html[data-page="presenter"] #hinote-toolbar{grid-column:1;grid-row:2;padding:0 1
 #hinote-toolbar button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 #hinote-toolbar button[aria-pressed="true"]{border-color:#ff2d2d;color:#ff8a8a}
 #hinote-toolbar u{text-decoration:underline;text-underline-offset:2px}
-#hinote-nav button,#hinote-fullscreen{all:unset;cursor:pointer;display:grid;place-items:center;width:2.25rem;height:2.25rem;border:1px solid #3a4150;border-radius:6px;color:#e4e4e7;background:rgb(17 19 24 / .85)}
-#hinote-nav{position:fixed;left:50%;bottom:1rem;z-index:5;transform:translateX(-50%);display:flex;gap:.4rem}
-#hinote-fullscreen{position:fixed;right:1rem;bottom:1rem;z-index:5}
-#hinote-nav,#hinote-fullscreen{opacity:0;pointer-events:none}
-#hinote-nav.is-shown,#hinote-fullscreen.is-shown,#hinote-nav:hover,#hinote-fullscreen:hover,#hinote-nav:focus-within,#hinote-fullscreen:focus-within{opacity:1;pointer-events:auto}
-#hinote-nav button:hover,#hinote-fullscreen:hover{background:#262b36}
-#hinote-nav button:focus-visible,#hinote-fullscreen:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
-#hinote-nav svg,#hinote-fullscreen svg{width:1.25rem;height:1.25rem}
+#hinote-nav button,#hinote-fullscreen{all:unset;cursor:pointer;display:grid;place-items:center;width:2rem;height:2rem;border-radius:999px;color:rgb(255 255 255 / .8)}
+#hinote-nav,#hinote-fullscreen{position:fixed;bottom:1rem;z-index:5;background:rgb(17 19 24 / .45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .25s ease}
+#hinote-nav{left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border-radius:999px;view-transition-name:hinote-nav}
+#hinote-fullscreen{right:1rem;view-transition-name:hinote-fullscreen}
+#hinote-nav.is-shown,#hinote-fullscreen.is-shown,#hinote-nav:has(:focus-visible),#hinote-fullscreen:focus-visible{opacity:1;pointer-events:auto}
+#hinote-nav button:hover{color:#fff;background:rgb(255 255 255 / .14)}
+#hinote-fullscreen:hover{color:#fff;background:rgb(17 19 24 / .7)}
+#hinote-nav button:focus-visible,#hinote-fullscreen:focus-visible{outline:2px solid #38bdf8;outline-offset:1px}
+#hinote-nav svg,#hinote-fullscreen svg{width:1.125rem;height:1.125rem}
+::view-transition-group(hinote-nav),::view-transition-group(hinote-fullscreen),::view-transition-new(hinote-nav),::view-transition-new(hinote-fullscreen){animation:none}
+::view-transition-old(hinote-nav),::view-transition-old(hinote-fullscreen){display:none}
 #hinote-fullscreen svg[data-icon="exit"]{display:none}
 #hinote-fullscreen[aria-pressed="true"] svg[data-icon="enter"]{display:none}
 #hinote-fullscreen[aria-pressed="true"] svg[data-icon="exit"]{display:block}

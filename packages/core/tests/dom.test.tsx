@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 
 // The page runtime in a DOM: keys, steps, the URL, the presenter's toolbar
 // and laser, and window.hinote. Each test gets a fresh happy-dom window and a
@@ -1659,6 +1659,27 @@ describe("the audience page", () => {
     expect(button?.getAttribute("aria-label")).toBe("Exit full screen");
     expect(shown("enter")).toBe("none");
     expect(shown("exit")).not.toBe("none");
+  });
+
+  test("shows the controls together and keeps them while the pointer rests on one", async () => {
+    await open("http://localhost/", deck);
+    const controls = ["hinote-nav", "hinote-fullscreen"].map((id) =>
+      document.getElementById(id)!,
+    );
+    const opacities = () => controls.map((el) => getComputedStyle(el).opacity);
+    const nav = controls[0]!;
+    jest.useFakeTimers();
+    try {
+      document.dispatchEvent(new Event("pointermove"));
+      nav.dispatchEvent(new Event("pointerenter"));
+      jest.advanceTimersByTime(5000);
+      expect(opacities()).toEqual(["1", "1"]);
+      nav.dispatchEvent(new Event("pointerleave"));
+      jest.advanceTimersByTime(5000);
+      expect(opacities()).toEqual(["0", "0"]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
