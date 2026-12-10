@@ -207,10 +207,13 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     const app = createDevApp(() => deck, root);
     const server = await serve({ port, hostname: host, fetch: app.fetch });
 
+    const presenterPath = deck.config.document?.trailingSlash
+      ? "/presenter/"
+      : "/presenter";
     const urls = reachableAddresses(host).map((address) => ({
       deck: `http://${address}:${server.port}/`,
       presenter: presenting
-        ? `http://${address}:${server.port}/presenter`
+        ? `http://${address}:${server.port}${presenterPath}`
         : undefined,
     }));
     out.event(

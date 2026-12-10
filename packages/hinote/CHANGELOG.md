@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

@@ -1,10 +1,10 @@
 import type { Role } from "./player.ts";
 
 // Each slide is a route of the deck, counted from 1: `/1`, `/2`, and
-// `/presenter/1`, `/presenter/2` for the presenter. The deck root, `/` and
-// `/presenter`, answers with the first slide too. Paths do not nest further,
-// so steps stay out of the URL and a reload starts the slide with no step
-// revealed.
+// `/presenter/1`, `/presenter/2` for the presenter (or `/1/`, `/presenter/1/`
+// with `trailingSlash`). The deck root, `/` and `/presenter` (or `/presenter/`),
+// answers with the first slide too. Paths do not nest further, so steps stay
+// out of the URL and a reload starts the slide with no step revealed.
 //
 // A page names the deck root in `<base href>` and links to slides relative to
 // it, so the same pages work wherever the deck is: mounted with
@@ -14,18 +14,27 @@ import type { Role } from "./player.ts";
 // The built single file keeps the slide in the hash (`#3`), since it is one page.
 
 // The route of a slide, from the deck root.
-export function slideRoute(role: Role, slide: number): string {
-  return `${role === "presenter" ? "/presenter" : ""}/${slide + 1}`;
+export function slideRoute(
+  role: Role,
+  slide: number,
+  trailingSlash = false,
+): string {
+  return `${role === "presenter" ? "/presenter" : ""}/${slide + 1}${trailingSlash ? "/" : ""}`;
 }
 
 // The deck root, which answers with the first slide.
-export function rootRoute(role: Role): string {
-  return role === "presenter" ? "/presenter" : "/";
+export function rootRoute(role: Role, trailingSlash = false): string {
+  if (role === "view") return "/";
+  return trailingSlash ? "/presenter/" : "/presenter";
 }
 
 // The href of a slide, relative to the deck root.
-export function slideHref(role: Role, slide: number): string {
-  return slideRoute(role, slide).slice(1);
+export function slideHref(
+  role: Role,
+  slide: number,
+  trailingSlash = false,
+): string {
+  return slideRoute(role, slide, trailingSlash).slice(1);
 }
 
 // `<base href>` for a page served at `path`, which ends in `route`. Relative
