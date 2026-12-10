@@ -221,18 +221,14 @@ export async function describeSlides(deck: AnyHinote): Promise<SlideInfo[]> {
       ...markupContrastWarnings(body, theme),
     ];
     if (warnings.length > 0) info.warnings = warnings;
-    info.files = filesOf(deck, result.html);
+    info.files = pathsNotServedByDeck(deck, result.html);
     const remote = remoteUrls(result.html);
     if (remote.length > 0) info.remote = remote;
     return info;
   });
 }
 
-// The relative paths a page loads that are files: a path the deck answers
-// itself, such as another slide ("7", "presenter/7") or a route the deck
-// registers, is a link within the deck, which <base href> sends to the deck
-// root.
-function filesOf(deck: AnyHinote, html: string): string[] {
+function pathsNotServedByDeck(deck: AnyHinote, html: string): string[] {
   const routes = new Set(
     deck.routes
       .filter((route) => route.method === "GET" || route.method === "ALL")
@@ -336,10 +332,12 @@ export const refs: Command = {
   async run(args, out) {
     const file = deckPath(args.positionals[0]);
     const deck = await loadDeckFile(file);
-    const files = filesOf(deck, await deck.render()).map((path) => ({
-      path,
-      exists: resolveInside(dirname(file), path) !== null,
-    }));
+    const files = pathsNotServedByDeck(deck, await deck.render()).map(
+      (path) => ({
+        path,
+        exists: resolveInside(dirname(file), path) !== null,
+      }),
+    );
     out.result(
       files,
       files.map((f) => (f.exists ? f.path : `${f.path}\t(missing)`)),

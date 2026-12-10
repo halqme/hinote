@@ -6,7 +6,6 @@ export type LinkProps = {
   // The `id` slide option of the slide to go to.
   to: string;
   class?: string;
-  // As on <a>: "_blank" opens the slide in a new tab on a plain click.
   target?: string;
   rel?: string;
   children?: Child;

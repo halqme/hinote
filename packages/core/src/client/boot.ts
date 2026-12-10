@@ -1437,8 +1437,8 @@ export function boot(): void {
   });
 
   // A <Link> on a slide moves there through the player, with no reload. Its
-  // href is the real URL, so a modified or middle click, or a link with a
-  // target such as _blank, opens a new tab that starts on that slide.
+  // href is the real URL, so a modified or middle click opens a new tab that
+  // starts on that slide.
   document.addEventListener("click", (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
     if (event.shiftKey || event.altKey) return;
