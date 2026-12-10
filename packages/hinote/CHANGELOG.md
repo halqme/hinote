@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
 - `hinote/build` exports `build` and `check` (along with `HinoteError`, `isHinoteError`, and their TypeScript types) to build and check decks programmatically without spawning the CLI. `build(deck, options?)` supports `outDir` (returning `{ path, content }` files in memory when omitted), `presenter`, `single`, and `embed`, returns `files`, `problems`, and `warnings` in the same shape as `check`, and throws `HinoteError` on errors.
 
 ## 0.7.1
