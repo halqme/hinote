@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
-import { referencedPaths, remoteUrls } from "../src/build/assets.ts";
+import {
+  ASSETS_DIR,
+  referencedPaths,
+  remoteUrls,
+  resolveAsset,
+  rewriteCssUrls,
+  rewriteHtmlUrls,
+} from "../src/build/assets.ts";
+import { inTempDir } from "./support.ts";
 
 test("finds the relative files a page loads, and nothing else", () => {
   const html = `
@@ -43,4 +53,99 @@ test("finds the files a page loads from the network, and not its links", () => {
       "https://x.test/app.js",
     ].sort(),
   );
+});
+
+test("resolveAsset distinguishes inside, allowed external, missing, and outside paths", () =>
+  inTempDir(async (dir) => {
+    const deckDir = join(dir, "talks/2026");
+    const sharedA = join(dir, "talks/shared-a");
+    const sharedB = join(dir, "talks/shared-b");
+    const store = join(dir, "node_modules/.store/font/node_modules/font");
+    const rootNodeModules = join(dir, "node_modules");
+    await mkdir(deckDir, { recursive: true });
+    await mkdir(sharedA, { recursive: true });
+    await mkdir(sharedB, { recursive: true });
+    await mkdir(store, { recursive: true });
+
+    await writeFile(join(deckDir, "local.png"), "local");
+    await writeFile(join(sharedA, "logo.svg"), "<svg>a</svg>");
+    await writeFile(join(sharedB, "logo.svg"), "<svg>b</svg>");
+    await writeFile(join(dir, "secret.txt"), "secret");
+    await writeFile(join(store, "inter.woff2"), "font");
+    await symlink(join(dir, "secret.txt"), join(sharedA, "leak.txt"));
+    await symlink(store, join(rootNodeModules, "font"));
+    await symlink(join(dir, "secret.txt"), join(rootNodeModules, "leak"));
+
+    const roots = [sharedA, sharedB, rootNodeModules];
+
+    expect(resolveAsset(deckDir, roots, "./local.png")).toEqual({
+      status: "inside",
+      path: await realpath(join(deckDir, "local.png")),
+    });
+    expect(resolveAsset(deckDir, roots, "./missing.png")).toEqual({
+      status: "missing",
+    });
+
+    const a = resolveAsset(deckDir, roots, "../shared-a/logo.svg");
+    const b = resolveAsset(deckDir, roots, "../shared-b/logo.svg");
+    expect(a.status).toBe("allowed");
+    expect(b.status).toBe("allowed");
+    if (a.status === "allowed" && b.status === "allowed") {
+      expect(a.outputPath.startsWith(`${ASSETS_DIR}/`)).toBe(true);
+      expect(a.outputPath.endsWith("/logo.svg")).toBe(true);
+      expect(a.outputPath).not.toBe(b.outputPath);
+      expect(a.urlPath).toBe(a.outputPath);
+    }
+
+    expect(resolveAsset(deckDir, roots, "../shared-a/missing.svg")).toEqual({
+      status: "missing",
+    });
+
+    expect(resolveAsset(deckDir, roots, "../../secret.txt")).toEqual({
+      status: "outside",
+    });
+    expect(resolveAsset(deckDir, roots, "../shared-a/leak.txt")).toEqual({
+      status: "outside",
+    });
+    expect(resolveAsset(deckDir, [], "../shared-a/logo.svg")).toEqual({
+      status: "outside",
+    });
+
+    const font = resolveAsset(
+      deckDir,
+      roots,
+      "../../node_modules/font/inter.woff2",
+    );
+    expect(font.status).toBe("allowed");
+    expect(resolveAsset(deckDir, roots, "../../node_modules/leak")).toEqual({
+      status: "outside",
+    });
+  }));
+
+test("rewriteHtmlUrls and rewriteCssUrls rewrite mapped paths and preserve query/fragment", () => {
+  const map = new Map([
+    ["../shared/logo.svg", "_hinote/assets/abc123/logo.svg"],
+    ["../shared/bg.png", "_hinote/assets/def456/bg.png"],
+    ["../shared/a@2x.png", "_hinote/assets/ghi789/a@2x.png"],
+  ]);
+  const html = `<style>.x{background:url("../shared/bg.png?v=1")}</style><img src="../shared/logo.svg#mark" srcset="../shared/a@2x.png 2x, ./local.png 1x"><div style="background:url(&quot;../shared/bg.png&quot;)"></div>`;
+  const rewritten = rewriteHtmlUrls(html, map, { keepSuffix: true });
+  expect(rewritten).toContain('url("_hinote/assets/def456/bg.png?v=1")');
+  expect(rewritten).toContain('src="_hinote/assets/abc123/logo.svg#mark"');
+  expect(rewritten).toContain(
+    'srcset="_hinote/assets/ghi789/a@2x.png 2x, ./local.png 1x"',
+  );
+  expect(rewritten).toContain(
+    'style="background:url(&quot;_hinote/assets/def456/bg.png&quot;)"',
+  );
+
+  const css = `@font-face{src:url("../shared/logo.svg?#iefix") format("svg")}.a{background:url('../shared/bg.png')}.b{background:url(./local.png)}`;
+  const cssMap = new Map([
+    ["../shared/logo.svg", "assets/abc123/logo.svg"],
+    ["../shared/bg.png", "assets/def456/bg.png"],
+  ]);
+  const rewrittenCss = rewriteCssUrls(css, cssMap);
+  expect(rewrittenCss).toContain('url("assets/abc123/logo.svg?#iefix")');
+  expect(rewrittenCss).toContain("url('assets/def456/bg.png')");
+  expect(rewrittenCss).toContain("url(./local.png)");
 });

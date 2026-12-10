@@ -7,7 +7,12 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 import type { AnyHinote } from "@hinotejs/core/internal";
 
-import { copyAssets, embedAssets } from "../build/assets.ts";
+import {
+  copyAssets,
+  embedAssets,
+  resolveAssetRoots,
+  rewriteHtmlUrls,
+} from "../build/assets.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
 import { serve } from "../build/runtime.ts";
 import { renderSingle, serveScripts } from "../build/scripts.ts";
@@ -15,10 +20,11 @@ import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { takeSnapshots } from "../snapshot/snapshot.ts";
-import { numberFlag, stringFlag } from "./args.ts";
+import { numberFlag, stringFlag, stringListFlag } from "./args.ts";
 import type { Command } from "./command.ts";
 import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
 import {
+  ASSETS_FLAG,
   DECK_ARG,
   issueLines,
   OUTPUT_FLAG,
@@ -186,6 +192,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       default: "127.0.0.1",
       description: "Address to listen on.",
     },
+    assets: ASSETS_FLAG,
   },
   examples: [
     "hinote dev",
@@ -195,6 +202,7 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
   async run(args, out) {
     const deckFile = deckPath(args.positionals[0]);
     const root = dirname(deckFile);
+    const cliAssets = stringListFlag(args, "assets");
     const requestedPort = numberFlag(args, "port");
     if (
       requestedPort !== undefined &&
@@ -217,7 +225,11 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       return loaded;
     };
     let deck = await prepare(await loadDeckFile(deckFile));
-    const app = createDevApp(() => deck, root);
+    const app = createDevApp(
+      () => deck,
+      root,
+      () => resolveAssetRoots(root, deck.config.document?.assets, cliAssets),
+    );
     const server = await serve({
       port,
       hostname: host,
@@ -323,6 +335,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
       description:
         "With --single, put the files the slides load into the HTML, so it is one file to send.",
     },
+    assets: ASSETS_FLAG,
   },
   examples: [
     "hinote build",
@@ -338,12 +351,19 @@ With --single it writes one HTML file instead, which opens without a server: eve
         "hinote build --single --embed",
       );
     const deck = await loadDeckFile(deckFile);
+    const deckDir = dirname(deckFile);
+    const allowedRoots = resolveAssetRoots(
+      deckDir,
+      deck.config.document?.assets,
+      stringListFlag(args, "assets"),
+    );
     if (!single) {
       const outDir = resolve(stringFlag(args, "output") ?? "dist");
       const { pages, copied } = await writeSite(
         deck,
-        dirname(deckFile),
+        deckDir,
         outDir,
+        allowedRoots,
       );
       out.result({ output: outDir, pages, copied }, [
         outDir,
@@ -357,7 +377,7 @@ With --single it writes one HTML file instead, which opens without a server: eve
     const output = resolve(stringFlag(args, "output") ?? "dist/index.html");
     const html = await renderSingle(deck);
     if (args.flags.embed) {
-      const embedded = await embedAssets(html, dirname(deckFile));
+      const embedded = await embedAssets(html, deckDir, allowedRoots);
       await writeOutput(output, embedded.html);
       out.result(
         { output, embedded: embedded.embedded, bytes: embedded.bytes },
@@ -372,9 +392,16 @@ With --single it writes one HTML file instead, which opens without a server: eve
       );
       return;
     }
-    await writeOutput(output, html);
-    // The page keeps relative URLs, so bring the files they name along.
-    const copied = await copyAssets(html, dirname(deckFile), dirname(output));
+    const { copied, rewrites } = await copyAssets(
+      html,
+      deckDir,
+      dirname(output),
+      allowedRoots,
+    );
+    await writeOutput(
+      output,
+      rewriteHtmlUrls(html, rewrites, { keepSuffix: true }),
+    );
     out.result({ output, copied }, [
       output,
       ...(copied.length > 0 ? [`copied ${plural(copied.length, "file")}`] : []),
@@ -389,16 +416,26 @@ export const assets: Command = {
   args: DECK_ARG,
   maxArgs: 1,
   description: `Copies only the files the slides refer to (see hinote refs) into one directory, keeping their paths. Serve that directory beside the deck: serveStatic({ root: "./public" }) on Bun and Node, or [assets] directory = "./public" in wrangler.toml. Nothing else in the deck directory, such as its source, ends up there.`,
-  flags: { output: OUTPUT_FLAG("The directory to copy into.", "public") },
+  flags: {
+    output: OUTPUT_FLAG("The directory to copy into.", "public"),
+    assets: ASSETS_FLAG,
+  },
   examples: ["hinote assets", "hinote assets talk/deck.tsx -o talk/public"],
   async run(args, out) {
     const deckFile = deckPath(args.positionals[0]);
     const outDir = resolve(stringFlag(args, "output") ?? "public");
     const deck = await loadDeckFile(deckFile);
-    const copied = await copyAssets(
+    const deckDir = dirname(deckFile);
+    const allowedRoots = resolveAssetRoots(
+      deckDir,
+      deck.config.document?.assets,
+      stringListFlag(args, "assets"),
+    );
+    const { copied } = await copyAssets(
       await deck.render(),
-      dirname(deckFile),
+      deckDir,
       outDir,
+      allowedRoots,
     );
     out.result(
       { output: outDir, copied },
@@ -438,6 +475,7 @@ The pictures are taken by a Chromium hinote drives over the Chrome DevTools Prot
       description:
         "Only these slide numbers, comma-separated, counted as in /<n>.",
     },
+    assets: ASSETS_FLAG,
   },
   examples: [
     "hinote snapshot",
@@ -450,7 +488,12 @@ The pictures are taken by a Chromium hinote drives over the Chrome DevTools Prot
     const only = slides === undefined ? undefined : slideNumbers(slides);
     const deckFile = deckPath(args.positionals[0]);
     const outDir = resolve(stringFlag(args, "output") ?? "shots");
-    const shot = await takeSnapshots(deckFile, outDir, only);
+    const shot = await takeSnapshots(
+      deckFile,
+      outDir,
+      only,
+      stringListFlag(args, "assets"),
+    );
     const ok = shot.problems.length === 0;
     const lines = [...shot.files, ...issueLines(shot.problems, shot.warnings)];
     out.result(shot, lines, ok);

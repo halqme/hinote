@@ -98,7 +98,7 @@ A deck that passes `check` and `snapshot` can still say nothing. Before you fini
 - Import CSS as text: `import style from "./style.css" with { type: "text" }`.
 - Start from a palette instead of writing one: `import { themes } from "hinote"`, then `theme: themes.ink` (dark, also the default), `themes.paper` (warm light), or `themes.slate` (cool light). Use CSS for layout, not for picking a palette.
 - CSS reaches only its own slides. Use `& { ... }` for the slide element itself; `:root`, `html`, and `body` do not match. Inner CSS (slide over nested `Hinote` over the outermost one) wins regardless of selectors.
-- Relative paths (`<img src="./images/a.png">`, `url(bg.png)`) resolve from the deck file's directory and must stay inside it. A file in an installed package, such as `./node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2`, counts as inside even when the package manager links it from a store elsewhere.
+- Relative paths (`<img src="./images/a.png">`, `url(bg.png)`) resolve from the deck file's directory and must stay inside it. A file in an installed package, such as `./node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2`, counts as inside even when the package manager links it from a store elsewhere. To load shared files outside the deck directory (such as `../shared/logo.svg` or `../../node_modules/...`), list their directories in `document: { assets: ["../shared"] }` or pass `--assets <dir>` to `dev`, `build`, `check`, `refs`, `assets`, or `snapshot`.
 - A slide is HTML drawn on the server: anything that should happen in the browser (a click, a timer, state) goes in a client module, a `*.client.tsx` file that exports `clientModule(import.meta.url, (hinote) => { ... })`. The slide imports it with a relative path and adds it with `<Script module={x} />`; `hinote` exists only in that setup. `--ref client` has the rest.
 - Steps: `<Step>` or any element with `data-hinote-step="n"`. Same `at` reveals together.
 - The URL holds only the slide (`/3`, `/presenter/3`). There are no nested paths.
@@ -115,6 +115,7 @@ Load one with `hinote skills get core --ref <name>`:
 - `api`: `Hinote`, `.slide()`, and every option, the components (`Row`, `Column`, `Center`, `Grid`, `Card`, `Flow`, `Table`, `Link`, `Cite`, `References`, `Contents`, `SectionBar`, `SectionDots`, `Progress`, `Step`, `Play`, `States`, `Morph`, `Script`), themes, and CSS.
 - `client`: `<Script>` and the `hinote` browser API, with sync between presenter and audience.
 - `serving`: presenting with `dev`, what `build` and `snapshot` write, mounting the deck in Bun, Node, or Cloudflare Workers, middleware in front of each slide, and the one-step commands.
+- `embed`: embedding built decks in an existing static site (Astro, Vite, static hosts), dev proxying, `<iframe>` focus and fullscreen, trailing slashes, separate `tsconfig.json`, and speaker notes visibility.
 - `design`: what makes a slide say something, how hinote supports it, and how to check it.
 - `recipes`: a background image beside text, two columns, a chart drawn by hand, and other common slides.
 
