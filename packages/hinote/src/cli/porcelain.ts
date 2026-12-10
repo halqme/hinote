@@ -15,7 +15,7 @@ import { createDevApp } from "../build/server.ts";
 import { writeSite } from "../build/site.ts";
 import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
 import { takeSnapshots } from "../snapshot/snapshot.ts";
-import { numberFlag, stringFlag } from "./args.ts";
+import { booleanFlag, numberFlag, stringFlag } from "./args.ts";
 import type { Command } from "./command.ts";
 import { COMMANDS, diffProject, initProject, packageManager } from "./init.ts";
 import {
@@ -276,7 +276,7 @@ export const build: Command = {
   maxArgs: 1,
   description: `Writes every page the deck serves into a directory for GitHub Pages, Cloudflare Pages, Netlify, or any static host: 1.html, 2.html, 3.html for the slides and index.html for the deck root, which shows the first, the stylesheet and runtime they share under _hinote/, and the files the slides refer to. The host answers /2 with 2.html, as those hosts do (Vercel with cleanUrls). Moving to a slide fetches its page, so the site has to be served; opened from disk it shows only the first slide. Links are relative to the deck root, so the site works under any path, such as a GitHub Pages project site.
 
-With HINOTE_PRESENTER=1 in the environment it also writes presenter.html and presenter/2.html, which sync with the audience pages in the same browser. Anyone can open those and read the notes.
+With --presenter (or HINOTE_PRESENTER=1 in the environment) it also writes presenter.html and presenter/2.html, which sync with the audience pages in the same browser. Anyone can open those and read the notes. --no-presenter leaves them out even when HINOTE_PRESENTER=1 is set.
 
 With --single it writes one HTML file instead, which opens without a server: every slide, the slide in the hash (#3), no presenter, no sync. It copies the files the slides refer to next to it, or with --embed puts them into the HTML as data: URLs, so the one file is the whole deck, to attach or send. Large images make it large.
 
@@ -288,6 +288,11 @@ With --single it writes one HTML file instead, which opens without a server: eve
       "The directory to write, or with --single the HTML file.",
       "dist, or dist/index.html with --single",
     ),
+    presenter: {
+      type: "boolean",
+      description:
+        "Also write presenter.html and presenter/<n>.html (with speaker notes). --no-presenter leaves them out even when HINOTE_PRESENTER=1 is set.",
+    },
     single: {
       type: "boolean",
       description: "Write one HTML file that opens without a server.",
@@ -300,28 +305,36 @@ With --single it writes one HTML file instead, which opens without a server: eve
   },
   examples: [
     "hinote build",
+    "hinote build --presenter",
     "hinote check && hinote build -o site",
     "hinote build --single --embed -o talk.html",
   ],
   async run(args, out) {
     const deckFile = deckPath(args.positionals[0]);
     const single = args.flags.single === true;
+    const presenter = booleanFlag(args, "presenter");
     if (args.flags.embed && !single)
       throw new UsageError(
         "--embed puts the files into one HTML file, which only --single writes.",
         "hinote build --single --embed",
       );
+    if (presenter === true && single)
+      throw new UsageError(
+        "--single writes one audience HTML file and never includes the presenter view.",
+        "Run without --single to write presenter pages: hinote build --presenter",
+      );
     const deck = await loadDeckFile(deckFile);
     if (!single) {
       const outDir = resolve(stringFlag(args, "output") ?? "dist");
-      const { pages, copied } = await writeSite(
-        deck,
-        dirname(deckFile),
-        outDir,
-      );
-      out.result({ output: outDir, pages, copied }, [
+      const {
+        pages,
+        copied,
+        presenter: wrotePresenter,
+      } = await writeSite(deck, dirname(deckFile), outDir, { presenter });
+      out.result({ output: outDir, pages, copied, presenter: wrotePresenter }, [
         outDir,
         plural(pages.length, "page") +
+          (wrotePresenter ? " (including presenter)" : "") +
           (copied.length > 0
             ? `, copied ${plural(copied.length, "file")}`
             : ""),

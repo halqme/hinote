@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `hinote build --presenter` writes `presenter.html` and `presenter/<n>.html` without setting `HINOTE_PRESENTER=1`, and `--no-presenter` leaves them out even when `HINOTE_PRESENTER=1` is set. When neither flag is passed, `HINOTE_PRESENTER=1` still decides. `hinote build --json` now reports `presenter: boolean` for site builds, and human output notes when presenter pages are included.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

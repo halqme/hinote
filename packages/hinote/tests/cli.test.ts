@@ -370,6 +370,116 @@ test("build writes a page for each route, which a static host serves under any p
     expect(embed.code).toBe(2);
   }));
 
+test("build --presenter and --no-presenter override HINOTE_PRESENTER and report presenter in output", () =>
+  inTempDir(async (dir) => {
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`export default new Hinote()
+.slide({ notes: "speaker secret" }, () => <p>one</p>)
+.slide(() => <p>two</p>)`),
+    );
+
+    // --presenter emits presenter pages even when HINOTE_PRESENTER is unset.
+    const withFlag = await run(
+      ["build", "deck.tsx", "--presenter", "-o", "with-flag", "--json"],
+      dir,
+      { HINOTE_PRESENTER: undefined },
+    );
+    expect(withFlag.code).toBe(0);
+    const withFlagData = JSON.parse(withFlag.stdout).data;
+    expect(withFlagData.presenter).toBe(true);
+    expect(
+      withFlagData.pages.map((page: string) =>
+        relative(join(dir, "with-flag"), page),
+      ),
+    ).toEqual([
+      "1.html",
+      "2.html",
+      "index.html",
+      "presenter.html",
+      "presenter/1.html",
+      "presenter/2.html",
+    ]);
+    expect(
+      await readFile(join(dir, "with-flag/presenter.html"), "utf8"),
+    ).toContain("speaker secret");
+    expect(await readFile(join(dir, "with-flag/1.html"), "utf8")).toContain(
+      'data-sync="broadcast"',
+    );
+
+    // Human output makes it visible when presenter pages were written.
+    const withFlagText = await run(
+      ["build", "deck.tsx", "--presenter", "-o", "with-flag-text"],
+      dir,
+      { HINOTE_PRESENTER: undefined },
+    );
+    expect(withFlagText.code).toBe(0);
+    expect(withFlagText.stdout).toContain("6 pages (including presenter)");
+
+    // --no-presenter omits presenter pages even when HINOTE_PRESENTER=1 is set.
+    const noFlag = await run(
+      ["build", "deck.tsx", "--no-presenter", "-o", "no-flag", "--json"],
+      dir,
+      { HINOTE_PRESENTER: "1" },
+    );
+    expect(noFlag.code).toBe(0);
+    const noFlagData = JSON.parse(noFlag.stdout).data;
+    expect(noFlagData.presenter).toBe(false);
+    expect(
+      noFlagData.pages.map((page: string) =>
+        relative(join(dir, "no-flag"), page),
+      ),
+    ).toEqual(["1.html", "2.html", "index.html"]);
+    expect(await Bun.file(join(dir, "no-flag/presenter.html")).exists()).toBe(
+      false,
+    );
+    const audienceOnly = await readFile(join(dir, "no-flag/1.html"), "utf8");
+    expect(audienceOnly).not.toContain("data-sync");
+    expect(audienceOnly).not.toContain("speaker secret");
+
+    const noFlagText = await run(
+      ["build", "deck.tsx", "--no-presenter", "-o", "no-flag-text"],
+      dir,
+      { HINOTE_PRESENTER: "1" },
+    );
+    expect(noFlagText.code).toBe(0);
+    expect(noFlagText.stdout.trim().split("\n").at(-1)).toBe("3 pages");
+
+    // Without either flag, HINOTE_PRESENTER=1 still turns presenter on,
+    // and leaving it unset keeps presenter off.
+    const envOn = await run(
+      ["build", "deck.tsx", "-o", "env-on", "--json"],
+      dir,
+      { HINOTE_PRESENTER: "1" },
+    );
+    expect(envOn.code).toBe(0);
+    expect(JSON.parse(envOn.stdout).data.presenter).toBe(true);
+
+    const envOff = await run(
+      ["build", "deck.tsx", "-o", "env-off", "--json"],
+      dir,
+      { HINOTE_PRESENTER: undefined },
+    );
+    expect(envOff.code).toBe(0);
+    expect(JSON.parse(envOff.stdout).data.presenter).toBe(false);
+
+    // --single never writes presenter pages, so --single --presenter is a usage error.
+    const singlePresenter = await run(
+      ["build", "deck.tsx", "--single", "--presenter", "-o", "single.html"],
+      dir,
+    );
+    expect(singlePresenter.code).toBe(2);
+    expect(singlePresenter.stderr).toContain("--single");
+
+    // --single --no-presenter is allowed.
+    const singleNoPresenter = await run(
+      ["build", "deck.tsx", "--single", "--no-presenter", "-o", "single.html"],
+      dir,
+      { HINOTE_PRESENTER: "1" },
+    );
+    expect(singleNoPresenter.code).toBe(0);
+  }));
+
 // The bundler's reason is the useful part: an import that does not exist,
 // a package that is not installed.
 test("a deck that does not bundle is reported with the bundler's reason", () =>
@@ -865,6 +975,8 @@ test("hinote alone and help describe every command; mistakes exit 2 with a hint"
     expect(viaHelp.code).toBe(0);
     expect(viaHelp.stdout).toContain("Usage: hinote build");
     expect(viaHelp.stdout).toContain("--output <path>");
+    expect(viaHelp.stdout).toContain("--presenter");
+    expect(viaHelp.stdout).toContain("--no-presenter");
     expect(viaFlag.stdout).toBe(viaHelp.stdout);
 
     const typo = await run(["biuld"], dir);
