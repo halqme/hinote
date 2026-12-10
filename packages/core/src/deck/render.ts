@@ -136,6 +136,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--hinote-color-bg)
 ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:var(--hinote-transition-duration,.35s);animation-timing-function:var(--hinote-transition-easing,ease)}
 html[data-transition="none"]::view-transition-old(hinote-stage){animation:none;opacity:0}
 html[data-transition="none"]::view-transition-new(hinote-stage){animation:none}
+html[data-transition="none"]::view-transition-old(hinote-page){animation:none;opacity:0}
+html[data-transition="none"]::view-transition-new(hinote-page){animation:none}
 html:is([data-transition="slide"],[data-transition="slide-up"],[data-transition="wipe"])::view-transition-old(hinote-stage),html:is([data-transition="slide"],[data-transition="slide-up"],[data-transition="wipe"])::view-transition-new(hinote-stage){mix-blend-mode:normal}
 html[data-transition="slide"]::view-transition-old(hinote-stage){animation-name:hinote-to-left}
 html[data-transition="slide"]::view-transition-new(hinote-stage){animation-name:hinote-from-right}
