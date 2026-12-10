@@ -75,6 +75,7 @@ export default results;
 - Register a nested `Hinote` as it is. Do not `.map`, `.flat()`, or `.flatMap()` it into its slides yourself (`flattened-deck`). Calling `.slide(...)` for each item of your data, or a `.map` that draws rows inside a slide, is fine.
 - Register every slide before the deck is served or mounted with `app.route("/talk", deck)`; a slide added after the deck answered a request is an error (`slide-late`).
 - `document: { pageNumber: true }` paints the slide number on each slide (`3 / 12`). A slide's `pageNumber: false` hides its own.
+- `document: { trailingSlash: true }` serves slides and the presenter with trailing slashes (`/2/`, `/presenter/2/`), writes `2/index.html` in `hinote build`, and redirects slashless slide URLs.
 - The canvas is 1080 px tall; 16:9 is 1920 x 1080 and 4:3 is 1440 x 1080. Size text and images for that canvas, not for a browser window.
 - JSX is `hono/jsx`: write `class`, `style` as a string or object, and plain HTML elements. React hooks and event handlers do nothing on a slide.
 

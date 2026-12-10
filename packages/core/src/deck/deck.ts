@@ -5,6 +5,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import { disableSSG, isSSGContext } from "hono/ssg";
 import { streamSSE } from "hono/streaming";
+import { appendTrailingSlash } from "hono/trailing-slash";
 import { validator } from "hono/validator";
 
 import { baseHref, rootRoute, slideRoute } from "../client/location.ts";
@@ -59,6 +60,9 @@ export type DocumentOptions = {
   // Directories outside the deck directory whose files slides and CSS may load
   // by relative path, resolved relative to the deck file's directory.
   assets?: readonly string[];
+  // Serve slides with trailing slashes (`/2/`, `/presenter/2/`), write
+  // `2/index.html` in static builds, and redirect slashless slide URLs.
+  trailingSlash?: boolean;
 };
 
 export type DeckOptions = {
@@ -212,6 +216,7 @@ const DOCUMENT_KEYS = new Set([
   "aspect",
   "pageNumber",
   "assets",
+  "trailingSlash",
 ]);
 
 type ParsedDeckOptions = Omit<DeckOptions, "css"> & {
@@ -277,6 +282,8 @@ function parseDocument(value: unknown): DocumentOptions {
       );
     options.assets = [...value.assets];
   }
+  const trailingSlash = boolean("trailingSlash");
+  if (trailingSlash !== undefined) options.trailingSlash = trailingSlash;
   return options;
 }
 
@@ -577,10 +584,19 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
         css: options.css,
       }),
     );
+    const trailingSlash = this.config.document?.trailingSlash === true;
+    if (trailingSlash)
+      this.use(
+        appendTrailingSlash({
+          skip: (path) => !this.#isSlashlessRoute(path),
+        }),
+      );
 
     // A deck with no slides still answers at its root, with an empty stage.
-    for (const role of ["view", "presenter"] as const)
-      this.get(rootRoute(role), this.#page(role, 0, rootRoute(role)));
+    for (const role of ["view", "presenter"] as const) {
+      const route = rootRoute(role, trailingSlash);
+      this.get(route, this.#page(role, 0, route));
+    }
 
     this.get(`/${RUNTIME}`, (c) =>
       c.body(CLIENT_SCRIPT, 200, {
@@ -708,12 +724,12 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
               sections: [section, ...(added.sections ?? [])],
             };
       const index = this.#slides.length;
+      const trailingSlash = this.config.document?.trailingSlash === true;
       try {
-        for (const role of ["view", "presenter"] as const)
-          this.get(
-            slideRoute(role, index),
-            this.#page(role, index, slideRoute(role, index)),
-          );
+        for (const role of ["view", "presenter"] as const) {
+          const route = slideRoute(role, index, trailingSlash);
+          this.get(route, this.#page(role, index, route));
+        }
       } catch {
         // Hono's router takes no route once it has matched a request.
         throw new HinoteError(
@@ -727,6 +743,17 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
       this.#slides.push(slide);
     }
     this.#forget();
+  }
+
+  #isSlashlessRoute(path: string): boolean {
+    const match = /\/(?:presenter(?:\/(\d+))?|(\d+))$/.exec(path);
+    if (!match) return false;
+    const raw = match[1] ?? match[2];
+    if (raw === undefined) return true;
+    const number = Number(raw);
+    return (
+      String(number) === raw && number >= 1 && number <= this.#slides.length
+    );
   }
 
   #forget(): void {
@@ -781,7 +808,11 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     options: { base?: string; sync?: Sync; document?: DocumentOptions } = {},
   ): Promise<string> {
     const drawn = await this.draw(role, options.document);
-    const route = slideRoute(role, index);
+    const route = slideRoute(
+      role,
+      index,
+      this.config.document?.trailingSlash === true,
+    );
     return slidePage(drawn, index, {
       base: options.base ?? baseHref(route, route),
       sync: options.sync,
@@ -940,6 +971,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
       css: this.config.css,
       pageNumbers,
       pageCount: pageNumbers && this.slides.length,
+      trailingSlash: this.config.document?.trailingSlash === true,
     };
   }
 }
