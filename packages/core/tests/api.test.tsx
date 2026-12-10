@@ -1309,6 +1309,23 @@ describe("layout", () => {
     }
   });
 
+  test("Column, Row, and Center put class after their own class", async () => {
+    const slide = new Hinote().slide(() => (
+      <Column class="stack">
+        <Row gap={5} class="grow">
+          <p>左</p>
+        </Row>
+        <Center class="hero wide">
+          <p>中</p>
+        </Center>
+      </Column>
+    ));
+    const html = await deckOf(slide).render();
+    expect(html).toContain('class="hinote-column stack"');
+    expect(html).toContain('class="hinote-row grow"');
+    expect(html).toContain('class="hinote-center hero wide"');
+  });
+
   test("rejects a layout value that would break out of the style attribute", async () => {
     const slide = new Hinote().slide(() => <Row align={"center}" as never} />);
     await expect(deckOf(slide).render()).rejects.toThrow(HinoteError);

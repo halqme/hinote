@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `<Row>`, `<Column>`, and `<Center>` take `class`, which goes after `hinote-row`, `hinote-column`, or `hinote-center` on the element, as `<Grid>` and `<Card>` do. Before, it was a type error, and without type checking it was dropped.
+
 ## 0.7.0
 
 - The single file, and a `c.render()` page, leave out the previous and next icons when there is one slide with no steps, since there is nowhere to move.
