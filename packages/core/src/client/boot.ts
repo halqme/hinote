@@ -1430,20 +1430,25 @@ export function boot(): void {
   };
   const fullscreenButton = document.getElementById("hinote-fullscreen");
   fullscreenButton?.addEventListener("click", toggleFullscreen);
-  const slideNav = document.getElementById("hinote-nav");
-  if (fullscreenButton || slideNav) {
-    const chrome = [fullscreenButton, slideNav].filter(
-      (el): el is HTMLElement => el instanceof HTMLElement,
-    );
-    let hideChrome = 0;
-    const revealChrome = () => {
-      for (const el of chrome) el.classList.add("is-shown");
-      window.clearTimeout(hideChrome);
-      hideChrome = window.setTimeout(() => {
-        for (const el of chrome) el.classList.remove("is-shown");
+  const controls = document.getElementById("hinote-controls");
+  if (controls) {
+    let hideControls = 0;
+    let pointerOnControls = false;
+    const revealControls = () => {
+      controls.classList.add("is-shown");
+      window.clearTimeout(hideControls);
+      hideControls = window.setTimeout(() => {
+        if (!pointerOnControls) controls.classList.remove("is-shown");
       }, 1600);
     };
-    document.addEventListener("pointermove", revealChrome);
+    document.addEventListener("pointermove", revealControls);
+    controls.addEventListener("pointerenter", () => {
+      pointerOnControls = true;
+    });
+    controls.addEventListener("pointerleave", () => {
+      pointerOnControls = false;
+      revealControls();
+    });
   }
   document.addEventListener("fullscreenchange", () => {
     const on = document.fullscreenElement != null;

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 
 // The page runtime in a DOM: keys, steps, the URL, the presenter's toolbar
 // and laser, and window.hinote. Each test gets a fresh happy-dom window and a
@@ -1596,9 +1596,9 @@ describe("the built page", () => {
     const nav = document.getElementById("hinote-nav");
     expect(nav?.textContent).toBe("");
     expect(nav?.querySelectorAll("svg")).toHaveLength(2);
-    expect(getComputedStyle(nav!).opacity).toBe("0");
+    expect(getComputedStyle(nav!.parentElement!).opacity).toBe("0");
     document.dispatchEvent(new Event("pointermove"));
-    expect(getComputedStyle(nav!).opacity).toBe("1");
+    expect(getComputedStyle(nav!.parentElement!).opacity).toBe("1");
     const pressNav = async (action: string) => {
       nav?.querySelector<HTMLElement>(`[data-action="${action}"]`)?.click();
       await settle();
@@ -1635,9 +1635,9 @@ describe("the audience page", () => {
     const shown = (icon: string) =>
       getComputedStyle(button!.querySelector(`[data-icon="${icon}"]`)!).display;
     expect(button?.getAttribute("aria-label")).toBe("Full screen");
-    expect(getComputedStyle(button!).opacity).toBe("0");
+    expect(getComputedStyle(button!.parentElement!).opacity).toBe("0");
     document.dispatchEvent(new Event("pointermove"));
-    expect(getComputedStyle(button!).opacity).toBe("1");
+    expect(getComputedStyle(button!.parentElement!).opacity).toBe("1");
     expect(shown("enter")).not.toBe("none");
     expect(shown("exit")).toBe("none");
     let entered = 0;
@@ -1660,15 +1660,35 @@ describe("the audience page", () => {
     expect(shown("enter")).toBe("none");
     expect(shown("exit")).not.toBe("none");
   });
+
+  test("keeps the controls together and shown while the pointer rests on them", async () => {
+    await open("http://localhost/", deck);
+    const controls = document.getElementById("hinote-controls")!;
+    expect(controls.querySelector("#hinote-nav")).not.toBeNull();
+    expect(controls.querySelector("#hinote-fullscreen")).not.toBeNull();
+    const opacity = () => getComputedStyle(controls).opacity;
+    jest.useFakeTimers();
+    try {
+      document.dispatchEvent(new Event("pointermove"));
+      controls.dispatchEvent(new Event("pointerenter"));
+      jest.advanceTimersByTime(5000);
+      expect(opacity()).toBe("1");
+      controls.dispatchEvent(new Event("pointerleave"));
+      jest.advanceTimersByTime(5000);
+      expect(opacity()).toBe("0");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe("a view that syncs", () => {
   test("moves from the previous and next icons, and other windows follow", async () => {
     const channel = await open("http://localhost/", deck, "broadcast");
     const nav = document.getElementById("hinote-nav");
-    expect(getComputedStyle(nav!).opacity).toBe("0");
+    expect(getComputedStyle(nav!.parentElement!).opacity).toBe("0");
     document.dispatchEvent(new Event("pointermove"));
-    expect(getComputedStyle(nav!).opacity).toBe("1");
+    expect(getComputedStyle(nav!.parentElement!).opacity).toBe("1");
     const pressNav = async (action: string) => {
       nav?.querySelector<HTMLElement>(`[data-action="${action}"]`)?.click();
       await settle();
