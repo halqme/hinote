@@ -321,6 +321,90 @@ describe("Hinote", () => {
     expect(await first.render()).not.toContain('hinote-section-dots"');
   });
 
+  test("SectionBar, SectionDots, and Progress mark themselves as chrome by default, and take morph={false} or a custom name", async () => {
+    const deck = new Hinote().slide(
+      new Hinote({ section: "Method" })
+        .slide((slide) => (
+          <div>
+            <SectionBar slide={slide} />
+            <SectionDots slide={slide} />
+            <Progress slide={slide} />
+          </div>
+        ))
+        .slide((slide) => (
+          <div>
+            <SectionBar slide={slide} morph={false} />
+            <SectionDots slide={slide} morph={false} />
+            <Progress slide={slide} morph={false} />
+          </div>
+        ))
+        .slide((slide) => (
+          <div>
+            <SectionBar slide={slide} morph="top-bar" />
+            <SectionDots slide={slide} morph="top-dots" />
+            <Progress slide={slide} morph="top-progress" />
+            <Progress slide={slide} morph={true} />
+          </div>
+        ))
+        .slide((slide) => (
+          <Morph name="bar">
+            <Progress slide={slide} />
+          </Morph>
+        )),
+    );
+    const sections = (await deck.render()).split("<section").slice(1);
+    expect(sections[0]).toContain('data-hinote-chrome="section-bar"');
+    expect(sections[0]).toContain('data-hinote-chrome="section-dots"');
+    expect(sections[0]).toContain('data-hinote-chrome="progress"');
+    expect(sections[1]).not.toContain("data-hinote-chrome");
+    expect(sections[2]).toContain('data-hinote-chrome="top-bar"');
+    expect(sections[2]).toContain('data-hinote-chrome="top-dots"');
+    expect(sections[2]).toContain('data-hinote-chrome="top-progress"');
+    expect(sections[2]).toContain('data-hinote-chrome="progress"');
+    expect(sections[3]).toContain('data-hinote-morph="bar"');
+    expect(sections[3]).toContain('data-hinote-chrome="progress"');
+  });
+
+  test("indicators reject malformed morph names and duplicate chrome names on one slide", async () => {
+    for (const render of [
+      () =>
+        new Hinote()
+          .slide((slide) => <Progress slide={slide} morph="" />)
+          .render(),
+      () =>
+        new Hinote()
+          .slide((slide) => <SectionBar slide={slide} morph="bad name" />)
+          .render(),
+      // SectionDots validates morph even outside every section.
+      () =>
+        new Hinote()
+          .slide((slide) => <SectionDots slide={slide} morph="bad name" />)
+          .render(),
+    ]) {
+      await expect(render()).rejects.toThrow(/morph> must be/);
+    }
+
+    const duplicate = new Hinote().slide((slide) => (
+      <div>
+        <Progress slide={slide} />
+        <Progress slide={slide} />
+      </div>
+    ));
+    await expect(duplicate.render()).rejects.toThrow(
+      /Slide 1 has two chrome elements named "progress"/,
+    );
+
+    const acrossScenes = new Hinote().slide((slide) => (
+      <States>
+        <Progress slide={slide} />
+        <Progress slide={slide} />
+      </States>
+    ));
+    expect(await acrossScenes.render()).toContain(
+      'data-hinote-chrome="progress"',
+    );
+  });
+
   test("two nested decks with one section next to each other are one entry", async () => {
     const deck = new Hinote()
       .slide(new Hinote({ section: "Part" }).slide(textSlide("a")))

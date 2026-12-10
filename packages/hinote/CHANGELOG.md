@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `<Progress>`, `<SectionBar>`, and `<SectionDots>` stay in place while a `"slide"`, `"zoom"`, or other transition moves the slide, as the page number does, without wrapping them in `<Morph>`. Pass `morph={false}` to let one move with the slide, or `morph="name"` when the same component appears more than once on a slide.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.

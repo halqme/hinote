@@ -20,7 +20,7 @@ export type MorphProps = {
   children?: Child;
 };
 
-const NAME = /^[\w-]{1,64}$/;
+export const MORPH_NAME = /^[\w-]{1,64}$/;
 
 // The first start tag of rendered HTML, up to the end of its name.
 const FIRST_TAG = /^(\s*<[a-zA-Z][\w-]*)(?=[\s/>])/;
@@ -86,12 +86,12 @@ const ATTR = (attributes: string, name: string) =>
 // It adds no element of its own, so the wrapped element keeps its place in
 // the layout, and a Grid still counts the Card inside it.
 export async function Morph(props: MorphProps) {
-  if (typeof props.name !== "string" || !NAME.test(props.name))
+  if (typeof props.name !== "string" || !MORPH_NAME.test(props.name))
     throw new HinoteError(
       '<Morph name> must be letters, digits, "_", or "-", such as "title".',
     );
   const { from } = props;
-  if (from !== undefined && !NAME.test(from))
+  if (from !== undefined && !MORPH_NAME.test(from))
     throw new HinoteError(
       '<Morph from> must be letters, digits, "_", or "-", such as "title".',
     );
@@ -143,7 +143,10 @@ export function containsProgression(html: string): boolean {
 
 // The first name that can be on screen twice, which the page could not pair.
 // Scenes of one <States> may share a name, because only one scene is showing.
-export function repeatedMorph(html: string): string | undefined {
+function repeatedName(
+  html: string,
+  read: (attributes: string) => string | undefined,
+): string | undefined {
   let depth = 0;
   let rawText: string | undefined;
   let nextGroup = 0;
@@ -163,12 +166,12 @@ export function repeatedMorph(html: string): string | undefined {
       continue;
     }
     if (open === undefined) continue;
-    const morph = ATTR(attributes, "data-hinote-morph");
+    const name = read(attributes);
     const top = stack.at(-1);
-    if (morph !== undefined) {
+    if (name !== undefined) {
       const seen = top?.scene ?? outside;
-      if (seen.has(morph)) return morph;
-      seen.add(morph);
+      if (seen.has(name)) return name;
+      seen.add(name);
     }
     const tag = open.toLowerCase();
     if (voidElements.has(tag) || attributes.trimEnd().endsWith("/")) continue;
@@ -193,4 +196,18 @@ export function repeatedMorph(html: string): string | undefined {
       )
         return name;
   return undefined;
+}
+
+export function repeatedMorph(html: string): string | undefined {
+  return repeatedName(html, (attributes) =>
+    ATTR(attributes, "data-hinote-morph"),
+  );
+}
+
+export function repeatedChrome(html: string): string | undefined {
+  return repeatedName(html, (attributes) =>
+    ATTR(attributes, "data-hinote-morph") === undefined
+      ? ATTR(attributes, "data-hinote-chrome")
+      : undefined,
+  );
 }

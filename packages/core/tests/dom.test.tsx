@@ -19,7 +19,10 @@ import {
   observeSignal,
   Play,
   positionSignal,
+  Progress,
   renderInto,
+  SectionBar,
+  SectionDots,
   States,
   Step,
 } from "../src/index.ts";
@@ -402,6 +405,152 @@ describe("morphing between slides", () => {
     await press("ArrowRight");
     expect(active()).toBe(2);
     expect(runs).toEqual([]);
+  });
+
+  test("Progress, SectionBar, SectionDots, and page numbers stay named across slide and zoom transitions, and honor morph={false} and custom names", async () => {
+    const chromeDeck = new Hinote({
+      document: { pageNumber: true },
+      transition: "slide",
+    })
+      .slide((slide) => (
+        <>
+          <SectionBar slide={slide} />
+          <SectionDots slide={slide} />
+          <Progress slide={slide} />
+        </>
+      ))
+      .slide(
+        new Hinote({ section: "Part" })
+          .slide((slide) => (
+            <>
+              <SectionBar slide={slide} />
+              <SectionDots slide={slide} />
+              <Progress slide={slide} />
+              <Progress slide={slide} morph={false} />
+              <Progress slide={slide} morph="bottom" />
+            </>
+          ))
+          .slide({ transition: "zoom" }, (slide) => (
+            <>
+              <SectionBar slide={slide} />
+              <SectionDots slide={slide} />
+              <Progress slide={slide} />
+              <Progress slide={slide} morph={false} />
+              <Progress slide={slide} morph="bottom" />
+            </>
+          )),
+      );
+    await open("http://localhost/index.html#1", chromeDeck);
+    stubTransitions();
+
+    // Slide 1 (outside a section) -> Slide 2 (inside "Part"): no SectionDots on slide 1,
+    // no bottom progress on slide 1, so only the shared chrome pairs.
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: [
+          "1:hinote-chrome-section-bar",
+          "1:hinote-chrome-progress",
+          "1:hinote-page",
+        ],
+        after: [
+          "2:hinote-chrome-section-bar",
+          "2:hinote-chrome-progress",
+          "2:hinote-page",
+        ],
+      },
+    ]);
+    expect(named()).toEqual([]);
+
+    // Slide 2 -> Slide 3 (zoom, both inside "Part"): all three indicators, custom name,
+    // and page number pair; morph={false} stays unnamed.
+    runs.length = 0;
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: [
+          "2:hinote-chrome-section-bar",
+          "2:hinote-chrome-section-dots",
+          "2:hinote-chrome-progress",
+          "2:hinote-chrome-bottom",
+          "2:hinote-page",
+        ],
+        after: [
+          "3:hinote-chrome-section-bar",
+          "3:hinote-chrome-section-dots",
+          "3:hinote-chrome-progress",
+          "3:hinote-chrome-bottom",
+          "3:hinote-page",
+        ],
+      },
+    ]);
+    expect(named()).toEqual([]);
+  });
+
+  test("indicators do not trigger or animate on transition: none, and an explicit <Morph> wrapper wins", async () => {
+    const noneDeck = new Hinote({
+      document: { pageNumber: true },
+      transition: "none",
+    })
+      .slide((slide) => (
+        <>
+          <Progress slide={slide} />
+          <SectionBar slide={slide} />
+        </>
+      ))
+      .slide((slide) => (
+        <>
+          <Progress slide={slide} />
+          <SectionBar slide={slide} />
+          <Morph name="title">
+            <h1>one</h1>
+          </Morph>
+        </>
+      ))
+      .slide((slide) => (
+        <>
+          <Progress slide={slide} />
+          <SectionBar slide={slide} />
+          <Morph name="title">
+            <h1>two</h1>
+          </Morph>
+        </>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="bar">
+          <Progress slide={slide} />
+        </Morph>
+      ))
+      .slide({ transition: "slide" }, (slide) => (
+        <Morph name="bar">
+          <Progress slide={slide} />
+        </Morph>
+      ));
+    await open("http://localhost/index.html#1", noneDeck);
+    stubTransitions();
+
+    // Slide 1 -> Slide 2: transition is "none" and no <Morph> pair, so no view transition.
+    await press("ArrowRight");
+    expect(runs).toEqual([]);
+
+    // Slide 2 -> Slide 3: <Morph name="title"> triggers a view transition on "none",
+    // but chrome is not named so it snaps with the stage.
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      { before: ["2:hinote-morph-title"], after: ["3:hinote-morph-title"] },
+    ]);
+
+    // Slide 3 -> Slide 4 -> Slide 5: <Morph name="bar"> wrapping <Progress> owns the name.
+    await press("ArrowRight");
+    runs.length = 0;
+    await press("ArrowRight");
+    expect(runs).toEqual([
+      {
+        before: ["4:hinote-morph-bar", "4:hinote-page"],
+        after: ["5:hinote-morph-bar", "5:hinote-page"],
+      },
+    ]);
+    expect(named()).toEqual([]);
   });
 });
 
