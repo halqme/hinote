@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/qr",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "<Qr> for hinote: a QR code drawn as inline SVG, in the theme's colors or your own",
   "keywords": [
     "hinote",

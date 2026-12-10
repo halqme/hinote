@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/code",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "<Code> for hinote: syntax highlighting with @pierre/highlights",
   "keywords": [
     "hinote",

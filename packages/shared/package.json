@@ -1,6 +1,6 @@
 {
   "name": "@hinotejs/shared",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Code the @hinotejs/* packages share, such as dedent and their error",
   "license": "MIT",
   "author": "HALQME",

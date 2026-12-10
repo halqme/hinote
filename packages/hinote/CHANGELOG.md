@@ -2,7 +2,7 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
-## Unreleased
+## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.
 - `<Row>`, `<Column>`, and `<Center>` take `class`, which goes after `hinote-row`, `hinote-column`, or `hinote-center` on the element, as `<Grid>` and `<Card>` do. Before, it was a type error, and without type checking it was dropped.
