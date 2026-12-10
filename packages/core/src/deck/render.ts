@@ -450,7 +450,6 @@ export type DeckInput = {
   place: (slide: Slide) => Pick<SlideContext, "contents" | "number" | "total">;
   // The slide's body, as `slideBody` draws it from its place.
   body: (slide: Slide) => Promise<string>;
-  // Whether slide routes end with a trailing slash (`/2/`, `/presenter/2/`).
   trailingSlash?: boolean;
 };
 

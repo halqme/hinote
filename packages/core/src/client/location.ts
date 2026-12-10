@@ -1,11 +1,5 @@
 import type { Role } from "./player.ts";
 
-// Each slide is a route of the deck, counted from 1: `/1`, `/2`, and
-// `/presenter/1`, `/presenter/2` for the presenter (or `/1/`, `/presenter/1/`
-// with `trailingSlash`). The deck root, `/` and `/presenter` (or `/presenter/`),
-// answers with the first slide too. Paths do not nest further, so steps stay
-// out of the URL and a reload starts the slide with no step revealed.
-//
 // A page names the deck root in `<base href>` and links to slides relative to
 // it, so the same pages work wherever the deck is: mounted with
 // `app.route("/talk", deck)`, or written out by `hinote build` for a static

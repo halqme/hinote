@@ -1582,13 +1582,11 @@ describe("a view that syncs", () => {
     );
     await new Promise((r) => setTimeout(r, 100));
     expect(location.pathname).toBe("/slides/talk/1/");
-    // Prefetching fetches the trailing-slash route directly.
     expect(fetched).toContainEqual({
       path: "/slides/talk/2/",
       purpose: "prefetch",
     });
 
-    // Next icon advances to /2/ without shifting <base href>.
     const pressNav = async (action: string) => {
       document
         .querySelector<HTMLElement>(`#hinote-nav [data-action="${action}"]`)
@@ -1600,7 +1598,6 @@ describe("a view that syncs", () => {
     expect(location.pathname).toBe("/slides/talk/2/");
     expect(document.baseURI).toBe("http://localhost/slides/talk/");
 
-    // Prev icon goes back to /1/, then <Link> jumps to /3/.
     await pressNav("prev");
     expect(active()).toBe(0);
     expect(location.pathname).toBe("/slides/talk/1/");
@@ -1609,7 +1606,6 @@ describe("a view that syncs", () => {
     expect(active()).toBe(2);
     expect(location.pathname).toBe("/slides/talk/3/");
 
-    // Sync from presenter moves to /2/.
     channel?.deliver({ type: "navigate", slide: 1, step: 0 });
     await settle();
     expect(active()).toBe(1);

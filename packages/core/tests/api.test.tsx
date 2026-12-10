@@ -2322,7 +2322,6 @@ describe("document.trailingSlash", () => {
     expect(presenterSecond).toContain('<link rel="prev" href="presenter/1/"/>');
     expect(presenterSecond).toContain('<link rel="next" href="presenter/3/"/>');
 
-    // Single file still uses hash links and omits data-hinote-trailing-slash.
     const single = await deck.render();
     expect(single).toContain('<a href="#3" data-hinote-to="end">end</a>');
     expect(single).toContain('<html data-page="static">');
@@ -2346,8 +2345,6 @@ describe("document.trailingSlash", () => {
       expect(response.headers.get("location")).toBe(to);
     }
 
-    // Assets, unknown paths, and out-of-range slides stay 404 so dev/static
-    // fallbacks can still serve files next to the deck.
     for (const missing of [
       "/photo.png",
       "/assets/logo.svg",
@@ -2360,7 +2357,6 @@ describe("document.trailingSlash", () => {
       expect((await app.request(missing)).status).toBe(404);
     }
 
-    // Mounted under a prefix with trailing slash (e.g. Astro trailingSlash: "always").
     const mounted = new Hono()
       .use("/slides/talk/*", presenter({ enabled: true }))
       .route("/slides/talk/", deck);

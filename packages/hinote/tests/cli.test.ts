@@ -413,7 +413,6 @@ test("build with document.trailingSlash writes directory index.html pages", () =
     );
     expect(await readFile(join(dir, "site/logo.svg"), "utf8")).toBe("<svg/>");
 
-    // In dev, static assets next to deck.tsx still fall through instead of redirecting.
     const loaded = await loadDeckFile(join(dir, "deck.tsx"));
     const dev = createDevApp(() => loaded, dir);
     expect((await dev.request("/logo.svg")).status).toBe(200);
