@@ -181,6 +181,15 @@ describe("location", () => {
     expect(slideHref("view", 0)).toBe("1");
     expect(slideHref("view", 2)).toBe("3");
     expect(slideHref("presenter", 1)).toBe("presenter/2");
+
+    expect(rootRoute("view", true)).toBe("/");
+    expect(rootRoute("presenter", true)).toBe("/presenter/");
+    expect(slideRoute("view", 0, true)).toBe("/1/");
+    expect(slideRoute("view", 2, true)).toBe("/3/");
+    expect(slideRoute("presenter", 1, true)).toBe("/presenter/2/");
+    expect(slideHref("view", 0, true)).toBe("1/");
+    expect(slideHref("view", 2, true)).toBe("3/");
+    expect(slideHref("presenter", 1, true)).toBe("presenter/2/");
   });
 
   test("<base href> finds the deck root from any page, mounted or not", () => {
@@ -192,6 +201,10 @@ describe("location", () => {
       ["/2", "/2"],
       ["/presenter", "/presenter"],
       ["/presenter/2", "/presenter/2"],
+      ["/1/", "/1/"],
+      ["/2/", "/2/"],
+      ["/presenter/", "/presenter/"],
+      ["/presenter/2/", "/presenter/2/"],
     ] as const)
       expect(root(path, route)).toBe("/");
     for (const [path, route] of [
@@ -200,11 +213,17 @@ describe("location", () => {
       ["/talk/2", "/2"],
       ["/talk/presenter", "/presenter"],
       ["/talk/presenter/2", "/presenter/2"],
+      ["/talk/2/", "/2/"],
+      ["/talk/presenter/", "/presenter/"],
+      ["/talk/presenter/2/", "/presenter/2/"],
     ] as const)
       expect(root(path, route)).toBe("/talk/");
     // Relative wherever the route allows, so a page written for a static host
     // works under any path.
     expect(baseHref("/presenter/2", "/presenter/2")).toBe("../");
+    expect(baseHref("/2/", "/2/")).toBe("../");
+    expect(baseHref("/presenter/", "/presenter/")).toBe("../");
+    expect(baseHref("/presenter/2/", "/presenter/2/")).toBe("../../");
   });
 
   test("the built file keeps the slide in the hash", () => {

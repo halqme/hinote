@@ -462,8 +462,11 @@ function servedSlides(
   role: Role,
 ): Slides {
   const count = Number(document.documentElement.dataset.hinoteCount ?? 0);
+  const trailingSlash = document.documentElement.hasAttribute(
+    "data-hinote-trailing-slash",
+  );
   const hrefs = Array.from({ length: count }, (_, slide) =>
-    slideHref(role, slide),
+    slideHref(role, slide, trailingSlash),
   );
   const fetched = new Map<number, Promise<Drawn | undefined>>();
   if (current) fetched.set(index, Promise.resolve(current));

@@ -370,6 +370,56 @@ test("build writes a page for each route, which a static host serves under any p
     expect(embed.code).toBe(2);
   }));
 
+test("build with document.trailingSlash writes directory index.html pages", () =>
+  inTempDir(async (dir) => {
+    await writeFile(join(dir, "logo.svg"), "<svg/>");
+    await writeFile(
+      join(dir, "deck.tsx"),
+      `import { Hinote, Link } from ${JSON.stringify(api)}
+      export default new Hinote({ document: { trailingSlash: true } })
+        .slide(<><img src="logo.svg"/><Link to="two">two</Link></>)
+        .slide({ id: "two", notes: "note" }, <p>two</p>);
+      `,
+    );
+    const done = await run(["build", "deck.tsx", "-o", "site", "--json"], dir, {
+      HINOTE_PRESENTER: "1",
+    });
+    expect(done.code).toBe(0);
+    expect(
+      JSON.parse(done.stdout).data.pages.map((page: string) =>
+        relative(join(dir, "site"), page),
+      ),
+    ).toEqual([
+      "1/index.html",
+      "2/index.html",
+      "index.html",
+      "presenter/1/index.html",
+      "presenter/2/index.html",
+      "presenter/index.html",
+    ]);
+    for (const [path, base] of [
+      ["index.html", "./"],
+      ["1/index.html", "../"],
+      ["2/index.html", "../"],
+      ["presenter/index.html", "../"],
+      ["presenter/2/index.html", "../../"],
+    ] as const) {
+      const html = await readFile(join(dir, "site", path), "utf8");
+      expect(html).toContain(`<base href="${base}"/>`);
+      expect(html).toContain('data-hinote-trailing-slash=""');
+    }
+    expect(await readFile(join(dir, "site/index.html"), "utf8")).toContain(
+      '<a href="2/" data-hinote-to="two">two</a>',
+    );
+    expect(await readFile(join(dir, "site/logo.svg"), "utf8")).toBe("<svg/>");
+
+    const loaded = await loadDeckFile(join(dir, "deck.tsx"));
+    const dev = createDevApp(() => loaded, dir);
+    expect((await dev.request("/logo.svg")).status).toBe(200);
+    expect((await dev.request("/2")).status).toBe(301);
+    expect((await dev.request("/2/")).status).toBe(200);
+  }));
+
 // The bundler's reason is the useful part: an import that does not exist,
 // a package that is not installed.
 test("a deck that does not bundle is reported with the bundler's reason", () =>
