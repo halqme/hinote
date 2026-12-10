@@ -47,6 +47,7 @@ export type FlexProps = {
   gap?: Gap;
   align?: Align;
   justify?: Justify;
+  class?: string;
   children?: Child;
 };
 
@@ -92,9 +93,16 @@ function flexVars(props: FlexProps): Record<string, string> | undefined {
   return Object.keys(style).length > 0 ? style : undefined;
 }
 
+function classNames(base: string, extra: string | undefined): string {
+  return extra ? `${base} ${extra}` : base;
+}
+
 export function Column(props: FlexProps) {
   return (
-    <div class="hinote-column" style={flexVars(props)}>
+    <div
+      class={classNames("hinote-column", props.class)}
+      style={flexVars(props)}
+    >
       {props.children}
     </div>
   );
@@ -102,7 +110,7 @@ export function Column(props: FlexProps) {
 
 export function Row(props: FlexProps) {
   return (
-    <div class="hinote-row" style={flexVars(props)}>
+    <div class={classNames("hinote-row", props.class)} style={flexVars(props)}>
       {props.children}
     </div>
   );
@@ -110,7 +118,10 @@ export function Row(props: FlexProps) {
 
 export function Center(props: FlexProps) {
   return (
-    <div class="hinote-center" style={flexVars(props)}>
+    <div
+      class={classNames("hinote-center", props.class)}
+      style={flexVars(props)}
+    >
       {props.children}
     </div>
   );
