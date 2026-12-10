@@ -4,6 +4,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
+- `document: { trailingSlash: true }` serves slides and the presenter view with trailing slashes (`/1/`, `/2/`, `/presenter/`, `/presenter/2/`), adjusts `<base href>`, `<Link>`, prev/next links, prefetching, and presenter sync to match, redirects slashless slide URLs with 301, and writes `2/index.html` and `presenter/2/index.html` in `hinote build`.
 - `hinote build --presenter` writes `presenter.html` and `presenter/<n>.html` without setting `HINOTE_PRESENTER=1`, and `--no-presenter` leaves them out even when `HINOTE_PRESENTER=1` is set. When neither flag is passed, `HINOTE_PRESENTER=1` still decides. `hinote build --json` now reports `presenter: boolean` for site builds, and human output notes when presenter pages are included.
 
 ## 0.7.1

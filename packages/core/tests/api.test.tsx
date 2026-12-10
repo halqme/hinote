@@ -2286,3 +2286,106 @@ describe("sync over the deck server", () => {
     ).toBe(413);
   });
 });
+
+describe("document.trailingSlash", () => {
+  test("serves slides and presenter with trailing slashes, updates links and <base href>, and keeps --single on hashes", async () => {
+    const deck = new Hinote({ document: { trailingSlash: true } })
+      .slide(
+        <p>
+          <Link to="end">end</Link>
+        </p>,
+      )
+      .slide(<p>middle</p>)
+      .slide({ id: "end" }, <p>end</p>);
+    const app = served(deck);
+
+    const root = await (await app.request("/")).text();
+    expect(root).toContain('<base href="./"/>');
+    expect(root).toContain('data-hinote-trailing-slash=""');
+    expect(root).toContain('<link rel="next" href="2/"/>');
+    expect(root).toContain('<a href="3/" data-hinote-to="end">end</a>');
+
+    const second = await (await app.request("/2/")).text();
+    expect(second).toContain('<base href="../"/>');
+    expect(second).toContain('<link rel="prev" href="1/"/>');
+    expect(second).toContain('<link rel="next" href="3/"/>');
+
+    const presenterRoot = await (await app.request("/presenter/")).text();
+    expect(presenterRoot).toContain('<base href="../"/>');
+    expect(presenterRoot).toContain('<link rel="next" href="presenter/2/"/>');
+    expect(presenterRoot).toContain(
+      '<a href="presenter/3/" data-hinote-to="end">end</a>',
+    );
+
+    const presenterSecond = await (await app.request("/presenter/2/")).text();
+    expect(presenterSecond).toContain('<base href="../../"/>');
+    expect(presenterSecond).toContain('<link rel="prev" href="presenter/1/"/>');
+    expect(presenterSecond).toContain('<link rel="next" href="presenter/3/"/>');
+
+    const single = await deck.render();
+    expect(single).toContain('<a href="#3" data-hinote-to="end">end</a>');
+    expect(single).toContain('<html data-page="static">');
+  });
+
+  test("redirects slashless slide and presenter URLs with 301 without redirecting assets or unknown paths", async () => {
+    const deck = new Hinote({ document: { trailingSlash: true } })
+      .slide(<p>one</p>)
+      .slide(<p>two</p>);
+    const app = served(deck);
+
+    for (const [from, to] of [
+      ["/1", "http://localhost/1/"],
+      ["/2", "http://localhost/2/"],
+      ["/2?x=1", "http://localhost/2/?x=1"],
+      ["/presenter", "http://localhost/presenter/"],
+      ["/presenter/2", "http://localhost/presenter/2/"],
+    ] as const) {
+      const response = await app.request(from);
+      expect(response.status).toBe(301);
+      expect(response.headers.get("location")).toBe(to);
+    }
+
+    for (const missing of [
+      "/photo.png",
+      "/assets/logo.svg",
+      "/0",
+      "/3",
+      "/01",
+      "/presenter/3",
+      "/nope",
+    ]) {
+      expect((await app.request(missing)).status).toBe(404);
+    }
+
+    const mounted = new Hono()
+      .use("/slides/talk/*", presenter({ enabled: true }))
+      .route("/slides/talk/", deck);
+    expect((await mounted.request("/slides/talk/")).status).toBe(200);
+    expect((await mounted.request("/slides/talk/2/")).status).toBe(200);
+    expect((await mounted.request("/slides/talk/presenter/2/")).status).toBe(
+      200,
+    );
+    const redirected = await mounted.request("/slides/talk/2");
+    expect(redirected.status).toBe(301);
+    expect(redirected.headers.get("location")).toBe(
+      "http://localhost/slides/talk/2/",
+    );
+    const redirectedPresenter = await mounted.request(
+      "/slides/talk/presenter/2",
+    );
+    expect(redirectedPresenter.status).toBe(301);
+    expect(redirectedPresenter.headers.get("location")).toBe(
+      "http://localhost/slides/talk/presenter/2/",
+    );
+  });
+
+  test("rejects non-boolean trailingSlash", () => {
+    expect(
+      () =>
+        new Hinote({
+          // @ts-expect-error trailingSlash must be boolean
+          document: { trailingSlash: "always" },
+        }),
+    ).toThrow('Document option "trailingSlash" must be true or false.');
+  });
+});

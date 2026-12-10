@@ -450,6 +450,7 @@ export type DeckInput = {
   place: (slide: Slide) => Pick<SlideContext, "contents" | "number" | "total">;
   // The slide's body, as `slideBody` draws it from its place.
   body: (slide: Slide) => Promise<string>;
+  trailingSlash?: boolean;
 };
 
 // What every page of a deck is made from, worked out once from all its slides:
@@ -465,6 +466,7 @@ export type DrawnDeck = {
   sections: readonly string[];
   // Each slide's notes, which only presenter pages show.
   notes: readonly string[];
+  trailingSlash?: boolean;
 };
 
 // What a slide's body receives. `contents` stays a getter, so a slide that
@@ -553,7 +555,9 @@ ${FRAME_CSS}`;
             hint: `Give the slide an id: app.slide({ id: "${target}" }, ...).`,
           },
         );
-      return drawing === "static" ? slideHash(to) : slideHref(role, to);
+      return drawing === "static"
+        ? slideHash(to)
+        : slideHref(role, to, input.trailingSlash);
     });
     const twice = repeatedMorph(html);
     if (twice !== undefined)
@@ -615,6 +619,7 @@ ${FRAME_CSS}`;
     notes: input.slides.map((slide) =>
       drawing === "presenter" ? (slide.options.notes ?? "") : "",
     ),
+    trailingSlash: input.trailingSlash,
   };
 }
 
@@ -686,7 +691,7 @@ export async function slidePage(
 ): Promise<string> {
   const page: Page = deck.drawing === "presenter" ? "presenter" : "view";
   const count = deck.sections.length;
-  const href = (slide: number) => slideHref(page, slide);
+  const href = (slide: number) => slideHref(page, slide, deck.trailingSlash);
   const section = deck.sections[index];
   const own = deck.slideCss[index]?.join("\n") || undefined;
   const document = jsx(
@@ -697,6 +702,7 @@ export async function slidePage(
       "data-sync": options.sync,
       "data-hinote-deck": "",
       "data-hinote-count": String(count),
+      "data-hinote-trailing-slash": deck.trailingSlash ? "" : undefined,
     },
     jsx(
       "head",
