@@ -9,6 +9,7 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 - `hinote skills get core --ref embed` adds a guide for embedding decks in an existing static site (Astro, Vite, static hosts): placing built decks, dev server proxying, `<iframe>` focus, fullscreen, and lazy loading, trailing slashes and mount paths, separating `tsconfig.json`, and presenter and speaker notes visibility.
 - `hinote dev` accepts `--port 0` to let the OS pick a free port, and automatically advances to the next available port when the default port (4321) is already in use; `--json` reports the bound URLs in the `listening` event. Passing a specific `--port <n>` still fails if that port is in use.
 - `<Progress>`, `<SectionBar>`, and `<SectionDots>` stay in place while a `"slide"`, `"zoom"`, or other transition moves the slide, as the page number does, without wrapping them in `<Morph>`. Pass `morph={false}` to let one move with the slide, or `morph="name"` when the same component appears more than once on a slide.
+- `import.meta.resolve(...)` in a deck or its imported modules now resolves relative to each original source file and finds packages installed in the project's `node_modules` under both Bun and Node, and temporary deck bundles run under `node_modules/.cache/hinote/` (falling back to the OS temp directory when unwritable) and are cleaned up after loading.
 
 ## 0.7.1
 
