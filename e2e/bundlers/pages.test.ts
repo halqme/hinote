@@ -46,8 +46,7 @@ async function turn(page: Page) {
   return { place, number: await page.read(NUMBER) };
 }
 
-// Serves the built site as a static host does, slide routes without .html.
-function serveSite() {
+function serveLikeStaticHost() {
   return Bun.serve({
     port: 0,
     async fetch(request) {
@@ -62,7 +61,7 @@ function serveSite() {
 }
 
 test("the page number stays put while slide and zoom transitions move the slide", async () => {
-  const site = serveSite();
+  const site = serveLikeStaticHost();
   try {
     const seen = await withPage(async (page) => {
       const watch = async (path: string) => {
@@ -92,14 +91,16 @@ test("the page number stays put while slide and zoom transitions move the slide"
 }, 120_000);
 
 test("the view moves from its previous and next icons", async () => {
-  const site = serveSite();
+  const site = serveLikeStaticHost();
   try {
     const seen = await withPage(async (page) => {
       await page.open(`http://localhost:${site.port}/1`);
       await page.until(`${NUMBER} === "1 / 3"`);
+      await page.moveMouse();
       await page.click('#hinote-nav [data-action="next"]');
       await page.until(`${NUMBER} === "2 / 3" && !(${MOVING})`);
       const forward = await page.read("location.pathname");
+      await page.moveMouse();
       await page.click('#hinote-nav [data-action="prev"]');
       await page.until(`${NUMBER} === "1 / 3" && !(${MOVING})`);
       const back = await page.read("location.pathname");

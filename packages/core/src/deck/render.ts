@@ -318,10 +318,10 @@ const FULLSCREEN_EXIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24
 const CHEVRON_LEFT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5.25L8.25 12L15 18.75"/></svg>`;
 const CHEVRON_RIGHT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5.25L15.75 12L9 18.75"/></svg>`;
 
-// Previous and next float over the slide on every page without a presenter,
-// unless the deck has one slide with no steps and so nowhere to move. The
-// served page can also fill the screen; its icon switches while it does.
-// All of them stay hidden until the pointer moves.
+function hasSomewhereToMove(count: number, slideHtml: string): boolean {
+  return count > 1 || stepsIn(slideHtml).size > 0;
+}
+
 function audienceChrome(page: Page, movable: boolean) {
   return [
     movable
@@ -722,7 +722,7 @@ export async function slidePage(
       {},
       stage(deck, section),
       page === "view"
-        ? audienceChrome(page, count > 1 || stepsIn(section ?? "").size > 0)
+        ? audienceChrome(page, hasSomewhereToMove(count, section ?? ""))
         : null,
       page === "presenter"
         ? presenterPanel(count, deck.notes[index] ?? "")
@@ -774,7 +774,7 @@ export async function singlePage(
         : null,
       audienceChrome(
         "static",
-        rest.length > 0 || stepsIn(first ?? "").size > 0,
+        hasSomewhereToMove(deck.sections.length, first ?? ""),
       ),
       runtime
         ? jsx("script", { dangerouslySetInnerHTML: { __html: SCRIPT } })
