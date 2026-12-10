@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 
 import { loadDeckFile } from "../src/build/load.ts";
+import { serve } from "../src/build/runtime.ts";
 import { scriptPath } from "../src/build/scripts.ts";
 import { createDevApp, resolveInside } from "../src/build/server.ts";
 import {
@@ -733,9 +734,174 @@ test("dev explains a port that is already in use", async () => {
     );
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`Port ${busy.port} is in use`);
+
+    const tooHigh = await run(["dev", "deck.tsx", "--port", "65536"], dir);
+    expect(tooHigh.code).toBe(2);
+    expect(tooHigh.stderr).toContain("--port must be from 0 to 65535.");
   } finally {
     await busy.stop(true);
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("dev --port 0 picks a free port and reports the bound URLs", async () => {
+  const dir = await tempDir();
+  try {
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`export default new Hinote().slide(() => <p>ephemeral</p>)`),
+    );
+
+    const jsonProc = Bun.spawn(
+      ["bun", cli, "dev", "deck.tsx", "--port", "0", "--json"],
+      { cwd: dir, stdout: "pipe", stderr: "pipe" },
+    );
+    try {
+      const [line] = await readLines(jsonProc.stdout, 1);
+      const event = JSON.parse(line ?? "{}") as {
+        event: string;
+        data: { urls: Array<{ deck: string; presenter?: string }> };
+      };
+      expect(event.event).toBe("listening");
+      const url = event.data.urls[0];
+      expect(url).toBeDefined();
+      const match = /^http:\/\/127\.0\.0\.1:(\d+)\/$/.exec(url?.deck ?? "");
+      const port = Number(match?.[1]);
+      expect(port).toBeGreaterThan(0);
+      expect(url?.presenter).toBe(`http://127.0.0.1:${port}/presenter`);
+      expect(await (await fetch(url!.deck)).text()).toContain("ephemeral");
+      expect((await fetch(url!.presenter!)).status).toBe(200);
+    } finally {
+      jsonProc.kill();
+      await jsonProc.exited;
+    }
+
+    const textProc = Bun.spawn(["bun", cli, "dev", "deck.tsx", "--port", "0"], {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      const lines = await readLines(textProc.stdout, 2);
+      const match = /^hinote dev (http:\/\/127\.0\.0\.1:(\d+))$/.exec(
+        lines[0] ?? "",
+      );
+      const port = Number(match?.[2]);
+      expect(port).toBeGreaterThan(0);
+      expect(lines[1]).toBe(`presenter http://127.0.0.1:${port}/presenter`);
+      expect(await (await fetch(`${match![1]}/`)).text()).toContain(
+        "ephemeral",
+      );
+    } finally {
+      textProc.kill();
+      await textProc.exited;
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+function occupyPortIfFree(
+  port: number,
+): ReturnType<typeof Bun.serve> | undefined {
+  try {
+    return Bun.serve({
+      port,
+      hostname: "127.0.0.1",
+      fetch: () => new Response("busy"),
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "EADDRINUSE") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+test("dev advances to the next free port when default port 4321 is in use", async () => {
+  const dir = await tempDir();
+  const blocker = occupyPortIfFree(4321);
+  try {
+    await writeFile(
+      join(dir, "deck.tsx"),
+      deckSource(`export default new Hinote().slide(() => <p>fallback</p>)`),
+    );
+    const proc = Bun.spawn(["bun", cli, "dev", "deck.tsx", "--json"], {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      const [listeningLine, noticeLine] = await readLines(proc.stdout, 2);
+      const listening = JSON.parse(listeningLine ?? "{}") as {
+        event: string;
+        data: { urls: Array<{ deck: string; presenter?: string }> };
+      };
+      expect(listening.event).toBe("listening");
+      const url = listening.data.urls[0];
+      const match = /^http:\/\/127\.0\.0\.1:(\d+)\/$/.exec(url?.deck ?? "");
+      const port = Number(match?.[1]);
+      expect(port).toBeGreaterThan(4321);
+      expect(url?.presenter).toBe(`http://127.0.0.1:${port}/presenter`);
+
+      const notice = JSON.parse(noticeLine ?? "{}") as {
+        event: string;
+        data: { message: string };
+      };
+      expect(notice.event).toBe("notice");
+      expect(notice.data.message).toBe(
+        `Port 4321 is in use; listening on ${port} instead.`,
+      );
+      expect(await (await fetch(url!.deck)).text()).toContain("fallback");
+    } finally {
+      proc.kill();
+      await proc.exited;
+    }
+  } finally {
+    await blocker?.stop(true);
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("serve advances past busy ports only when fallback is enabled", async () => {
+  const busy = await serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response("busy"),
+  });
+  const servers = [busy];
+  try {
+    await expect(
+      serve({
+        port: busy.port,
+        hostname: "127.0.0.1",
+        fetch: () => new Response("strict"),
+      }),
+    ).rejects.toThrow(`Port ${busy.port} is in use`);
+
+    await expect(
+      serve({
+        port: busy.port,
+        hostname: "127.0.0.1",
+        fetch: () => new Response("limited"),
+        fallback: true,
+        maxAttempts: 1,
+      }),
+    ).rejects.toThrow(`Port ${busy.port} is in use`);
+
+    const next = await serve({
+      port: busy.port,
+      hostname: "127.0.0.1",
+      fetch: () => new Response("next"),
+      fallback: true,
+    });
+    servers.push(next);
+    expect(next.port).toBeGreaterThan(busy.port);
+    expect(await (await fetch(`http://127.0.0.1:${next.port}/`)).text()).toBe(
+      "next",
+    );
+  } finally {
+    for (const server of servers) server.stop();
   }
 });
 
@@ -1669,6 +1835,47 @@ test("dev serves allowed external assets and rejects disallowed paths and symlin
 async function realpathFile(file: string): Promise<string> {
   const { realpath } = await import("node:fs/promises");
   return realpath(file);
+}
+
+async function readLines(
+  stream: ReadableStream<Uint8Array>,
+  count: number,
+  timeoutMs = 8000,
+): Promise<string[]> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const lines: string[] = [];
+  let buffer = "";
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (lines.length < count) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0)
+        throw new Error(
+          `Timed out waiting for ${count} line(s); got ${lines.length}.`,
+        );
+      const result = await Promise.race([
+        reader.read(),
+        Bun.sleep(remaining).then(() => "timeout" as const),
+      ]);
+      if (result === "timeout")
+        throw new Error(
+          `Timed out waiting for ${count} line(s); got ${lines.length}.`,
+        );
+      if (result.done) break;
+      buffer += decoder.decode(result.value, { stream: true });
+      for (;;) {
+        const nl = buffer.indexOf("\n");
+        if (nl < 0) break;
+        lines.push(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 1);
+        if (lines.length === count) break;
+      }
+    }
+    return lines;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 async function waitFor(url: string, proc?: Bun.Subprocess): Promise<Response> {

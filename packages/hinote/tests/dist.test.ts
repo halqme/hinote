@@ -142,21 +142,38 @@ export default clientModule(import.meta.url, () => {
       "h1 { color: teal; }",
     );
 
-    const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-    const port = probe.port;
-    await probe.stop(true);
     const dev = Bun.spawn(
-      [node!, "node_modules/hinote/dist/cli.js", "dev", "--port", String(port)],
+      [
+        node!,
+        "node_modules/hinote/dist/cli.js",
+        "dev",
+        "--port",
+        "0",
+        "--json",
+      ],
       { cwd: app, stdout: "pipe", stderr: "pipe" },
     );
     try {
-      let page = "";
-      for (let i = 0; i < 100 && !page; i++) {
-        page = await fetch(`http://127.0.0.1:${port}/presenter`)
-          .then((response) => response.text())
-          .catch(() => "");
-        if (!page) await Bun.sleep(50);
+      const reader = dev.stdout.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let line = "";
+      while (!line) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const nl = buffer.indexOf("\n");
+        if (nl >= 0) line = buffer.slice(0, nl);
       }
+      await reader.cancel().catch(() => {});
+      const listening = JSON.parse(line) as {
+        event: string;
+        data: { urls: Array<{ deck: string; presenter?: string }> };
+      };
+      expect(listening.event).toBe("listening");
+      const presenterUrl = listening.data.urls[0]?.presenter;
+      expect(presenterUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/presenter$/);
+      const page = await (await fetch(presenterUrl!)).text();
       expect(page).toContain("<h1>node</h1>");
     } finally {
       dev.kill();
