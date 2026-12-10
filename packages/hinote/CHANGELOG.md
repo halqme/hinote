@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- `import.meta.resolve(...)` in a deck or its imported modules now resolves relative to each original source file and finds packages installed in the project's `node_modules` under both Bun and Node, and temporary deck bundles run under `node_modules/.cache/hinote/` (falling back to the OS temp directory when unwritable) and are cleaned up after loading.
+
 ## 0.7.1
 
 - The audience view a deck serves (`/`, `/3`) has previous and next icons over the slide, as the single file does, beside the full screen icon. They move as the arrow keys do, so the presenter and other views follow, and stay hidden until the pointer moves. A deck of one slide with no steps leaves them out.
