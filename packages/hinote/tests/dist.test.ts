@@ -181,6 +181,97 @@ export default clientModule(import.meta.url, () => {
     }
   }, 30_000);
 
+  test("hinote/build runs and typechecks under Node", async () => {
+    const script = join(app, "run-build.mjs");
+    await writeFile(
+      script,
+      `import { build, check, HinoteError, isHinoteError } from "hinote/build";
+const checked = await check("deck.tsx");
+if (!checked.ok || checked.slides !== 1) throw new Error("check failed");
+const mem = await build("deck.tsx", { presenter: true });
+const paths = mem.files.map((f) => f.path);
+if (!paths.includes("index.html") || !paths.includes("presenter.html")) {
+  throw new Error("missing pages: " + paths.join(","));
+}
+const written = await build("deck.tsx", { outDir: "api-out" });
+if (!written.outDir || written.problems.length !== 0) {
+  throw new Error("write failed");
+}
+let caught = false;
+try {
+  await build("does-not-exist.tsx");
+} catch (error) {
+  caught = error instanceof HinoteError && isHinoteError(error) && error.code === "deck-not-found";
+}
+if (!caught) throw new Error("expected HinoteError");
+console.log(JSON.stringify({ ok: true, count: mem.files.length }));
+`,
+    );
+    const ran = Bun.spawnSync([node!, script], {
+      cwd: app,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(ran.stderr.toString()).toBe("");
+    expect(ran.exitCode).toBe(0);
+    expect(JSON.parse(ran.stdout.toString())).toMatchObject({ ok: true });
+    expect(await Bun.file(join(app, "api-out/index.html")).text()).toContain(
+      "<h1>node</h1>",
+    );
+
+    const typed = join(app, "typed-build");
+    await mkdir(typed, { recursive: true });
+    await symlink(join(app, "node_modules"), join(typed, "node_modules"));
+    await writeFile(
+      join(typed, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          target: "ESNext",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          strict: true,
+          noEmit: true,
+          skipLibCheck: true,
+        },
+        include: ["use-build.ts"],
+      }),
+    );
+    await writeFile(
+      join(typed, "use-build.ts"),
+      `import {
+  build,
+  check,
+  HinoteError,
+  isHinoteError,
+  type BuildFile,
+  type BuildOptions,
+  type BuildResult,
+  type CheckResult,
+} from "hinote/build";
+
+const options: BuildOptions = { outDir: "out", presenter: true };
+export async function run(): Promise<{
+  built: BuildResult;
+  checked: CheckResult;
+  first: BuildFile | undefined;
+}> {
+  const checked = await check("deck.tsx");
+  const built = await build("deck.tsx", options);
+  if (isHinoteError(new HinoteError("x", { code: "test" }))) {
+    return { built, checked, first: built.files[0] };
+  }
+  return { built, checked, first: undefined };
+}
+`,
+    );
+    const tsc = Bun.spawnSync(
+      [join(workspace, "node_modules/.bin/tsc"), "-p", "tsconfig.json"],
+      { cwd: typed, stdout: "pipe", stderr: "pipe" },
+    );
+    expect(tsc.stdout.toString()).toBe("");
+    expect(tsc.exitCode).toBe(0);
+  }, 30_000);
+
   test("the CLI resolves import.meta.url, import.meta.resolve, and createRequire under Node", async () => {
     await mkdir(join(app, "node_modules/@test-scope/fake-font"), {
       recursive: true,

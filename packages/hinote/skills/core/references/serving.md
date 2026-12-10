@@ -84,6 +84,32 @@ A page follows the presenter only when it is served with the presenter on too, s
 
 - A served page holds one slide, so printing it prints that slide. To make a PDF of every slide, print the `--single` file and save as PDF: one page per slide at canvas size, every step shown. `hinote snapshot` writes a PNG of each slide.
 
+## From code (`hinote/build`)
+
+To build or check a deck from a script, Vite plugin, or Astro content loader without spawning the CLI, import `build` and `check` from `hinote/build`:
+
+```ts
+import { build, check, isHinoteError } from "hinote/build";
+
+const checked = await check("slides/talk/deck.tsx");
+if (!checked.ok) console.error(checked.problems);
+
+// Write to disk, including presenter pages:
+const written = await build("slides/talk/deck.tsx", {
+  outDir: "dist/slides/talk",
+  presenter: true,
+});
+
+// Or keep everything in memory (path + string | Uint8Array):
+const inMemory = await build("slides/talk/deck.tsx");
+```
+
+- `outDir`: directory to write the output into. Omit it to get every generated page, runtime file, bundled `<Script>`, and referenced asset in `result.files` without writing to disk. Each entry has `{ path, content }` with `path` relative to the output root (`"index.html"`, `"_hinote/deck.css"`, `"images/a.png"`) and `content` as `string` for text or `Uint8Array` for assets.
+- `presenter`: `true` includes `presenter.html` and `presenter/2.html`, `false` leaves them out even if `HINOTE_PRESENTER=1` is set; omitted follows `HINOTE_PRESENTER=1`.
+- `single`: builds one `index.html` that opens without a server, with referenced assets alongside it. With `embed: true`, assets are inlined as `data:` URLs.
+- `result.problems` and `result.warnings` have the same shape as `check()` (`hinote check --json`).
+- Invalid options or deck, render, and `<Script>` bundle errors throw `HinoteError` with `code` and `hint` (exported with `isHinoteError`).
+
 ## Output of each command
 
 - `build`: every route the deck answers, written by Hono's static site generation: `1.html`, `2.html`, `3.html` for the slides and `index.html` for the root, the stylesheet and runtime they share in `_hinote/`, and the files the slides refer to. Files from directories listed in `document.assets` or `--assets` are copied into `_hinote/assets/` and their references in HTML and CSS are rewritten to point there. A host answers `/3` with `3.html`, as GitHub Pages, Cloudflare Pages, and Netlify do (Vercel with `cleanUrls`). Pages link relative to the deck root, so the site works under any path, such as a GitHub Pages project site. Moving between slides fetches them, so the site must be served; opened from disk it shows only the first slide. With `--presenter` (or `HINOTE_PRESENTER=1` in the environment) it also writes `presenter.html` and `presenter/3.html` for each slide, synced with the audience pages between windows of one browser with `BroadcastChannel`; anyone can open them and read the notes. `--no-presenter` leaves them out even when `HINOTE_PRESENTER=1` is set.

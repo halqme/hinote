@@ -1,7 +1,15 @@
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  join,
+  posix,
+  resolve,
+  sep,
+} from "node:path";
 
 export const ASSETS_DIR = "_hinote/assets";
 
@@ -223,6 +231,40 @@ export function decode(text: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
+}
+
+export type ReadAsset = {
+  path: string;
+  source: string;
+  content: Uint8Array;
+};
+
+export async function readAssets(
+  html: string,
+  deckDir: string,
+  allowedRoots: readonly string[] = [],
+): Promise<ReadAsset[]> {
+  const seen = new Set<string>();
+  const assets: ReadAsset[] = [];
+  for (const refPath of referencedPaths(html)) {
+    const resolved = resolveAsset(deckDir, allowedRoots, refPath);
+    if (resolved.status !== "inside" && resolved.status !== "allowed") continue;
+    const normalized =
+      resolved.status === "inside"
+        ? posix
+            .normalize(decodeURIComponent(refPath).replaceAll("\\", "/"))
+            .replace(/^\.\//, "")
+        : resolved.outputPath;
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    const data = await readFile(resolved.path);
+    assets.push({
+      path: normalized,
+      source: resolved.path,
+      content: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    });
+  }
+  return assets;
 }
 
 export function rewriteHtmlUrls(

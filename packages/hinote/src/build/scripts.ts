@@ -46,6 +46,7 @@ export async function bundleScripts(html: string): Promise<Scripts> {
       const files = [...sources.keys()].map((path) => basename(path));
       throw new HinoteError(
         `Could not bundle <Script> ${files.join(", ")}: ${message}`,
+        { code: "script" },
       );
     }
   const entries = new Map<string, string>();

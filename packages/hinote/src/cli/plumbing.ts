@@ -1,30 +1,22 @@
 // The steps the everyday commands are made of. Each does one thing, reads a
 // deck or HTML, and writes text or HTML that the next step can take, so an
 // agent can run them one at a time to see where something goes wrong.
-import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { text as readText } from "node:stream/consumers";
 
+import { resolveAsset, resolveAssetRoots } from "../build/assets.ts";
 import {
-  type AnyHinote,
-  defaultTheme,
-  mergeTheme,
-  stepsIn,
-  transitionName,
-  voidElements,
-} from "@hinotejs/core/internal";
-
-import {
-  decode,
-  referencedPaths,
-  remoteUrls,
-  resolveAsset,
-  resolveAssetRoots,
-} from "../build/assets.ts";
+  checkDeck,
+  describeSlides,
+  type MarkupWarning,
+  markupWarnings,
+  pathsNotServedByDeck,
+  type SlideInfo,
+} from "../build/check.ts";
 import { deckPath, loadDeckFile } from "../build/load.ts";
-import { bundleScripts, inlineScripts } from "../build/scripts.ts";
-import { HinoteError, isHinoteError, UsageError } from "../errors.ts";
+import { inlineScripts } from "../build/scripts.ts";
+import { HinoteError, UsageError } from "../errors.ts";
 import {
   type FlagSpec,
   numberFlag,
@@ -32,12 +24,8 @@ import {
   stringListFlag,
 } from "./args.ts";
 import type { Command } from "./command.ts";
-import {
-  type ContrastWarning,
-  contrastWarningsForTheme,
-  markupContrastWarnings,
-} from "./contrast.ts";
-import { conventionProblems } from "./conventions.ts";
+
+export { describeSlides, markupWarnings, type MarkupWarning, type SlideInfo };
 
 export const DECK_ARG = "[deck.tsx]";
 
@@ -128,141 +116,6 @@ function emit(out: Parameters<Command["run"]>[1], html: string, file?: string) {
   }
   const output = resolve(file);
   return writeOutput(output, html).then(() => out.result({ output }, output));
-}
-
-export type SlideInfo = {
-  // Counted from 1, as in the URL /3.
-  number: number;
-  // What <Link to> names it by.
-  id?: string;
-  // The section of each nested Hinote around it, outermost first.
-  sections?: string[];
-  title?: string;
-  notes?: string;
-  // Key presses that reveal a step before the slide moves on.
-  steps: number;
-  class?: string;
-  transition?: string;
-  // Relative paths the slide loads, as written.
-  files: string[];
-  // Files it loads from the network, which a built page shows only online.
-  remote?: string[];
-  // Why the slide did not render, and the code and hint of an error that
-  // carries them, such as one a component threw.
-  error?: string;
-  errorCode?: string;
-  errorHint?: string;
-  // What renders but is likely not what was meant.
-  warnings?: MarkupWarning[];
-};
-
-export type MarkupWarning = { code: string; message: string; hint: string };
-
-// A <Step> left as a <div> directly inside a list makes the list invalid
-// HTML: a list holds only <li>.
-export function markupWarnings(html: string): MarkupWarning[] {
-  const stack: string[] = [];
-  let found = false;
-  for (const [, close, name = "", attributes = "", self] of html.matchAll(
-    /<(\/?)([a-z][a-z0-9-]*)\b([^>]*?)(\/?)>/g,
-  )) {
-    if (close) {
-      const at = stack.lastIndexOf(name);
-      if (at >= 0) stack.length = at;
-      continue;
-    }
-    const parent = stack.at(-1);
-    if (
-      (parent === "ul" || parent === "ol") &&
-      name !== "li" &&
-      /\sdata-hinote-step=/.test(attributes)
-    )
-      found = true;
-    if (!self && !voidElements.has(name)) stack.push(name);
-  }
-  return found
-    ? [
-        {
-          code: "step-in-list",
-          message:
-            "A <Step> inside a list renders as a <div>, which a list cannot hold.",
-          hint: 'Write <Step as="li"> for a list item.',
-        },
-      ]
-    : [];
-}
-
-// Errors any code can throw, read back with what to do about them.
-function renderHint(message: string): string | undefined {
-  if (message.includes("hinote is not defined"))
-    return "hinote exists only in the page. Use the one a client module gets, clientModule(import.meta.url, (hinote) => { ... }). See: hinote skills get core --ref client";
-  if (/Invalid URL/.test(message))
-    return 'new URL() with a relative path needs a base: new URL("./data.json", import.meta.url).';
-  return undefined;
-}
-
-// Renders each slide by itself and reads back what a person would see.
-export async function describeSlides(deck: AnyHinote): Promise<SlideInfo[]> {
-  const rendered = await deck.renderEach();
-  return deck.slides.map((slide, index) => {
-    const result = rendered[index] ?? { error: "not rendered" };
-    const transition = slide.options.transition ?? deck.config.transition;
-    const info: SlideInfo = {
-      number: index + 1,
-      ...(slide.options.id ? { id: slide.options.id } : {}),
-      ...(slide.sections?.length ? { sections: [...slide.sections] } : {}),
-      title: slide.options.title,
-      notes: slide.options.notes,
-      steps: 0,
-      class: slide.options.class,
-      transition: transition && transitionName(transition),
-      files: [],
-    };
-    if ("error" in result) {
-      const error = result.error;
-      info.error = error instanceof Error ? error.message : String(error);
-      if (isHinoteError(error)) {
-        if (error.code !== "error") info.errorCode = error.code;
-        if (error.hint) info.errorHint = error.hint;
-      }
-      return info;
-    }
-    const body = result.html.slice(result.html.indexOf('<div id="deck"'));
-    info.title ??= firstHeading(body);
-    info.steps = stepsIn(body).size;
-    const theme = mergeTheme(
-      mergeTheme(defaultTheme, deck.config.theme),
-      slide.options.theme,
-    );
-    const warnings = [
-      ...markupWarnings(body),
-      ...markupContrastWarnings(body, theme),
-    ];
-    if (warnings.length > 0) info.warnings = warnings;
-    info.files = pathsNotServedByDeck(deck, result.html);
-    const remote = remoteUrls(result.html);
-    if (remote.length > 0) info.remote = remote;
-    return info;
-  });
-}
-
-function pathsNotServedByDeck(deck: AnyHinote, html: string): string[] {
-  const routes = new Set(
-    deck.routes
-      .filter((route) => route.method === "GET" || route.method === "ALL")
-      .map((route) => route.path),
-  );
-  return referencedPaths(html).filter(
-    (path) => !routes.has(new URL(path, "http://deck/").pathname),
-  );
-}
-
-function firstHeading(html: string): string | undefined {
-  const match = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/i.exec(html);
-  const text = decode((match?.[2] ?? "").replace(/<[^>]*>/g, ""))
-    .replace(/\s+/g, " ")
-    .trim();
-  return text || undefined;
 }
 
 const PAGES = ["view", "presenter", "static"] as const;
@@ -436,43 +289,6 @@ export const inspect: Command = {
   },
 };
 
-type Problem = {
-  code: string;
-  message: string;
-  slides?: number[];
-  hint?: string;
-};
-
-// Effective colors after default → deck → slide (nested Hinotes already merged
-// into each slide's theme). Group identical failures across slides.
-function themeContrastWarnings(deck: AnyHinote): ContrastWarning[] {
-  const base = mergeTheme(defaultTheme, deck.config.theme);
-  const groups = new Map<string, ContrastWarning>();
-  for (let i = 0; i < deck.slides.length; i++) {
-    const theme = mergeTheme(base, deck.slides[i]!.options.theme);
-    const number = i + 1;
-    for (const warning of contrastWarningsForTheme(theme)) {
-      const key = `${warning.message}\0${warning.hint}`;
-      const existing = groups.get(key);
-      if (existing) existing.slides.push(number);
-      else groups.set(key, { ...warning, slides: [number] });
-    }
-  }
-  return [...groups.values()];
-}
-
-// The numbers of the slides each key belongs to, in order of first appearance.
-function slidesBy(
-  slides: SlideInfo[],
-  keys: (slide: SlideInfo) => string[],
-): Map<string, number[]> {
-  const found = new Map<string, number[]>();
-  for (const slide of slides)
-    for (const key of keys(slide))
-      found.set(key, [...(found.get(key) ?? []), slide.number]);
-  return found;
-}
-
 export const check: Command = {
   name: "check",
   group: "plumbing",
@@ -512,92 +328,15 @@ Exits 1 when there is a problem, so it can gate a build: hinote check && hinote 
     "hinote check && hinote build",
   ],
   async run(args, out) {
-    const file = deckPath(args.positionals[0]);
-    const problems: Problem[] = [];
-    const warnings: (
-      ContrastWarning | (MarkupWarning & { slides: number[] })
-    )[] = [];
-    let count = 0;
-    try {
-      const deck = await loadDeckFile(file);
-      const slides = await describeSlides(deck);
-      count = slides.length;
-      const markup = new Map<
-        string,
-        { warning: MarkupWarning; slides: number[] }
-      >();
-      for (const slide of slides)
-        for (const warning of slide.warnings ?? []) {
-          const key = `${warning.code}\0${warning.message}`;
-          const seen = markup.get(key) ?? { warning, slides: [] };
-          seen.slides.push(slide.number);
-          markup.set(key, seen);
-        }
-      for (const { warning, slides: numbers } of markup.values())
-        warnings.push({ ...warning, slides: numbers });
-      for (const [url, numbers] of slidesBy(slides, (s) => s.remote ?? []))
-        warnings.push({
-          code: "remote-file",
-          message: `"${url}" is loaded from the network, so the built page shows it only while online.`,
-          slides: numbers,
-          hint: "Save the file next to the deck and load it by a relative path; hinote build copies it, and build --embed puts it in the HTML.",
-        });
-      for (const slide of slides)
-        if (slide.error)
-          problems.push({
-            code: slide.errorCode ?? "render",
-            message: slide.error,
-            slides: [slide.number],
-            hint: slide.errorHint ?? renderHint(slide.error),
-          });
-      const deckDir = dirname(file);
-      const allowedRoots = resolveAssetRoots(
-        deckDir,
-        deck.config.document?.assets,
-        stringListFlag(args, "assets"),
-      );
-      for (const [path, numbers] of slidesBy(slides, (s) => s.files)) {
-        const resolved = resolveAsset(deckDir, allowedRoots, path);
-        if (resolved.status === "outside")
-          problems.push({
-            code: "outside-asset",
-            message: `"${path}" is outside ${deckDir} and not in any allowed asset directory.`,
-            slides: numbers.length === slides.length ? undefined : numbers,
-            hint: 'Add its directory to document.assets in new Hinote({ document: { assets: ["..."] } }), or pass --assets <dir>.',
-          });
-        else if (resolved.status === "missing")
-          problems.push({
-            code: "missing-file",
-            message: `"${path}" is not in ${deckDir}.`,
-            // The deck's own CSS reaches every slide; name it once.
-            slides: numbers.length === slides.length ? undefined : numbers,
-            hint: "Paths are relative to the deck file, and must stay inside its directory or document.assets.",
-          });
-      }
-      if (problems.every((p) => p.code !== "render"))
-        await bundleScripts(await deck.render()).catch((error) => {
-          if (!isHinoteError(error)) throw error;
-          problems.push({ code: "script", message: error.message });
-        });
-      for (const warning of themeContrastWarnings(deck)) warnings.push(warning);
-    } catch (error) {
-      if (!isHinoteError(error)) throw error;
-      problems.push({
-        code: error.code,
-        message: error.message,
-        hint: error.hint,
-      });
-    }
-    // Read the source even when the deck failed to load: flattening a deck is
-    // often why the array is rejected, and that hint is the one to follow.
-    if (existsSync(file))
-      for (const problem of conventionProblems(file)) problems.push(problem);
-    const ok = problems.length === 0;
+    const { ok, file, slides, problems, warnings } = await checkDeck(
+      args.positionals[0],
+      { assets: stringListFlag(args, "assets") },
+    );
     const lines =
       ok && warnings.length === 0
-        ? `ok: ${count} slides, no problems`
+        ? `ok: ${slides} slides, no problems`
         : issueLines(problems, warnings);
-    out.result({ file, slides: count, problems, warnings }, lines, ok);
+    out.result({ file, slides, problems, warnings }, lines, ok);
     return ok ? 0 : 1;
   },
 };
