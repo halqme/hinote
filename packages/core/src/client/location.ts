@@ -5,7 +5,8 @@ import type { Role } from "./player.ts";
 // `app.route("/talk", deck)`, or written out by `hinote build` for a static
 // host under any path. Links name slides by number, never the root, since
 // `/talk/` with its trailing slash is not a route of a deck mounted at `/talk`.
-// The built single file keeps the slide in the hash (`#3`), since it is one page.
+// The built single file keeps the slide and step in the hash (`#3`, `#3.2`),
+// since it is one page.
 
 // The route of a slide, from the deck root.
 export function slideRoute(
@@ -41,8 +42,6 @@ export function baseHref(path: string, route: string): string {
   return depth === 0 ? "./" : "../".repeat(depth);
 }
 
-// The built single file keeps the position in the hash: `#3` is slide 3 with
-// no step revealed, `#3.2` is slide 3 with two steps revealed.
 export function parseHash(
   hash: string,
 ): { slide: number; step: number } | undefined {
@@ -58,7 +57,6 @@ export function slideHash(slide: number, step = 0): string {
   return step > 0 ? `#${slide + 1}.${step}` : `#${slide + 1}`;
 }
 
-// Served pages keep the slide in the path and the reveal in `?step=`.
 export function parseStepQuery(search: string): number {
   const params = new URLSearchParams(
     search.startsWith("?") ? search.slice(1) : search,

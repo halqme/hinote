@@ -1056,7 +1056,6 @@ test("dev on the network keeps presenter and sync off unless both env vars are s
     const off = await start(deck, {});
     expect(off.html).toContain("lan");
     expect(off.presenter).toBe(404);
-    // Dev still reloads open pages; page sync with the presenter stays off.
     expect(off.html).toContain('data-sync="reload"');
     expect(off.out).toContain("to the network");
     expect(off.out).toContain("HINOTE_PRESENTER=1 HINOTE_SYNC=1");

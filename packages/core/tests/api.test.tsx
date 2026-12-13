@@ -2011,7 +2011,6 @@ describe("deck as a Hono app", () => {
       expect(await (await deck.request("/presenter")).text()).toContain(
         "secret notes",
       );
-      // Presenter alone does not turn sync on.
       expect(await (await deck.request("/")).text()).not.toContain("data-sync");
       const off = new Hono()
         .use(presenter({ enabled: false }))
@@ -2068,7 +2067,6 @@ describe("deck as a Hono app", () => {
     expect(await (await app.request("/talk/1")).text()).toContain(
       'data-sync="server"',
     );
-    // Auth only opens /presenter; audience routes still sync without notes.
     expect(await (await app.request("/talk/whoami", speaker)).text()).toBe(
       "false:true",
     );
