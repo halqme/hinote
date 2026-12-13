@@ -115,4 +115,4 @@ By default, `hinote build` writes only the audience pages; presenter routes (`pr
 
 Presenter pages are written only when `HINOTE_PRESENTER=1` is set in the environment during `hinote build`. On a static host, anyone who knows `/slides/<name>/presenter` can open those files and read every speaker note — static files have no authentication.
 
-Leave `HINOTE_PRESENTER` unset in CI and production builds unless you intentionally want speaker notes public. Keep `HINOTE_PRESENTER=1` for local `hinote dev` (which turns it on automatically on localhost), or serve the deck from a server of your own with the `presenter()` middleware behind an auth check (see `--ref serving`).
+Leave `HINOTE_PRESENTER` unset in CI and production builds unless you intentionally want speaker notes public. Keep `HINOTE_PRESENTER=1` (and `HINOTE_SYNC=1`) for local `hinote dev` (which turns both on automatically on localhost), or serve the deck from a server of your own with `presenter()` behind an auth check and `sync()` for the audience (see `--ref serving`).

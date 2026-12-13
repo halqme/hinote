@@ -1008,9 +1008,12 @@ test("serve advances past busy ports only when fallback is enabled", async () =>
   }
 });
 
-test("dev on the network keeps the presenter off unless HINOTE_PRESENTER=1 is set", async () => {
+test("dev on the network keeps presenter and sync off unless both env vars are set", async () => {
   const dir = await tempDir();
-  const start = async (deck: string, flag: string | undefined) => {
+  const start = async (
+    deck: string,
+    env: { HINOTE_PRESENTER?: string; HINOTE_SYNC?: string },
+  ) => {
     const probe = Bun.serve({ port: 0, fetch: () => new Response() });
     const port = probe.port;
     await probe.stop(true);
@@ -1028,7 +1031,11 @@ test("dev on the network keeps the presenter off unless HINOTE_PRESENTER=1 is se
       ],
       {
         cwd: dir,
-        env: { ...process.env, HINOTE_PRESENTER: flag },
+        env: {
+          ...process.env,
+          HINOTE_PRESENTER: env.HINOTE_PRESENTER,
+          HINOTE_SYNC: env.HINOTE_SYNC,
+        },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -1046,14 +1053,24 @@ test("dev on the network keeps the presenter off unless HINOTE_PRESENTER=1 is se
   };
   try {
     const deck = `export default new Hinote().slide(() => <p>lan</p>)`;
-    const off = await start(deck, undefined);
+    const off = await start(deck, {});
     expect(off.html).toContain("lan");
     expect(off.presenter).toBe(404);
+    expect(off.html).toContain('data-sync="reload"');
     expect(off.out).toContain("to the network");
-    expect(off.out).toContain("HINOTE_PRESENTER=1");
+    expect(off.out).toContain("HINOTE_PRESENTER=1 HINOTE_SYNC=1");
 
-    const on = await start(deck, "1");
+    const notesOnly = await start(deck, { HINOTE_PRESENTER: "1" });
+    expect(notesOnly.presenter).toBe(200);
+    expect(notesOnly.html).toContain('data-sync="reload"');
+    expect(notesOnly.out).toContain("HINOTE_SYNC=1");
+
+    const on = await start(deck, {
+      HINOTE_PRESENTER: "1",
+      HINOTE_SYNC: "1",
+    });
     expect(on.presenter).toBe(200);
+    expect(on.html).toContain('data-sync="server"');
     expect(on.out).toContain("/presenter");
   } finally {
     await rm(dir, { recursive: true, force: true });

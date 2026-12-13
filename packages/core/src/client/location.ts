@@ -5,7 +5,8 @@ import type { Role } from "./player.ts";
 // `app.route("/talk", deck)`, or written out by `hinote build` for a static
 // host under any path. Links name slides by number, never the root, since
 // `/talk/` with its trailing slash is not a route of a deck mounted at `/talk`.
-// The built single file keeps the slide in the hash (`#3`), since it is one page.
+// The built single file keeps the slide and step in the hash (`#3`, `#3.2`),
+// since it is one page.
 
 // The route of a slide, from the deck root.
 export function slideRoute(
@@ -41,11 +42,41 @@ export function baseHref(path: string, route: string): string {
   return depth === 0 ? "./" : "../".repeat(depth);
 }
 
-export function parseHash(hash: string): number | undefined {
-  const match = /^#(\d+)$/.exec(hash);
-  return match ? Number(match[1]) - 1 : undefined;
+export function parseHash(
+  hash: string,
+): { slide: number; step: number } | undefined {
+  const match = /^#(\d+)(?:\.(\d+))?$/.exec(hash);
+  if (!match) return undefined;
+  return {
+    slide: Number(match[1]) - 1,
+    step: match[2] === undefined ? 0 : Number(match[2]),
+  };
 }
 
-export function slideHash(slide: number): string {
-  return `#${slide + 1}`;
+export function slideHash(slide: number, step = 0): string {
+  return step > 0 ? `#${slide + 1}.${step}` : `#${slide + 1}`;
+}
+
+export function parseStepQuery(search: string): number {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  const raw = params.get("step");
+  if (raw === null || raw === "") return 0;
+  const step = Number(raw);
+  return Number.isInteger(step) && step >= 0 ? step : 0;
+}
+
+export function withStepQuery(
+  pathname: string,
+  search: string,
+  step: number,
+): string {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  params.delete("step");
+  if (step > 0) params.set("step", String(step));
+  const query = params.toString();
+  return query === "" ? pathname : `${pathname}?${query}`;
 }

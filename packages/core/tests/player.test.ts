@@ -3,10 +3,12 @@ import { describe, expect, test } from "bun:test";
 import {
   baseHref,
   parseHash,
+  parseStepQuery,
   rootRoute,
   slideHash,
   slideHref,
   slideRoute,
+  withStepQuery,
 } from "../src/client/location.ts";
 import {
   createPlayer,
@@ -226,10 +228,23 @@ describe("location", () => {
     expect(baseHref("/presenter/2/", "/presenter/2/")).toBe("../../");
   });
 
-  test("the built file keeps the slide in the hash", () => {
-    expect(parseHash(slideHash(4))).toBe(4);
+  test("the built file keeps the slide and step in the hash", () => {
+    expect(parseHash(slideHash(4))).toEqual({ slide: 4, step: 0 });
+    expect(parseHash(slideHash(2, 2))).toEqual({ slide: 2, step: 2 });
+    expect(parseHash("#3.2")).toEqual({ slide: 2, step: 2 });
     expect(parseHash("")).toBeUndefined();
-    expect(parseHash("#3.2")).toBeUndefined();
+    expect(parseHash("#3.x")).toBeUndefined();
+  });
+
+  test("served pages keep the reveal in ?step=", () => {
+    expect(parseStepQuery("")).toBe(0);
+    expect(parseStepQuery("?step=2")).toBe(2);
+    expect(parseStepQuery("?foo=1&step=3")).toBe(3);
+    expect(parseStepQuery("?step=-1")).toBe(0);
+    expect(withStepQuery("/3", "", 0)).toBe("/3");
+    expect(withStepQuery("/3", "?step=2", 0)).toBe("/3");
+    expect(withStepQuery("/3/", "?x=1", 2)).toBe("/3/?x=1&step=2");
+    expect(withStepQuery("/3", "?step=9&x=1", 2)).toBe("/3?x=1&step=2");
   });
 });
 
