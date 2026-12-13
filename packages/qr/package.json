@@ -38,11 +38,13 @@
   },
   "dependencies": {
     "@hinotejs/shared": "workspace:^",
-    "hono": "catalog:",
     "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "jsqr": "^1.4.0"
+  },
+  "peerDependencies": {
+    "hono": "catalog:"
   }
 }

@@ -38,7 +38,9 @@
   },
   "dependencies": {
     "@hinotejs/shared": "workspace:^",
-    "beautiful-mermaid": "^1.1.3",
+    "beautiful-mermaid": "^1.1.3"
+  },
+  "peerDependencies": {
     "hono": "catalog:"
   }
 }

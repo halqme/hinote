@@ -41,7 +41,9 @@
   },
   "dependencies": {
     "@hinotejs/shared": "workspace:^",
-    "@pierre/highlights": "^0.6.0",
+    "@pierre/highlights": "^0.6.0"
+  },
+  "peerDependencies": {
     "hono": "catalog:"
   }
 }

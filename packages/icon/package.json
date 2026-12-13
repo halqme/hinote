@@ -39,11 +39,13 @@
   "dependencies": {
     "@hinotejs/shared": "workspace:^",
     "@iconify/types": "^2.0.0",
-    "@iconify/utils": "^3.1.7",
-    "hono": "catalog:"
+    "@iconify/utils": "^3.1.7"
   },
   "devDependencies": {
     "@iconify-json/flat-color-icons": "^1.2.3",
     "@iconify-json/lucide": "^1.2.162"
+  },
+  "peerDependencies": {
+    "hono": "catalog:"
   }
 }

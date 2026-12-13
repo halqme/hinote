@@ -38,7 +38,9 @@
   },
   "dependencies": {
     "@d2lang/d2": "^0.3.0",
-    "@hinotejs/shared": "workspace:^",
+    "@hinotejs/shared": "workspace:^"
+  },
+  "peerDependencies": {
     "hono": "catalog:"
   }
 }

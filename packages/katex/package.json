@@ -38,7 +38,9 @@
   },
   "dependencies": {
     "@hinotejs/shared": "workspace:^",
-    "hono": "catalog:",
     "katex": "^0.19.1"
+  },
+  "peerDependencies": {
+    "hono": "catalog:"
   }
 }
