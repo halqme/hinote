@@ -176,7 +176,7 @@ Without --port it tries 4321 and advances to the next free port if it is in use.
 
 With --json it prints one {"event", "data"} line per event: listening (the URLs), notice (a warning, such as serving the network or switching from a busy port), reloaded, and reload-failed (the error).
 
---host 0.0.0.0 serves the network too. Every file in the deck directory can then be fetched, and the presenter view stays off unless HINOTE_PRESENTER=1 is set.`,
+--host 0.0.0.0 serves the network too. Every file in the deck directory can then be fetched, and the presenter view and sync stay off unless HINOTE_PRESENTER=1 and HINOTE_SYNC=1 are set.`,
   flags: {
     port: {
       type: "number",
@@ -213,12 +213,17 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
     // Only this machine by default. --host 0.0.0.0 lets a phone or another
     // laptop on the network open the deck and follow along.
     const host = stringFlag(args, "host") ?? "127.0.0.1";
-    // The presenter view, sync, and pointer are for presenting from this
-    // machine. On localhost dev turns them on; on the network they stay off
-    // unless HINOTE_PRESENTER=1 was set by hand, since anyone who can reach
-    // the server could read the notes and drive the slides.
-    if (isLoopback(host)) process.env.HINOTE_PRESENTER = "1";
+    // The presenter view and page sync are for presenting from this machine.
+    // On localhost dev turns both on; on the network they stay off unless set
+    // by hand, since anyone who can reach the server could read the notes and
+    // drive the slides. They are separate switches so a host can gate notes
+    // without stopping audience pages from following.
+    if (isLoopback(host)) {
+      process.env.HINOTE_PRESENTER = "1";
+      process.env.HINOTE_SYNC = "1";
+    }
     const presenting = process.env.HINOTE_PRESENTER === "1";
+    const syncing = process.env.HINOTE_SYNC === "1";
     const prepare = async (loaded: AnyHinote) => {
       loaded.live = true;
       await serveScripts(loaded);
@@ -268,9 +273,13 @@ With --json it prints one {"event", "data"} line per event: listening (the URLs)
       notice(
         `Serving ${root} to the network: every file in it can be fetched.`,
       );
-      if (!presenting)
+      if (!presenting || !syncing)
         notice(
-          "The presenter view, sync, and pointer are off on the network. Run with HINOTE_PRESENTER=1 to turn them on.",
+          !presenting && !syncing
+            ? "The presenter view and sync are off on the network. Run with HINOTE_PRESENTER=1 HINOTE_SYNC=1 to turn them on."
+            : !presenting
+              ? "The presenter view is off on the network. Run with HINOTE_PRESENTER=1 to turn it on."
+              : "Sync and the pointer are off on the network. Run with HINOTE_SYNC=1 to turn them on.",
         );
     }
 

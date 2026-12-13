@@ -2,6 +2,11 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- The presenter view and page sync are separate switches. `presenter()` / `HINOTE_PRESENTER=1` gate `/presenter` and the notes; `sync()` / `HINOTE_SYNC=1` gate SSE, POST sync, `BroadcastChannel`, the pointer, and `data-sync` on audience pages. A host can put notes behind auth and still let the audience follow. `hinote dev` on localhost sets both; on the network set each by hand. A static `hinote build` with presenter pages still turns sync on with them so windows of one browser follow each other.
+- Served pages keep the step reveal in `?step=` (omitted when none are revealed), and the built single file keeps it in the hash (`#3.2`). A reload restores that position.
+
 ## 0.8.1
 
 - The audience view's previous and next icons and the full screen icon sit together in one translucent pill at the bottom left, so they no longer cover the middle of the slide or a page number at the bottom right. They stay in place over the slide while a transition moves it, instead of being wiped or faded with it, and show and hide together, staying while the pointer rests on them.

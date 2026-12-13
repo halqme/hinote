@@ -5,6 +5,7 @@
 export { isDeck } from "./deck/deck.ts";
 export type { AnyHinote, Canvas, Hinote } from "./deck/deck.ts";
 export { presenter } from "./deck/presenter.ts";
+export { sync } from "./deck/sync.ts";
 export { defaultTheme, mergeTheme } from "./deck/theme.ts";
 export { transitionName } from "./deck/transition.ts";
 export { stepsIn } from "./components/step.tsx";

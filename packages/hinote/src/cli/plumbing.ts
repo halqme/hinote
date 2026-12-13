@@ -254,6 +254,7 @@ export const inspect: Command = {
       aspect: deck.config.document?.aspect ?? "16:9",
       canvas: deck.canvas,
       presenter: process.env.HINOTE_PRESENTER === "1",
+      sync: process.env.HINOTE_SYNC === "1",
       slides,
     };
     // Slides indent under the sections of their nested Hinotes, each named

@@ -20,6 +20,7 @@ import { type CssInput, type CssSource, parseCss } from "./css.ts";
 import type { StyleLayer } from "./css.ts";
 import { syncHub } from "./hub.ts";
 import { presenter } from "./presenter.ts";
+import { sync } from "./sync.ts";
 import {
   CLIENT_SCRIPT,
   type DeckInput,
@@ -576,6 +577,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     syncHub().reloadAll();
 
     this.use(presenter());
+    this.use(sync());
     this.use(
       hinote({
         document: options.document,
@@ -613,7 +615,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
 
     // A stream has no end, so it is not a file `hinote build` can write.
     this.get("/_hinote/events", disableSSG(), (c) => {
-      if (!c.var.presenter && !this.live) return c.notFound();
+      if (!c.var.sync && !this.live) return c.notFound();
       const id = c.req.query("id") ?? crypto.randomUUID();
       const channel = c.req.query("channel") ?? "";
       return streamSSE(c, async (stream) => {
@@ -637,7 +639,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     // the body is not read, so the message is refused.
     this.post(
       "/_hinote/sync",
-      (c, next) => (c.var.presenter ? next() : c.notFound()),
+      (c, next) => (c.var.sync ? next() : c.notFound()),
       bodyLimit({
         maxSize: MAX_MESSAGE_BYTES,
         onError: (c) => c.body(null, 413),
@@ -766,9 +768,8 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
   // The handler of a slide's route.
   #page(role: Role, index: number, route: string) {
     return async (c: Context) => {
-      const presenting = c.var.presenter;
-      if (role === "presenter" && !presenting) return c.notFound();
-      const sync: Sync | undefined = presenting
+      if (role === "presenter" && !c.var.presenter) return c.notFound();
+      const syncMode: Sync | undefined = c.var.sync
         ? // Written out for a static host, pages have no server to sync
           // through, so windows of one browser talk directly.
           isSSGContext(c)
@@ -779,7 +780,7 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
           : undefined;
       const base = baseHref(c.req.path, route);
       return c.html(
-        await this.#html(role, index, base, sync, c.var.document),
+        await this.#html(role, index, base, syncMode, c.var.document),
         200,
         {
           "cache-control": "no-store",
@@ -841,12 +842,12 @@ export class Hinote<E extends HinoteEnv = {}> extends Hono<E> {
     role: Role,
     index: number,
     base: string,
-    sync: Sync | undefined,
+    syncMode: Sync | undefined,
     document: DocumentOptions | undefined,
   ) {
-    const key = `${role} ${index} ${base} ${sync} ${JSON.stringify(document ?? null)}`;
+    const key = `${role} ${index} ${base} ${syncMode} ${JSON.stringify(document ?? null)}`;
     return cached(this.#pages, key, () =>
-      this.renderSlide(index, role, { base, sync, document }).then(
+      this.renderSlide(index, role, { base, sync: syncMode, document }).then(
         (rendered) => {
           // A file no build named in the import map: the browser cannot load
           // it, so the script would never run.

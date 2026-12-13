@@ -41,11 +41,44 @@ export function baseHref(path: string, route: string): string {
   return depth === 0 ? "./" : "../".repeat(depth);
 }
 
-export function parseHash(hash: string): number | undefined {
-  const match = /^#(\d+)$/.exec(hash);
-  return match ? Number(match[1]) - 1 : undefined;
+// The built single file keeps the position in the hash: `#3` is slide 3 with
+// no step revealed, `#3.2` is slide 3 with two steps revealed.
+export function parseHash(
+  hash: string,
+): { slide: number; step: number } | undefined {
+  const match = /^#(\d+)(?:\.(\d+))?$/.exec(hash);
+  if (!match) return undefined;
+  return {
+    slide: Number(match[1]) - 1,
+    step: match[2] === undefined ? 0 : Number(match[2]),
+  };
 }
 
-export function slideHash(slide: number): string {
-  return `#${slide + 1}`;
+export function slideHash(slide: number, step = 0): string {
+  return step > 0 ? `#${slide + 1}.${step}` : `#${slide + 1}`;
+}
+
+// Served pages keep the slide in the path and the reveal in `?step=`.
+export function parseStepQuery(search: string): number {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  const raw = params.get("step");
+  if (raw === null || raw === "") return 0;
+  const step = Number(raw);
+  return Number.isInteger(step) && step >= 0 ? step : 0;
+}
+
+export function withStepQuery(
+  pathname: string,
+  search: string,
+  step: number,
+): string {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  params.delete("step");
+  if (step > 0) params.set("step", String(step));
+  const query = params.toString();
+  return query === "" ? pathname : `${pathname}?${query}`;
 }
