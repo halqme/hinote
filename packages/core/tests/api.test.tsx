@@ -21,7 +21,6 @@ import {
   Play,
   presenter,
   Progress,
-  sync,
   References,
   Row,
   Script,
@@ -29,6 +28,7 @@ import {
   SectionDots,
   States,
   Step,
+  sync,
   Table,
   themes,
 } from "../src/index.ts";
@@ -2072,9 +2072,7 @@ describe("deck as a Hono app", () => {
     expect(await (await app.request("/talk/whoami", speaker)).text()).toBe(
       "false:true",
     );
-    expect(await (await app.request("/talk/whoami")).text()).toBe(
-      "false:true",
-    );
+    expect(await (await app.request("/talk/whoami")).text()).toBe("false:true");
   });
 
   test("presenter() and sync() take only enabled, true or false", () => {

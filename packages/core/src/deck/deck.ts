@@ -20,7 +20,6 @@ import { type CssInput, type CssSource, parseCss } from "./css.ts";
 import type { StyleLayer } from "./css.ts";
 import { syncHub } from "./hub.ts";
 import { presenter } from "./presenter.ts";
-import { sync } from "./sync.ts";
 import {
   CLIENT_SCRIPT,
   type DeckInput,
@@ -40,6 +39,7 @@ import {
   type SlideOptions,
   type SlideRender,
 } from "./slide.ts";
+import { sync } from "./sync.ts";
 import { mergeTheme, parseTheme } from "./theme.ts";
 import { parseTransition, type Transition } from "./transition.ts";
 
