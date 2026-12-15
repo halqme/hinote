@@ -57,7 +57,7 @@
       "name": "@hinotejs/chart",
       "version": "0.8.1",
       "dependencies": {
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
         "@tanstack/charts": "^1.5.0",
       },
       "peerDependencies": {
@@ -68,7 +68,7 @@
       "name": "@hinotejs/code",
       "version": "0.8.1",
       "dependencies": {
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
         "@pierre/highlights": "^0.6.0",
       },
       "peerDependencies": {
@@ -78,10 +78,6 @@
     "packages/core": {
       "name": "@hinotejs/core",
       "version": "0.8.1",
-      "dependencies": {
-        "@hinotejs/shared": "workspace:^",
-        "@hinotejs/types": "workspace:^",
-      },
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
         "rolldown": "catalog:",
@@ -95,7 +91,7 @@
       "version": "0.8.1",
       "dependencies": {
         "@d2lang/d2": "^0.3.0",
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
       },
       "peerDependencies": {
         "hono": "catalog:",
@@ -122,7 +118,7 @@
       "name": "@hinotejs/icon",
       "version": "0.8.1",
       "dependencies": {
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
         "@iconify/types": "^2.0.0",
         "@iconify/utils": "^3.1.7",
       },
@@ -138,7 +134,7 @@
       "name": "@hinotejs/katex",
       "version": "0.8.1",
       "dependencies": {
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
         "katex": "^0.19.1",
       },
       "peerDependencies": {
@@ -149,7 +145,7 @@
       "name": "@hinotejs/mermaid",
       "version": "0.8.1",
       "dependencies": {
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
         "beautiful-mermaid": "^1.1.3",
       },
       "peerDependencies": {
@@ -160,7 +156,7 @@
       "name": "@hinotejs/qr",
       "version": "0.8.1",
       "dependencies": {
-        "@hinotejs/shared": "workspace:^",
+        "@hinotejs/core": "workspace:^",
         "uqr": "^0.1.3",
       },
       "devDependencies": {
@@ -170,17 +166,6 @@
       "peerDependencies": {
         "hono": "catalog:",
       },
-    },
-    "packages/shared": {
-      "name": "@hinotejs/shared",
-      "version": "0.8.1",
-      "dependencies": {
-        "@hinotejs/types": "workspace:^",
-      },
-    },
-    "packages/types": {
-      "name": "@hinotejs/types",
-      "version": "0.8.1",
     },
   },
   "catalog": {
@@ -287,10 +272,6 @@
     "@hinotejs/mermaid": ["@hinotejs/mermaid@workspace:packages/mermaid"],
 
     "@hinotejs/qr": ["@hinotejs/qr@workspace:packages/qr"],
-
-    "@hinotejs/shared": ["@hinotejs/shared@workspace:packages/shared"],
-
-    "@hinotejs/types": ["@hinotejs/types@workspace:packages/types"],
 
     "@hono/bun": ["@hono/bun@1.0.1", "", { "peerDependencies": { "hono": ">=4.13.9 || ^5.0.0-0" } }, "sha512-74m9j/JY6sPhjOnZZSSPFDRWWRVqO8jI7cDTrcjXP+qnlCMOu0BCLnjq31LrKsWGWW7SsRWDzqrf9vDfnwtStA=="],
 

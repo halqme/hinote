@@ -53,8 +53,6 @@ export type PackPaths = {
   hinote: string;
   code: string;
   core: string;
-  types: string;
-  shared: string;
 };
 
 export type ConsumerPackage = {
@@ -91,7 +89,7 @@ function fileDep(path: string) {
 
 // Adds hinote, @hinotejs/code, and the hono that hinote asks for to the deck's
 // other dependencies. packs sets overrides for the checkout tarballs: a packed
-// @hinotejs/code would otherwise ask npm for @hinotejs/shared.
+// @hinotejs/code would otherwise ask npm for @hinotejs/core.
 function consumerPackage(options: {
   name: string;
   dependencies: Record<string, string>;
@@ -122,8 +120,6 @@ function consumerPackage(options: {
   if (options.packs) {
     pkg.overrides = {
       "@hinotejs/core": fileDep(options.packs.core),
-      "@hinotejs/types": fileDep(options.packs.types),
-      "@hinotejs/shared": fileDep(options.packs.shared),
     };
   }
   return pkg;
@@ -320,7 +316,7 @@ function installConsumer(cwd: string, cacheRoot: string) {
 function packCheckout(dest: string): PackPaths {
   mkdirSync(dest, { recursive: true });
   const packs = {} as PackPaths;
-  for (const name of ["hinote", "core", "code", "types", "shared"] as const) {
+  for (const name of ["hinote", "core", "code"] as const) {
     const filename = join(dest, `${name}.tgz`);
     const packed = spawnSync(
       "bun",
@@ -381,8 +377,6 @@ function hinoteVersions(cwd: string) {
     hinote: readVersion(cwd, "hinote"),
     "@hinotejs/code": readVersion(cwd, "@hinotejs/code"),
     "@hinotejs/core": readVersion(cwd, "@hinotejs/core"),
-    "@hinotejs/types": readVersion(cwd, "@hinotejs/types"),
-    "@hinotejs/shared": readVersion(cwd, "@hinotejs/shared"),
   };
 }
 

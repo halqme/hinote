@@ -38,8 +38,8 @@
       "@hinotejs/core": ["./packages/core/src/index.ts"],
       "@hinotejs/core/client": ["./packages/core/src/client-global.ts"],
       "@hinotejs/core/internal": ["./packages/core/src/internal.ts"],
-      "@hinotejs/shared": ["./packages/shared/src/index.ts"],
-      "@hinotejs/types": ["./packages/types/index.d.ts"]
+      "@hinotejs/core/shared": ["./packages/core/src/shared.ts"],
+      "@hinotejs/core/types": ["./packages/core/src/types.ts"]
     }
   }
 }

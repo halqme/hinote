@@ -1,4 +1,4 @@
-import type { HinoteErrorLike } from "@hinotejs/types";
+import type { HinoteErrorLike } from "./types.ts";
 
 // An error hinote explains to whoever ran it, person or agent: what went
 // wrong, a stable `code` to match on, and a `hint` about what to do next.

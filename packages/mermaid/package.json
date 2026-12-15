@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinotejs/shared": "workspace:^",
+    "@hinotejs/core": "workspace:^",
     "beautiful-mermaid": "^1.1.3"
   },
   "peerDependencies": {

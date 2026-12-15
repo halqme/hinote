@@ -6,8 +6,6 @@ const packs: PackPaths = {
   hinote: "/packs/hinote.tgz",
   code: "/packs/code.tgz",
   core: "/packs/core.tgz",
-  types: "/packs/types.tgz",
-  shared: "/packs/shared.tgz",
 };
 
 const deck = {
@@ -16,12 +14,10 @@ const deck = {
   devDependencies: { esbuild: "^0.28.2" },
 };
 
-test("main installs the checkout tarballs, including @hinotejs/shared", () => {
+test("main installs the checkout tarballs, including @hinotejs/core", () => {
   const pkg = hinoteConsumer(deck, "main", packs, "^5.0.0");
   expect(pkg.overrides).toEqual({
     "@hinotejs/core": "file:/packs/core.tgz",
-    "@hinotejs/types": "file:/packs/types.tgz",
-    "@hinotejs/shared": "file:/packs/shared.tgz",
   });
   expect(pkg.dependencies).toEqual({
     katex: "^0.19.1",

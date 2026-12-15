@@ -15,5 +15,3 @@ The package and its guide are in [`packages/hinote`](packages/hinote/README.md).
 | [`@hinotejs/katex`](packages/katex)     | `<Math>`, LaTeX as MathML with KaTeX.                     |
 | [`@hinotejs/mermaid`](packages/mermaid) | `<Mermaid>`, Mermaid diagrams as SVG in the deck's theme. |
 | [`@hinotejs/qr`](packages/qr)           | `<Qr>`, a QR code as SVG, in the theme's colors or yours. |
-| [`@hinotejs/shared`](packages/shared)   | Code the `@hinotejs/*` packages share, not for decks.     |
-| [`@hinotejs/types`](packages/types)     | Types shared by `hinote` and the `@hinotejs/*` packages.  |

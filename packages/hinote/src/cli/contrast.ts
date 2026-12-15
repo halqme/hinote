@@ -121,7 +121,7 @@ export function contrastWarningsForTheme(
 }
 
 // The contrast a drawing on the slide asks for, written by a component as
-// `data-hinote-contrast` (ContrastCheck in @hinotejs/types), such as the colors
+// `data-hinote-contrast` (ContrastCheck in @hinotejs/core/types), such as the colors
 // a deck passes to <Qr>.
 export type MarkupContrast = {
   name: string;

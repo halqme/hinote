@@ -2,6 +2,10 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
+## Unreleased
+
+- Breaking: `@hinotejs/shared` and `@hinotejs/types` are part of `@hinotejs/core`, as `@hinotejs/core/shared` and `@hinotejs/core/types`. A deck imports neither; a component package of your own depends on `@hinotejs/core` and imports from there.
+
 ## 0.8.1
 
 - The audience view's previous and next icons and the full screen icon sit together in one translucent pill at the bottom left, so they no longer cover the middle of the slide or a page number at the bottom right. They stay in place over the slide while a transition moves it, instead of being wiped or faded with it, and show and hide together, staying while the pointer rests on them.

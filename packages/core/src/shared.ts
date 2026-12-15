@@ -1,4 +1,4 @@
-import type { HinoteErrorLike } from "@hinotejs/types";
+import type { HinoteErrorLike } from "./types.ts";
 
 // The error a @hinotejs/* package throws. hinote reports an error with this
 // name as its own, message and hint included, without the package importing

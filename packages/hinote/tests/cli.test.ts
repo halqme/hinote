@@ -1503,10 +1503,9 @@ test("skills has a guide for each package, and says when the deck has another ve
   inTempDir(async (dir) => {
     const list = JSON.parse((await run(["skills", "--json"], dir)).stdout);
     const names = list.data.map((s: { name: string }) => s.name);
-    // Every @hinotejs/* component package has its guide here; @hinotejs/shared is
-    // for the packages, not decks.
+    // Every @hinotejs/* component package has its guide here.
     const packages = (await readdir(resolve(repo, ".."))).filter(
-      (name) => !["hinote", "shared", "types"].includes(name),
+      (name) => name !== "hinote",
     );
     expect(packages.length).toBeGreaterThan(0);
     for (const name of packages) expect(names).toContain(name);

@@ -40,7 +40,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinotejs/shared": "workspace:^",
+    "@hinotejs/core": "workspace:^",
     "@pierre/highlights": "^0.6.0"
   },
   "peerDependencies": {

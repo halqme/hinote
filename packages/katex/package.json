@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinotejs/shared": "workspace:^",
+    "@hinotejs/core": "workspace:^",
     "katex": "^0.19.1"
   },
   "peerDependencies": {

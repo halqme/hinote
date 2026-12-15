@@ -1,7 +1,8 @@
-import type { HinoteClient, Observed, Position } from "@hinotejs/types";
 import type { Child } from "hono/jsx";
 import { Fragment, jsx, render } from "hono/jsx/dom";
 import { type ReadonlySignal, type Signal, signal } from "hono/jsx/signal";
+
+import type { HinoteClient, Observed, Position } from "../types.ts";
 
 const positions = new WeakMap<HinoteClient, ReadonlySignal<Position>>();
 

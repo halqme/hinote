@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinotejs/shared": "workspace:^",
+    "@hinotejs/core": "workspace:^",
     "@iconify/types": "^2.0.0",
     "@iconify/utils": "^3.1.7"
   },

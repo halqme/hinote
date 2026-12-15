@@ -29,18 +29,15 @@ test("layout values, step tags, gaps, and slides that would render wrong are typ
           strict: true,
           noEmit: true,
           skipLibCheck: true,
-          // @hinotejs/core's source imports with .ts and takes its shared types
-          // from the workspace.
+          // @hinotejs/core's source imports with .ts.
           allowImportingTsExtensions: true,
           types: ["bun"],
           paths: {
             "@hinotejs/core": [relative(dir, join(repo, "src/index.ts"))],
-            "@hinotejs/shared": [
-              relative(dir, join(repo, "../shared/src/index.ts")),
+            "@hinotejs/core/shared": [
+              relative(dir, join(repo, "src/shared.ts")),
             ],
-            "@hinotejs/types": [
-              relative(dir, join(repo, "../types/index.d.ts")),
-            ],
+            "@hinotejs/core/types": [relative(dir, join(repo, "src/types.ts"))],
           },
         },
         files: ["deck.tsx"],

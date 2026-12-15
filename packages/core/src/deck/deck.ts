@@ -1,5 +1,3 @@
-import { fnv1a } from "@hinotejs/shared";
-import type { ContentsEntry, Theme } from "@hinotejs/types";
 import { type Context, type Env, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { JSX } from "hono/jsx/jsx-runtime";
@@ -14,7 +12,9 @@ import { citationOrder, numberCitations } from "../components/cite.tsx";
 import { fileImports } from "../components/script.tsx";
 import { HinoteError } from "../errors.ts";
 import { isPlainObject } from "../guards.ts";
+import { fnv1a } from "../shared.ts";
 import { didYouMean } from "../suggest.ts";
+import type { ContentsEntry, Theme } from "../types.ts";
 import { contentsAt, outline } from "./contents.ts";
 import { type CssInput, type CssSource, parseCss } from "./css.ts";
 import type { StyleLayer } from "./css.ts";

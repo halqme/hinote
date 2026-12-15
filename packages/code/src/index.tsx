@@ -3,12 +3,12 @@ import {
   escapeAttribute,
   PackageError,
   sourceOf,
-} from "@hinotejs/shared";
+} from "@hinotejs/core/shared";
 import type { Lang, Theme as CodeTheme, ThemeFamily } from "@pierre/highlights";
 import { pierreDark } from "@pierre/highlights/themes";
 import { raw } from "hono/html";
 
-export { dedent } from "@hinotejs/shared";
+export { dedent } from "@hinotejs/core/shared";
 
 export type CodeProps = {
   // Language name or alias, such as "ts" or "rust".

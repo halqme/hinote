@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { isHinoteError } from "@hinotejs/core/internal";
-
-import { dedent, fnv1a, PackageError } from "../src/index.ts";
+import { isHinoteError } from "../src/errors.ts";
+import { dedent, fnv1a, PackageError } from "../src/shared.ts";
 
 test("fnv1a is stable and differs for different text", () => {
   expect(fnv1a("hinote")).toBe(0x95269e06);

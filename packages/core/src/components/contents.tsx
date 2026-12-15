@@ -1,6 +1,5 @@
-import type { ContentsEntry, SlideContext } from "@hinotejs/types";
-
 import { HinoteError } from "../errors.ts";
+import type { ContentsEntry, SlideContext } from "../types.ts";
 import { Link } from "./link.tsx";
 
 export type ContentsProps = {

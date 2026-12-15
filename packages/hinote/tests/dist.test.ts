@@ -25,7 +25,7 @@ describe.skipIf(!node)("the built package under Node", () => {
 
   async function project(path: string, packages: string[]) {
     await mkdir(join(path, "node_modules/@hinotejs"), { recursive: true });
-    for (const name of ["hinote", "@hinotejs/core", "@hinotejs/shared"])
+    for (const name of ["hinote", "@hinotejs/core"])
       await cp(join(dir, name), join(path, "node_modules", name), {
         recursive: true,
       });
@@ -34,11 +34,6 @@ describe.skipIf(!node)("the built package under Node", () => {
         join(repo, "node_modules", name),
         join(path, "node_modules", name),
       );
-    // @hinotejs/core's declarations import it.
-    await symlink(
-      resolve(repo, "../types"),
-      join(path, "node_modules/@hinotejs/types"),
-    );
     await writeFile(
       join(path, "deck.tsx"),
       `import { Script, Hinote } from "hinote";
@@ -81,7 +76,6 @@ export default clientModule(import.meta.url, () => {
     for (const [name, source] of [
       ["hinote", repo],
       ["@hinotejs/core", resolve(repo, "../core")],
-      ["@hinotejs/shared", resolve(repo, "../shared")],
     ] as const) {
       const tarball = join(dir, "package.tgz");
       const packed = Bun.spawnSync(
