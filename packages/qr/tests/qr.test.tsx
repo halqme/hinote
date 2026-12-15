@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { Hinote } from "@hinotejs/core";
+import { Hinote } from "@hinote/core";
 import { Resvg } from "@resvg/resvg-js";
 import jsQR from "jsqr";
 

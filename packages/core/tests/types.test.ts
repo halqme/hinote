@@ -29,15 +29,13 @@ test("layout values, step tags, gaps, and slides that would render wrong are typ
           strict: true,
           noEmit: true,
           skipLibCheck: true,
-          // @hinotejs/core's source imports with .ts.
+          // @hinote/core's source imports with .ts.
           allowImportingTsExtensions: true,
           types: ["bun"],
           paths: {
-            "@hinotejs/core": [relative(dir, join(repo, "src/index.ts"))],
-            "@hinotejs/core/shared": [
-              relative(dir, join(repo, "src/shared.ts")),
-            ],
-            "@hinotejs/core/types": [relative(dir, join(repo, "src/types.ts"))],
+            "@hinote/core": [relative(dir, join(repo, "src/index.ts"))],
+            "@hinote/core/shared": [relative(dir, join(repo, "src/shared.ts"))],
+            "@hinote/core/types": [relative(dir, join(repo, "src/types.ts"))],
           },
         },
         files: ["deck.tsx"],
@@ -54,7 +52,7 @@ test("layout values, step tags, gaps, and slides that would render wrong are typ
   Hinote,
   type AnyHinote,
   type LayoutProps,
-} from "@hinotejs/core";
+} from "@hinote/core";
 export default new Hinote().slide(() => (
   <Column gap={2} align="center" justify="space-between">
     <Row gap="1.5rem" align="start" />

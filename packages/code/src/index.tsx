@@ -3,12 +3,12 @@ import {
   escapeAttribute,
   PackageError,
   sourceOf,
-} from "@hinotejs/core/shared";
+} from "@hinote/core/shared";
 import type { Lang, Theme as CodeTheme, ThemeFamily } from "@pierre/highlights";
 import { pierreDark } from "@pierre/highlights/themes";
 import { raw } from "hono/html";
 
-export { dedent } from "@hinotejs/core/shared";
+export { dedent } from "@hinote/core/shared";
 
 export type CodeProps = {
   // Language name or alias, such as "ts" or "rust".
@@ -16,7 +16,7 @@ export type CodeProps = {
   // The source. Children work too: <Code lang="ts">{`...`}</Code>.
   code?: string;
   children?: string | string[];
-  // A theme from "@hinotejs/code/themes". Defaults to Pierre's dark theme.
+  // A theme from "@hinote/code/themes". Defaults to Pierre's dark theme.
   theme?: CodeTheme | ThemeFamily;
   // Lines to highlight, from 1: `3`, `"1-3"`, or `"1-3,5"`, or "all". The
   // other lines are dimmed. An array is one set for each step, the first shown before

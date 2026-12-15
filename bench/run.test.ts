@@ -14,16 +14,16 @@ const deck = {
   devDependencies: { esbuild: "^0.28.2" },
 };
 
-test("main installs the checkout tarballs, including @hinotejs/core", () => {
+test("main installs the checkout tarballs, including @hinote/core", () => {
   const pkg = hinoteConsumer(deck, "main", packs, "^5.0.0");
   expect(pkg.overrides).toEqual({
-    "@hinotejs/core": "file:/packs/core.tgz",
+    "@hinote/core": "file:/packs/core.tgz",
   });
   expect(pkg.dependencies).toEqual({
     katex: "^0.19.1",
     hono: "^5.0.0",
     hinote: "file:/packs/hinote.tgz",
-    "@hinotejs/code": "file:/packs/code.tgz",
+    "@hinote/code": "file:/packs/code.tgz",
   });
   expect(pkg.devDependencies).toEqual({ esbuild: "^0.28.2" });
 });
@@ -35,6 +35,6 @@ test("release installs latest from npm and does not override with this checkout"
     katex: "^0.19.1",
     hono: "^4.13.23",
     hinote: "latest",
-    "@hinotejs/code": "latest",
+    "@hinote/code": "latest",
   });
 });

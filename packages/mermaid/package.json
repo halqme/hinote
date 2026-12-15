@@ -1,5 +1,5 @@
 {
-  "name": "@hinotejs/mermaid",
+  "name": "@hinote/mermaid",
   "version": "0.8.1",
   "description": "<Mermaid> for hinote: Mermaid diagrams rendered as SVG while the slide renders",
   "keywords": [
@@ -37,7 +37,7 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinotejs/core": "workspace:^",
+    "@hinote/core": "workspace:^",
     "beautiful-mermaid": "^1.1.3"
   },
   "peerDependencies": {

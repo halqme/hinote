@@ -8,7 +8,7 @@ import {
   stepsIn,
   transitionName,
   voidElements,
-} from "@hinotejs/core/internal";
+} from "@hinote/core/internal";
 
 import {
   type ContrastWarning,

@@ -20,7 +20,7 @@ export class HinoteError extends Error implements HinoteErrorLike {
   }
 }
 
-// HinoteError, or one a @hinotejs/* package threw without importing hinote.
+// HinoteError, or one a @hinote/* package threw without importing hinote.
 export function isHinoteError(error: unknown): error is HinoteErrorLike {
   return (
     error instanceof Error &&

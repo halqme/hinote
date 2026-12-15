@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
-import { isPlainObject } from "@hinotejs/core/internal";
+import { isPlainObject } from "@hinote/core/internal";
 
 import { embedAssets, readAssets } from "./build/assets.ts";
 import {

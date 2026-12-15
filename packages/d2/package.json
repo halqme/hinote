@@ -1,5 +1,5 @@
 {
-  "name": "@hinotejs/d2",
+  "name": "@hinote/d2",
   "version": "0.8.1",
   "description": "<D2> for hinote: D2 diagrams rendered as SVG while the slide renders",
   "keywords": [
@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "@d2lang/d2": "^0.3.0",
-    "@hinotejs/core": "workspace:^"
+    "@hinote/core": "workspace:^"
   },
   "peerDependencies": {
     "hono": "catalog:"

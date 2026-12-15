@@ -1,5 +1,5 @@
 {
-  "name": "@hinotejs/core",
+  "name": "@hinote/core",
   "version": "0.8.1",
   "description": "Slides as a Hono app, written in Hono/JSX",
   "keywords": [

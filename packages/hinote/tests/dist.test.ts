@@ -17,15 +17,15 @@ const workspace = resolve(repo, "../..");
 const node = Bun.which("node");
 
 // The CLI has to work without Bun. These tests build hinote and the
-// @hinotejs/core it depends on as `prepack` does, and run the CLI with Node in
+// @hinote/core it depends on as `prepack` does, and run the CLI with Node in
 // a project that has what installing hinote brings.
 describe.skipIf(!node)("the built package under Node", () => {
   let dir: string;
   let app: string;
 
   async function project(path: string, packages: string[]) {
-    await mkdir(join(path, "node_modules/@hinotejs"), { recursive: true });
-    for (const name of ["hinote", "@hinotejs/core"])
+    await mkdir(join(path, "node_modules/@hinote"), { recursive: true });
+    for (const name of ["hinote", "@hinote/core"])
       await cp(join(dir, name), join(path, "node_modules", name), {
         recursive: true,
       });
@@ -75,7 +75,7 @@ export default clientModule(import.meta.url, () => {
     // workspace ranges in package.json become plain versions.
     for (const [name, source] of [
       ["hinote", repo],
-      ["@hinotejs/core", resolve(repo, "../core")],
+      ["@hinote/core", resolve(repo, "../core")],
     ] as const) {
       const tarball = join(dir, "package.tgz");
       const packed = Bun.spawnSync(

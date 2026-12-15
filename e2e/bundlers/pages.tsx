@@ -1,4 +1,4 @@
-import { Hinote } from "@hinotejs/core";
+import { Hinote } from "@hinote/core";
 
 export default new Hinote({
   document: { pageNumber: true },

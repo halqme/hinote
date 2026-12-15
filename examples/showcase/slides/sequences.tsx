@@ -1,4 +1,4 @@
-import { Mermaid } from "@hinotejs/mermaid";
+import { Mermaid } from "@hinote/mermaid";
 import { Hinote } from "hinote";
 
 import { door, type Section, Spread } from "../parts.tsx";

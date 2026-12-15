@@ -1,7 +1,7 @@
 // A short talk with a widget and two charts. Like any deck, it does not know
 // who bundles its browser code: the hinote CLI, or a build of its own.
-import { bars, Chart } from "@hinotejs/chart";
-import { Hinote, Play, Script } from "@hinotejs/core";
+import { bars, Chart } from "@hinote/chart";
+import { Hinote, Play, Script } from "@hinote/core";
 
 import counter from "./counter.client.tsx";
 import sales from "./sales.chart.ts";

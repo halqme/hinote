@@ -1,4 +1,4 @@
-import { PackageError } from "@hinotejs/core/shared";
+import { PackageError } from "@hinote/core/shared";
 import type { IconifyJSON } from "@iconify/types";
 import {
   getIconData,

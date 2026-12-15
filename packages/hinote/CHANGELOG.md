@@ -4,7 +4,8 @@ What changed in each published version of hinote. Newest first. The GitHub relea
 
 ## Unreleased
 
-- Breaking: `@hinotejs/shared` and `@hinotejs/types` are part of `@hinotejs/core`, as `@hinotejs/core/shared` and `@hinotejs/core/types`. A deck imports neither; a component package of your own depends on `@hinotejs/core` and imports from there.
+- Breaking: the packages are `@hinote/*`, not `@hinotejs/*`: `@hinote/core`, `@hinote/chart`, `@hinote/code`, `@hinote/d2`, `@hinote/icon`, `@hinote/katex`, `@hinote/mermaid`, and `@hinote/qr`. Only the scope changed. To move a deck, replace `@hinotejs/` with `@hinote/` in its `package.json`, imports, and `/// <reference types>` lines, and install again. `hinote` keeps its name.
+- Breaking: `@hinotejs/shared` and `@hinotejs/types` are part of `@hinote/core`, as `@hinote/core/shared` and `@hinote/core/types`. A deck imports neither; a component package of your own depends on `@hinote/core` and imports from there.
 
 ## 0.8.1
 

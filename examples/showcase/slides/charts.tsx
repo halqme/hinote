@@ -1,4 +1,4 @@
-import { areas, Chart, dots, lines } from "@hinotejs/chart";
+import { areas, Chart, dots, lines } from "@hinote/chart";
 import { Card, Grid, Hinote, Step } from "hinote";
 
 import { door, type Section, Spread } from "../parts.tsx";

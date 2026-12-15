@@ -1,20 +1,20 @@
 ---
 name: hinote-katex
-description: Write LaTeX formulas on hinote slides with <Math> from @hinotejs/katex. Use when a slide shows math.
+description: Write LaTeX formulas on hinote slides with <Math> from @hinote/katex. Use when a slide shows math.
 ---
 
-# @hinotejs/katex
+# @hinote/katex
 
 `<Math>` for [hinote](https://github.com/halqme/hinote/tree/main/packages/hinote): LaTeX rendered as MathML with [KaTeX](https://katex.org) while the slide renders, so the page loads no script, stylesheet, or font for it.
 
 This guide ships with hinote and matches its version; the package is released with the same version.
 
 ```sh
-bun add @hinotejs/katex
+bun add @hinote/katex
 ```
 
 ```tsx
-import { Math } from "@hinotejs/katex";
+import { Math } from "@hinote/katex";
 import { Hinote } from "hinote";
 
 export default new Hinote().slide(
