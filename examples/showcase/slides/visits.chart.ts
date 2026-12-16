@@ -6,7 +6,7 @@ import {
   defineChart,
   scaleBand,
   scaleLinear,
-} from "@hinotejs/chart";
+} from "@hinote/chart";
 
 export type Visits = { month: string; visits: number };
 

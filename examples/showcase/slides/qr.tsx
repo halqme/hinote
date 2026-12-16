@@ -1,4 +1,4 @@
-import { Qr } from "@hinotejs/qr";
+import { Qr } from "@hinote/qr";
 import { Hinote } from "hinote";
 
 import { door, type Section, Spread } from "../parts.tsx";

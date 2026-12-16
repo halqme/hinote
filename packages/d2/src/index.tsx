@@ -6,10 +6,10 @@ import {
   escapeAttribute,
   PackageError,
   sourceOf,
-} from "@hinotejs/shared";
+} from "@hinote/core/shared";
 import { raw } from "hono/html";
 
-export { dedent } from "@hinotejs/shared";
+export { dedent } from "@hinote/core/shared";
 
 export type D2Props = {
   // D2 source. Children work too: <D2>{`a -> b`}</D2>. A template literal

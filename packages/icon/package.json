@@ -1,5 +1,5 @@
 {
-  "name": "@hinotejs/icon",
+  "name": "@hinote/icon",
   "version": "0.8.1",
   "description": "<Icon> for hinote: any Iconify icon, named as icones.js.org shows it, drawn as inline SVG",
   "keywords": [
@@ -37,13 +37,15 @@
     "prepack": "bun ../../scripts/build-package.ts"
   },
   "dependencies": {
-    "@hinotejs/shared": "workspace:^",
+    "@hinote/core": "workspace:^",
     "@iconify/types": "^2.0.0",
-    "@iconify/utils": "^3.1.7",
-    "hono": "catalog:"
+    "@iconify/utils": "^3.1.7"
   },
   "devDependencies": {
     "@iconify-json/flat-color-icons": "^1.2.3",
     "@iconify-json/lucide": "^1.2.162"
+  },
+  "peerDependencies": {
+    "hono": "catalog:"
   }
 }

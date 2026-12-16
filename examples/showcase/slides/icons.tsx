@@ -1,4 +1,4 @@
-import { Icon } from "@hinotejs/icon";
+import { Icon } from "@hinote/icon";
 import { Hinote } from "hinote";
 
 import { door, type Section, Spread } from "../parts.tsx";

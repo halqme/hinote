@@ -310,7 +310,7 @@ export const check: Command = {
   server-handler                           An on* handler on a slide, where it never runs
   server-hook                              A state or effect hook in a slide file
 
-A component's own error keeps its code, such as math from @hinotejs/katex.
+A component's own error keeps its code, such as math from @hinote/katex.
 
 Warnings keep exit 0:
 

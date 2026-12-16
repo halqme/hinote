@@ -40,13 +40,13 @@ jobs:
       # bun pm pack builds each package and turns its catalog: and workspace:
       # ranges into plain versions, which npm publish would leave as they are.
       # npm publishes the tarball, so trusted publishing still applies.
-      # A package goes after the ones it depends on: @hinotejs/types, then
-      # @hinotejs/shared and @hinotejs/core, and hinote last. One npm already has
-      # at this version is skipped, so a rerun can finish.
+      # A package goes after the ones it depends on: @hinote/core first, and
+      # hinote last. One npm already has at this version is skipped, so a rerun
+      # can finish.
       - name: Publish every package
         run: |
           mkdir -p "$RUNNER_TEMP/packs"
-          for dir in packages/types packages/shared packages/core packages/code packages/katex packages/d2 packages/icon packages/mermaid packages/qr packages/chart packages/hinote; do
+          for dir in packages/core packages/code packages/katex packages/d2 packages/icon packages/mermaid packages/qr packages/chart packages/hinote; do
             name=$(jq -r .name "$dir/package.json")
             version=$(jq -r .version "$dir/package.json")
             if npm view "${name}@${version}" version >/dev/null 2>&1; then

@@ -5,7 +5,7 @@ import { watch } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import type { AnyHinote } from "@hinotejs/core/internal";
+import type { AnyHinote } from "@hinote/core/internal";
 
 import {
   copyAssets,

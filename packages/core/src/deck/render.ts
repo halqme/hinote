@@ -12,8 +12,6 @@ export type Page = "view" | "presenter" | "static";
 // "server" and "broadcast" sync with the presenter; "reload" only hears that
 // `hinote dev` reloaded the deck. Without one, a page syncs with nothing.
 export type Sync = "server" | "broadcast" | "reload";
-import type { SlideContext, Theme } from "@hinotejs/types";
-
 import { slideHash, slideHref } from "../client/location.ts";
 import {
   citationOrder,
@@ -24,6 +22,7 @@ import { elementHtml } from "../components/html.ts";
 import { repeatedChrome, repeatedMorph } from "../components/morph.tsx";
 import { gatherScripts } from "../components/script.tsx";
 import { numberSteps, stepsIn } from "../components/step.tsx";
+import type { SlideContext, Theme } from "../types.ts";
 import type { Layout, Slide } from "./slide.ts";
 import {
   defaultTheme,

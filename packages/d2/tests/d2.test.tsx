@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
-import { Hinote } from "@hinotejs/core";
+import { Hinote } from "@hinote/core";
 
 import { D2 } from "../src/index.tsx";
 

@@ -9,8 +9,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@hinotejs/chart": "workspace:*",
-    "@hinotejs/core": "workspace:*",
+    "@hinote/chart": "workspace:*",
+    "@hinote/core": "workspace:*",
     "hinote": "workspace:*",
     "hono": "catalog:"
   },

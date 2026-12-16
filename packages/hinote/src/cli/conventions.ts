@@ -196,7 +196,7 @@ function browserProblems(
       .replace(/\/\/(?!\/).*$/, "")
       .replace(/\/\*[\s\S]*?\*\//g, "");
     if (
-      /^\s*\/\/\/\s*<reference\s+types\s*=\s*["'](?:@hinotejs\/core|hinote)\/client["']/.test(
+      /^\s*\/\/\/\s*<reference\s+types\s*=\s*["'](?:@hinote\/core|hinote)\/client["']/.test(
         line,
       )
     )
@@ -207,7 +207,7 @@ function browserProblems(
       });
     else if (
       /^\s*(import|export)\b/.test(code) &&
-      /["'](?:@hinotejs\/core|hinote)\/client["']/.test(code)
+      /["'](?:@hinote\/core|hinote)\/client["']/.test(code)
     )
       problems.push({
         code: "browser-global",

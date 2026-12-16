@@ -1,20 +1,20 @@
 ---
 name: hinote-mermaid
-description: Draw Mermaid diagrams on hinote slides with <Mermaid> from @hinotejs/mermaid. Use when a slide shows a flowchart, a state machine, a sequence of messages, classes, an ER model, or a small bar or line chart written in Mermaid.
+description: Draw Mermaid diagrams on hinote slides with <Mermaid> from @hinote/mermaid. Use when a slide shows a flowchart, a state machine, a sequence of messages, classes, an ER model, or a small bar or line chart written in Mermaid.
 ---
 
-# @hinotejs/mermaid
+# @hinote/mermaid
 
 `<Mermaid>` for [hinote](https://github.com/halqme/hinote/tree/main/packages/hinote): a [Mermaid](https://mermaid.js.org) diagram drawn as SVG by [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) while the slide renders, so the page gets a finished picture and loads no script or font for it.
 
 This guide ships with hinote and matches its version; the package is released with the same version.
 
 ```sh
-bun add @hinotejs/mermaid
+bun add @hinote/mermaid
 ```
 
 ```tsx
-import { Mermaid } from "@hinotejs/mermaid";
+import { Mermaid } from "@hinote/mermaid";
 import { Hinote } from "hinote";
 
 export default new Hinote()

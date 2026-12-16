@@ -1,8 +1,7 @@
+import { HinoteError } from "../errors.ts";
 // Where the talk is, drawn from the deck's sections: the sections in a row,
 // a dot for each slide of the current section, and a bar through the deck.
-import type { ContentsEntry, SlideContext } from "@hinotejs/types";
-
-import { HinoteError } from "../errors.ts";
+import type { ContentsEntry, SlideContext } from "../types.ts";
 import { Link } from "./link.tsx";
 import { MORPH_NAME } from "./morph.tsx";
 

@@ -4,7 +4,7 @@ import {
   observeSignal,
   positionSignal,
   renderInto,
-} from "@hinotejs/core";
+} from "@hinote/core";
 
 export default clientModule(import.meta.url, (hinote) => {
   const position = positionSignal(hinote);
