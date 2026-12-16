@@ -1,6 +1,6 @@
 {
   "name": "@hinote/icon",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "<Icon> for hinote: any Iconify icon, named as icones.js.org shows it, drawn as inline SVG",
   "keywords": [
     "hinote",

@@ -2,10 +2,11 @@
 
 What changed in each published version of hinote. Newest first. The GitHub release for a version uses that version's section as its body.
 
-## Unreleased
+## 0.9.0
 
 - Breaking: the packages are `@hinote/*`, not `@hinotejs/*`: `@hinote/core`, `@hinote/chart`, `@hinote/code`, `@hinote/d2`, `@hinote/icon`, `@hinote/katex`, `@hinote/mermaid`, and `@hinote/qr`. Only the scope changed. To move a deck, replace `@hinotejs/` with `@hinote/` in its `package.json`, imports, and `/// <reference types>` lines, and install again. `hinote` keeps its name.
 - Breaking: `@hinotejs/shared` and `@hinotejs/types` are part of `@hinote/core`, as `@hinote/core/shared` and `@hinote/core/types`. A deck imports neither; a component package of your own depends on `@hinote/core` and imports from there.
+- The component packages take `hono` as a peer, as `@hinote/core` and `hinote` do, instead of a dependency, so an install cannot bring a second Hono beside the deck's.
 - The presenter view and page sync are separate switches. `presenter()` / `HINOTE_PRESENTER=1` gate `/presenter` and the notes; `sync()` / `HINOTE_SYNC=1` gate SSE, POST sync, `BroadcastChannel`, the pointer, and `data-sync` on audience pages. A host can put notes behind auth and still let the audience follow. `hinote dev` on localhost sets both; on the network set each by hand. A static `hinote build` with presenter pages still turns sync on with them so windows of one browser follow each other.
 - Served pages keep the step reveal in `?step=` (omitted when none are revealed), and the built single file keeps it in the hash (`#3.2`). A reload restores that position.
 
