@@ -28,6 +28,7 @@ import {
   SectionDots,
   States,
   Step,
+  sync,
   Table,
   themes,
 } from "../src/index.ts";
@@ -43,7 +44,10 @@ function deckOf(...slides: Hinote[]) {
 }
 
 function served(deck: AnyHinote) {
-  return new Hono().use(presenter({ enabled: true })).route("/", deck);
+  return new Hono()
+    .use(presenter({ enabled: true }))
+    .use(sync({ enabled: true }))
+    .route("/", deck);
 }
 
 describe("Hinote", () => {
@@ -2007,9 +2011,7 @@ describe("deck as a Hono app", () => {
       expect(await (await deck.request("/presenter")).text()).toContain(
         "secret notes",
       );
-      expect(await (await deck.request("/")).text()).toContain(
-        'data-sync="server"',
-      );
+      expect(await (await deck.request("/")).text()).not.toContain("data-sync");
       const off = new Hono()
         .use(presenter({ enabled: false }))
         .route("/", deck);
@@ -2023,25 +2025,55 @@ describe("deck as a Hono app", () => {
     }
   });
 
+  test("syncs pages where HINOTE_SYNC=1 is in the environment, and a sync() in front decides over it", async () => {
+    const deck = new Hinote().slide(<p>x</p>);
+    const before = process.env.HINOTE_SYNC;
+    try {
+      process.env.HINOTE_SYNC = "1";
+      expect(await (await deck.request("/")).text()).toContain(
+        'data-sync="server"',
+      );
+      expect((await deck.request("/_hinote/events")).status).toBe(200);
+      expect((await deck.request("/presenter")).status).toBe(404);
+      const off = new Hono().use(sync({ enabled: false })).route("/", deck);
+      expect(await (await off.request("/")).text()).not.toContain("data-sync");
+      process.env.HINOTE_SYNC = "true";
+      expect(await (await deck.request("/")).text()).not.toContain("data-sync");
+    } finally {
+      if (before === undefined) delete process.env.HINOTE_SYNC;
+      else process.env.HINOTE_SYNC = before;
+    }
+  });
+
   test("a middleware in front can decide per request, and the deck's routes read the decision from c.var", async () => {
     const deck = new Hinote().slide({ notes: "secret notes" }, <p>x</p>);
-    deck.get("/whoami", (c) => c.text(String(c.var.presenter)));
+    deck.get("/whoami", (c) =>
+      c.text(`${String(c.var.presenter)}:${String(c.var.sync)}`),
+    );
     const app = new Hono()
-      .use("/talk/*", async (c, next) => {
+      .use("/talk/presenter/*", async (c, next) => {
         if (c.req.header("authorization") === "speaker")
           c.set("presenter", true);
+        await next();
+      })
+      .use("/talk/*", async (c, next) => {
+        c.set("sync", true);
         await next();
       })
       .route("/talk", deck);
     const speaker = { headers: { authorization: "speaker" } };
     expect((await app.request("/talk/presenter", speaker)).status).toBe(200);
     expect((await app.request("/talk/presenter")).status).toBe(404);
-    expect(await (await app.request("/talk/whoami", speaker)).text()).toBe(
-      "true",
+    expect(await (await app.request("/talk/1")).text()).toContain(
+      'data-sync="server"',
     );
+    expect(await (await app.request("/talk/whoami", speaker)).text()).toBe(
+      "false:true",
+    );
+    expect(await (await app.request("/talk/whoami")).text()).toBe("false:true");
   });
 
-  test("presenter() takes only enabled, true or false", () => {
+  test("presenter() and sync() take only enabled, true or false", () => {
     // @ts-expect-error not an option
     expect(() => presenter({ on: true })).toThrow(
       expect.objectContaining({ code: "presenter-option" }),
@@ -2049,6 +2081,14 @@ describe("deck as a Hono app", () => {
     // @ts-expect-error not a boolean
     expect(() => presenter({ enabled: "yes" })).toThrow(
       expect.objectContaining({ code: "presenter-option" }),
+    );
+    // @ts-expect-error not an option
+    expect(() => sync({ on: true })).toThrow(
+      expect.objectContaining({ code: "sync-option" }),
+    );
+    // @ts-expect-error not a boolean
+    expect(() => sync({ enabled: "yes" })).toThrow(
+      expect.objectContaining({ code: "sync-option" }),
     );
   });
 
@@ -2072,7 +2112,7 @@ describe("deck as a Hono app", () => {
     expect((await deck.request("/")).status).toBe(200);
     for (const path of ["/presenter", "/presenter/2", "/_hinote/events"])
       expect((await deck.request(path)).status).toBe(404);
-    const sync = await deck.request("/_hinote/sync", {
+    const post = await deck.request("/_hinote/sync", {
       method: "POST",
       body: JSON.stringify({
         channel: "",
@@ -2080,7 +2120,7 @@ describe("deck as a Hono app", () => {
         message: { type: "hello" },
       }),
     });
-    expect(sync.status).toBe(404);
+    expect(post.status).toBe(404);
     const view = await (await deck.request("/")).text();
     expect(view).not.toContain("secret notes");
     expect(view).not.toContain('id="hinote-pointer"');

@@ -5,6 +5,8 @@
 export { Hinote, hinote } from "./deck/deck.ts";
 export { presenter } from "./deck/presenter.ts";
 export type { PresenterOptions } from "./deck/presenter.ts";
+export { sync } from "./deck/sync.ts";
+export type { SyncOptions } from "./deck/sync.ts";
 export type {
   AnyHinote,
   Aspect,

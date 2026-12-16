@@ -106,5 +106,5 @@ export default clientModule(import.meta.url, (hinote) => {
 | `hinote.toCanvas(event)`           | Pointer position in canvas pixels of the current slide                                         |
 
 - Under `hinote dev` with the presenter on, events reach every page through the server. Pages `hinote build` wrote for a static host reach other windows of the same browser. The built single file reaches only itself.
-- A page opened later has not seen earlier events, and a reload starts with no step revealed. Keep state that others need to follow in one page (the presenter, say) and have it answer a request event: the leader sends the board with `hinote.send`, and a page that opens or reloads asks for it so it never starts behind.
+- Served pages keep the slide in the path and the reveal in `?step=` (omitted when none are revealed). The built single file keeps both in the hash (`#3`, `#3.2`). A reload restores that position. A page opened later has not seen earlier author events: keep state that others need to follow in one page (the presenter, say) and have it answer a request event: the leader sends the board with `hinote.send`, and a page that opens or reloads asks for it so it never starts behind.
 - The slide is a scaled canvas: use `hinote.toCanvas(event)` instead of `clientX`.

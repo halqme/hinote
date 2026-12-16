@@ -6,7 +6,13 @@ import type { HinoteClient, Observed } from "./api.ts";
 // the same page a browser would get by opening it, and swaps its slide in, so
 // whatever the server runs in front of a slide runs for every move. The single
 // file holds every slide in a <template> and takes them from there.
-import { parseHash, slideHash, slideHref } from "./location.ts";
+import {
+  parseHash,
+  parseStepQuery,
+  slideHash,
+  slideHref,
+  withStepQuery,
+} from "./location.ts";
 import { renderNotes } from "./notes.ts";
 import { float, type Floating, pictureInPicture } from "./pip.ts";
 import {
@@ -829,12 +835,22 @@ export function boot(): void {
   if (deck) new ResizeObserver(fit).observe(deck);
 
   const writeUrl = (position: Position) => {
+    if (single) {
+      history.replaceState(
+        null,
+        "",
+        `${location.search}${slideHash(position.slide, position.step)}`,
+      );
+      return;
+    }
     const href = slides.hrefs[position.slide];
     if (href === undefined) return;
-    const url = single
-      ? `${location.search}${href}`
-      : `${new URL(href, document.baseURI).pathname}${location.search}`;
-    history.replaceState(null, "", url);
+    const pathname = new URL(href, document.baseURI).pathname;
+    history.replaceState(
+      null,
+      "",
+      withStepQuery(pathname, location.search, position.step),
+    );
   };
 
   // Assigned once the player exists, since the overview navigates through it.
@@ -1315,12 +1331,13 @@ export function boot(): void {
 
   const activeSlide = () => slideEl;
 
+  const fromHash = single ? parseHash(location.hash) : undefined;
   const created = createPlayer({
     role,
     steps,
     initial: {
-      slide: single ? (parseHash(location.hash) ?? 0) : firstIndex,
-      step: 0,
+      slide: fromHash?.slide ?? (single ? 0 : firstIndex),
+      step: single ? (fromHash?.step ?? 0) : parseStepQuery(location.search),
     },
     show,
     showPointer(pointer) {

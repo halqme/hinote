@@ -23,12 +23,13 @@ function isPresenting(c: Context): boolean {
 }
 
 /**
- * Decides whether the decks behind it serve the presenter view, sync, and the
- * pointer, and sets `c.var.presenter`. Every Hinote runs one with no options,
- * which keeps a decision made in front of it and otherwise follows
- * HINOTE_PRESENTER=1. Put one in front of a mounted deck to decide in code, for
- * every request or after an auth check: `app.use("/talk/*", basicAuth(...),
- * presenter({ enabled: true }))`.
+ * Decides whether the decks behind it serve the presenter view and notes, and
+ * sets `c.var.presenter`. Sync and the pointer are a separate switch (`sync()`
+ * / HINOTE_SYNC). Every Hinote runs one with no options, which keeps a decision
+ * made in front of it and otherwise follows HINOTE_PRESENTER=1. Put one in
+ * front of a mounted deck to decide in code, for every request or after an auth
+ * check: `app.use("/talk/presenter/*", basicAuth(...), presenter({ enabled:
+ * true }))`.
  */
 export function presenter(options: PresenterOptions = {}): MiddlewareHandler {
   if (!isPlainObject(options))

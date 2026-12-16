@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 
-import { type AnyHinote, presenter } from "@hinote/core/internal";
+import { type AnyHinote, presenter, sync } from "@hinote/core/internal";
 import { Hono } from "hono";
 import { toSSG } from "hono/ssg";
 
@@ -19,6 +19,16 @@ export type BuildFile = {
   content: string | Uint8Array;
 };
 
+function withPresenterAndSync(app: Hono, enabled: boolean | undefined) {
+  // Static sites have no server hub: presenter pages and audience windows of
+  // one browser follow each other through BroadcastChannel, so both switches
+  // turn on together when the build includes presenter pages. Omitted follows
+  // HINOTE_PRESENTER=1, as before.
+  const on = enabled ?? process.env.HINOTE_PRESENTER === "1";
+  app.use("*", presenter({ enabled: on }));
+  app.use("*", sync({ enabled: on }));
+}
+
 export async function buildSite(
   deck: AnyHinote,
   deckDir: string,
@@ -29,8 +39,7 @@ export async function buildSite(
 }> {
   const { files: scriptFiles } = await serveScripts(deck);
   const app = new Hono();
-  if (options.presenter !== undefined)
-    app.use("*", presenter({ enabled: options.presenter }));
+  withPresenterAndSync(app, options.presenter);
   app.route("/", deck);
   const entries = new Map<string, string | Uint8Array>();
   const result = await toSSG(
@@ -80,8 +89,7 @@ export async function writeSite(
 ): Promise<{ pages: string[]; copied: string[]; presenter: boolean }> {
   const { files } = await serveScripts(deck);
   const app = new Hono();
-  if (options.presenter !== undefined)
-    app.use(presenter({ enabled: options.presenter }));
+  withPresenterAndSync(app, options.presenter);
   app.route("/", deck);
   const result = await toSSG(app, { mkdir, writeFile }, { dir: outDir });
   if (!result.success)

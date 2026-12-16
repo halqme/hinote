@@ -177,24 +177,34 @@ afterEach(async () => {
 });
 
 describe("navigating a page", () => {
-  test("keys reveal steps before moving on, and the hash follows the slide", async () => {
+  test("keys reveal steps before moving on, and the hash follows the slide and step", async () => {
     await open("http://localhost/index.html#2");
     expect(active()).toBe(1);
     expect(hidden()).toEqual([true, true]);
     await press("ArrowRight");
     expect(hidden()).toEqual([false, true]);
+    expect(location.hash).toBe("#2.1");
     await press(" ");
     expect(hidden()).toEqual([false, false]);
+    expect(location.hash).toBe("#2.2");
     await press("ArrowRight");
     expect(active()).toBe(2);
     expect(location.hash).toBe("#3");
     await press("ArrowLeft");
     expect(active()).toBe(1);
     expect(hidden()).toEqual([false, false]);
+    expect(location.hash).toBe("#2.2");
     await press("Home");
     expect(active()).toBe(0);
     await press("End");
     expect(active()).toBe(2);
+  });
+
+  test("a single file opens at the step in the hash", async () => {
+    await open("http://localhost/index.html#2.1");
+    expect(active()).toBe(1);
+    expect(hidden()).toEqual([false, true]);
+    expect(location.hash).toBe("#2.1");
   });
 
   test("a served page holds one slide and fetches the next from its route", async () => {
@@ -204,6 +214,7 @@ describe("navigating a page", () => {
     expect(active()).toBe(1);
     expect(document.querySelectorAll("#deck .slide")).toHaveLength(1);
     expect(location.pathname).toBe("/2");
+    expect(location.search).toBe("");
     expect(fetched.map((entry) => entry.path)).toContain("/2");
     // Going back onto a slide reveals every step it turns out to have.
     for (let i = 0; i < 3; i++) await press("ArrowRight");
@@ -211,10 +222,21 @@ describe("navigating a page", () => {
     await press("ArrowLeft");
     expect(active()).toBe(1);
     expect(hidden()).toEqual([false, false]);
+    expect(location.search).toBe("?step=2");
     await press("ArrowLeft");
     expect(hidden()).toEqual([false, true]);
+    expect(location.search).toBe("?step=1");
     await press("Home");
     expect(location.pathname).toBe("/1");
+    expect(location.search).toBe("");
+  });
+
+  test("a served page opens at the step in the query", async () => {
+    await open("http://localhost/2?step=1");
+    expect(active()).toBe(1);
+    expect(hidden()).toEqual([false, true]);
+    expect(location.pathname).toBe("/2");
+    expect(location.search).toBe("?step=1");
   });
 
   test("the slides either side are fetched ahead, marked as a prefetch", async () => {
@@ -632,7 +654,7 @@ describe("scenes in one slide", () => {
     expect(active()).toBe(1);
     expect(hidden()).toEqual([false]);
     expect(shownScene()).toEqual(["one"]);
-    expect(location.hash).toBe("#2");
+    expect(location.hash).toBe("#2.1");
     await press("ArrowRight");
     expect(active()).toBe(1);
     expect(shownScene()).toEqual(["two"]);
